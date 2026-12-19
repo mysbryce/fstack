@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/google-sans-flex/full.css";
+@import "@fontsource/sarabun/thai-400.css";
+@import "@fontsource/sarabun/thai-500.css";
+@import "@fontsource/sarabun/thai-600.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    /* Google Sans Flex has no Thai glyphs, so Thai text falls through to Sarabun. */
+    --font-sans: 'Google Sans Flex Variable', Sarabun, sans-serif;
+    --font-heading: var(--font-sans);
+    --font-mono: 'JetBrains Mono Variable', Sarabun, ui-monospace, monospace;
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --color-surface: var(--surface);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --popover: #ffffff;
+    --popover-foreground: #000000;
+    --primary: #000000;
+    --primary-foreground: #ffffff;
+    --secondary: #f3f3f3;
+    --secondary-foreground: #000000;
+    --muted: #f3f3f3;
+    --muted-foreground: #6e6e6e;
+    --accent: #efefef;
+    --accent-foreground: #000000;
+    --destructive: #000000;
+    --border: #e8e8e8;
+    --input: #dcdcdc;
+    --ring: #000000;
+    --surface: #fafafa;
+    --radius: 0.75rem;
+}
+
+.dark {
+    --background: #000000;
+    --foreground: #ffffff;
+    --card: #000000;
+    --card-foreground: #ffffff;
+    --popover: #111111;
+    --popover-foreground: #ffffff;
+    --primary: #ffffff;
+    --primary-foreground: #000000;
+    --secondary: #161616;
+    --secondary-foreground: #ffffff;
+    --muted: #161616;
+    --muted-foreground: #8f8f8f;
+    --accent: #1c1c1c;
+    --accent-foreground: #ffffff;
+    --destructive: #ffffff;
+    --border: #222222;
+    --input: #2e2e2e;
+    --ring: #ffffff;
+    --surface: #0a0a0a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+    }
+  html {
+    @apply font-sans;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    }
+}
+
+/* Agent replies are GitHub-flavored Markdown. */
+.md { font-size: .9375rem; line-height: 1.75; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > * + * { margin-top: .75em; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { font-weight: 600; line-height: 1.35; margin-top: 1.4em; }
+.md h1 { font-size: 1.35em; }
+.md h2 { font-size: 1.2em; padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+.md h3 { font-size: 1.08em; }
+.md h4, .md h5, .md h6 { font-size: 1em; }
+.md ul { list-style: disc; padding-left: 1.4em; }
+.md ol { list-style: decimal; padding-left: 1.6em; }
+.md ul ul { list-style: circle; }
+.md li { padding-left: .2em; }
+.md li + li, .md li > ul, .md li > ol { margin-top: .3em; }
+.md li::marker { color: var(--muted-foreground); }
+.md .contains-task-list { list-style: none; padding-left: .2em; }
+.md .task-list-item input { margin-right: .5em; accent-color: var(--foreground); vertical-align: -1px; }
+.md strong { font-weight: 600; }
+.md a { text-decoration: underline; text-decoration-color: var(--muted-foreground); text-underline-offset: 3px; }
+.md a:hover { text-decoration-color: currentColor; }
+.md :not(pre) > code { font-family: var(--font-mono); font-size: .86em; background: var(--muted); border: 1px solid var(--border); padding: .08em .4em; border-radius: 6px; }
+.md blockquote { border-left: 3px solid var(--input); padding: .25em 0 .25em 1em; color: var(--muted-foreground); }
+.md hr { border: 0; border-top: 1px solid var(--border); margin: 1.5em 0; }
+.md img { max-width: 100%; border-radius: 10px; }
+.md .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+.md table { width: 100%; border-collapse: collapse; font-size: .92em; }
+.md th { background: var(--muted); font-weight: 600; text-align: left; }
+.md th, .md td { padding: .5em .9em; border-bottom: 1px solid var(--border); }
+.md tr:last-child td { border-bottom: 0; }
+.md th + th, .md td + td { border-left: 1px solid var(--border); }
+
+.code-block { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.code-block figcaption { display: flex; align-items: center; justify-content: space-between; padding: .3em .5em .3em .9em; border-bottom: 1px solid var(--border); font-size: .75rem; color: var(--muted-foreground); font-family: var(--font-mono); }
+.code-block figcaption button { display: inline-flex; align-items: center; gap: .35em; padding: .25em .6em; border-radius: 999px; font-family: var(--font-sans); transition: background-color .15s, color .15s; }
+.code-block figcaption button:hover { background: var(--accent); color: var(--foreground); }
+.code-block figcaption svg { width: .8125rem; height: .8125rem; }
+.code-block pre { margin: 0; padding: .9em 1.1em; overflow-x: auto; font-family: var(--font-mono); font-size: .8125rem; line-height: 1.65; tab-size: 2; }
+
+/* Syntax colors stay inside the black/white theme: weight, slant and four grey steps tell tokens apart. */
+:root { --code-text: #2b2b2b; --code-string: #707070; --code-dim: #9a9a9a; --code-add: rgb(0 0 0 / .06); }
+.dark { --code-text: #d6d6d6; --code-string: #9e9e9e; --code-dim: #6f6f6f; --code-add: rgb(255 255 255 / .08); }
+.hljs { color: var(--code-text); }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-doctag, .hljs-section { color: var(--foreground); font-weight: 650; }
+.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-name, .hljs-selector-id, .hljs-selector-class { color: var(--foreground); font-weight: 500; }
+.hljs-string, .hljs-regexp, .hljs-char.escape_, .hljs-template-tag, .hljs-link, .hljs-addition .hljs-string { color: var(--code-string); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable.constant_ { color: var(--foreground); }
+.hljs-comment, .hljs-quote { color: var(--code-dim); font-style: italic; }
+.hljs-meta, .hljs-meta .hljs-keyword, .hljs-punctuation, .hljs-operator { color: var(--code-dim); font-weight: 400; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-params, .hljs-variable, .hljs-template-variable { color: var(--code-text); }
+.hljs-tag { color: var(--code-dim); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 650; }
+.hljs-addition { background: var(--code-add); display: inline-block; width: 100%; }
+.hljs-deletion { color: var(--code-dim); text-decoration: line-through; }
+
+/* Thin rounded scrollbars. Chromium styles them through ::-webkit-scrollbar; other engines get the standard properties. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background-color: var(--input); border: 3px solid transparent; border-radius: 999px; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
+::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
+}
+
+/* Running work is the only thing on screen that moves on its own. */
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
+}
+.run-line {
+  animation: sweep 1.6s linear infinite;
+}
+@keyframes breathe {
+  50% { opacity: .25; }
+}
+.typing {
+  animation: breathe 1.2s ease-in-out infinite;
+}
+/* Three dots that rise in turn while an agent thinks before it writes. */
+@keyframes hop {
+  0%, 60%, 100% { transform: translateY(0); opacity: .35; }
+  30% { transform: translateY(-.2em); opacity: 1; }
+}
+.dots { display: inline-flex; gap: .2em; }
+.dots > span { width: .32em; height: .32em; border-radius: 999px; background: currentColor; animation: hop 1.1s ease-in-out infinite; }
+.dots > span:nth-child(2) { animation-delay: .15s; }
+.dots > span:nth-child(3) { animation-delay: .3s; }
+/* A word swap should read as a change, not a jump. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(.25em); }
+}
+.rise { animation: rise .35s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .run-line { animation: none; width: 100%; opacity: .5; }
+  .typing, .dots > span, .rise { animation: none; }
+}
