@@ -215,6 +215,27 @@ A save goes through only if the file is as it was when the edits began. If an ag
 
 Right-click in the editor for the same menu as the file tree. With text selected it also puts just those lines in the message, as `path:10-20`, so an agent reads them without going through the whole file.
 
+### Code graph
+
+The code graph is a map of the workspace's code that sessions keep as they work, so the next session (or the same one after its context was compacted) finds where a feature lives and what it does without reading the whole folder. Each node is a named part of the code, such as a feature, module, flow or API: what is known about it (one or more pieces of knowledge), the lines it covers (one span per file), and the nodes it links to. A node is a file in `.fstack/graph/<name>.json` in the workspace folder, so it goes into git with the code.
+
+Sessions read and write it with the `fgraph` command, which fstack puts first on each session's PATH:
+
+```
+fgraph find cart discount          nodes that match the words, best first
+fgraph show cart-total             one node: where, what it is, links to and from
+fgraph file src/cart.ts 12         nodes that cover that file, or that line of it
+fgraph add cart-total --file src/cart.ts --lines 5-20 --know "Sums the cart" --link discount
+fgraph rm cart-total --know 2      drop a piece of knowledge, a --file or a --link; no flags drops the node
+fgraph check                       which nodes' lines are gone
+```
+
+The preambles tell every session to look in the graph before reading files, and, when its permission lets it edit, to add or update the nodes for code it writes and run `fgraph check` before it ends a turn that changed files. The orchestrator also gives workers the nodes and lines a task touches. `fgraph` works outside fstack too: it finds the graph from the folder it runs in.
+
+Each span keeps the text of its first and last line. When lines move, after every turn and every save in the editor, fstack finds them again by that text and saves the new line numbers. A span whose first line or file is gone is stale: `fgraph` and the page mark it in amber until a session points it at the right lines or removes it.
+
+The network button in the Files tab opens the graph in a tab: drag to move, scroll to zoom, click a node for its knowledge, lines and links, and click a span to open the file at that line. The search box keeps nodes whose name, files or knowledge hold every word.
+
 ### Alerts
 
 When something needs you while the tab is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the tab title counts it, like `(2) my workspace · fstack`. Each failure alerts, also one that happened while the page was disconnected. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the tab clears the count and closes the desktop notifications. Desktop notifications are off until you turn them on in Display, which is when the browser asks for permission. They carry only the workspace name and the reason, never message text.
@@ -286,8 +307,10 @@ At Edit files, a workspace can list commands agents may run without approval, on
 - agy gets `--settings` with `{"permissions":{"allow":["command(npm test)"]}}`, for that run only; its settings files are not changed.
 - codex already runs any command inside its workspace-write sandbox, without network, so the list changes nothing for it.
 
+Every level allows `fgraph` without approval: Read only gets `fgraph find`, `fgraph show` and `fgraph file`, and Edit files gets all of `fgraph`, so sessions keep the code graph even when they may run nothing else. The api agent at Read only gets its shell for those three alone.
+
 Each line is a plain command and its arguments: brackets, `*`, `;`, `&`, `|`, `<`, `>`, a backtick, `$`, quotes and `\` are refused, so a line cannot widen its own rule. Both CLIs refuse a compound command such as `npm test && rm x` even when its first part is listed. Use Full when a session must run anything else.
 
 ## Data
 
-Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`. `data/providers.json` holds the providers with their API keys, and `data/api-sessions/` the api agent's conversations.
+Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`, which `.fstack/.gitignore` keeps out of git; the code graph in `.fstack/graph/` goes in. `data/bin/` holds the `fgraph` command that sessions run. `data/providers.json` holds the providers with their API keys, and `data/api-sessions/` the api agent's conversations.
