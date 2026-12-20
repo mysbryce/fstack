@@ -1,6 +1,6 @@
 import type { PlanBlock, ReviewDispatch } from "../../shared/types.ts";
-import { fileDiff, listChanges, takeBaseline } from "../changes.ts";
-import { protocolErrorMessage, type Dispatch } from "../protocol.ts";
+import { fileDiff, listChanges, takeBaseline } from "../folder/changes.ts";
+import { protocolErrorMessage, type Dispatch } from "../agents/protocol.ts";
 import { applyPlan } from "./board.ts";
 import { checkDispatches, nextAgent } from "./checks.ts";
 import { deliver, enqueue, pumpAll, runningNames } from "./routing.ts";

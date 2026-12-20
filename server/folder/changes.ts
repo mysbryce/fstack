@@ -1,7 +1,7 @@
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import type { FileChange, FileDiff, WorkspaceChanges } from "../shared/types.ts";
+import type { FileChange, FileDiff, WorkspaceChanges } from "../../shared/types.ts";
 
 const MAX_DIFF = 300_000;
 // No shell; external diff and textconv helpers off; no prompts, pagers or optional locks.

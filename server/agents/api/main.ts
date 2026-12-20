@@ -1,5 +1,5 @@
 // fstack's own agent for OpenAI-compatible providers: one turn per run, the turn as JSON on stdin, events as JSON lines out.
-import { resolveApi } from "../providers.ts";
+import { resolveApi } from "./providers.ts";
 import { runAgent, type ApiEvent, type ApiTurn } from "./agent.ts";
 
 const emit = (e: ApiEvent) => process.stdout.write(`${JSON.stringify(e)}\n`);

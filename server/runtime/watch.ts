@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { HealthState } from "../shared/types.ts";
+import type { HealthState } from "../../shared/types.ts";
 
 export interface Proc {
   pid: number;

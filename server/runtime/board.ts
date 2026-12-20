@@ -1,5 +1,5 @@
 import type { Board, BoardEdit } from "../../shared/types.ts";
-import { parseDispatches } from "../protocol.ts";
+import { parseDispatches } from "../agents/protocol.ts";
 import { emit, note, type Runtime, save, type SessionRecord } from "./state.ts";
 
 /** bump: the change came from the user or a plan, so the orchestrator is shown the board again. */

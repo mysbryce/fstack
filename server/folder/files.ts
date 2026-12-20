@@ -1,7 +1,7 @@
 import { lstatSync, openSync, readdirSync, readFileSync, readSync, closeSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { FileEntry, FileView, FolderList } from "../shared/types.ts";
+import type { FileEntry, FileView, FolderList } from "../../shared/types.ts";
 import { chunks, git } from "./changes.ts";
 
 const MAX_ENTRIES = 5000;

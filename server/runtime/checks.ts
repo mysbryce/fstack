@@ -1,6 +1,6 @@
 import type { AgentKind } from "../../shared/types.ts";
-import { catalogNow } from "../agents.ts";
-import type { Dispatch, MemberAction } from "../protocol.ts";
+import { catalogNow } from "../agents/cli.ts";
+import type { Dispatch, MemberAction } from "../agents/protocol.ts";
 import { note, type Runtime, type SessionRecord } from "./state.ts";
 
 /** Input tokens (cached ones counted once, as part of input) plus output, across every session. */

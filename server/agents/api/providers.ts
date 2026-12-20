@@ -1,9 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { AgentCatalog, Provider, ProviderInput } from "../shared/types.ts";
+import type { AgentCatalog, Provider, ProviderInput } from "../../../shared/types.ts";
 
 /** Keys are saved in plain text: data/ stays on this machine and out of git. */
-const FILE = path.resolve(import.meta.dirname, "..", "data", "providers.json");
+const FILE = path.resolve(import.meta.dirname, "..", "..", "..", "data", "providers.json");
 
 type Saved = Omit<Provider, "hasKey"> & { apiKey: string };
 

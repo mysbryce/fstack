@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
-import { parseTaskLine, reportText } from "../shared/types.ts";
+import { parseTaskLine, reportText } from "../../shared/types.ts";
 import {
   boardBlock,
   formatMessages,

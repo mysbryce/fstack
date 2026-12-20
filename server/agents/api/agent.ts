@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Permission, Usage } from "../../shared/types.ts";
+import type { Permission, Usage } from "../../../shared/types.ts";
 import { frontmatter } from "../commands.ts";
-import type { ApiTarget } from "../providers.ts";
+import type { ApiTarget } from "./providers.ts";
 import { toolSet, type Tool } from "./tools.ts";
 
-export const SESSIONS_DIR = path.resolve(import.meta.dirname, "..", "..", "data", "api-sessions");
+export const SESSIONS_DIR = path.resolve(import.meta.dirname, "..", "..", "..", "data", "api-sessions");
 const MAX_ROUNDS = 300;
 const MAX_AGENTS_MD = 20_000;
 

@@ -1,10 +1,10 @@
 import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { AGENTS, type AgentKind, type SkillInfo } from "../shared/types.ts";
+import { AGENTS, type AgentKind, type SkillInfo } from "../../shared/types.ts";
 import { frontmatter as parseFrontmatter } from "./commands.ts";
 
 /** Skills that ship with fstack, one folder each with a SKILL.md. */
-const SKILLS_DIR = path.resolve(import.meta.dirname, "..", "skills");
+const SKILLS_DIR = path.resolve(import.meta.dirname, "..", "..", "skills");
 
 /** Where each CLI looks for project skills, relative to the workspace folder. */
 export const SKILL_PATHS: Record<AgentKind, string> = {

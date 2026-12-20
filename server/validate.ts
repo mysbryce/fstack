@@ -10,7 +10,7 @@ import {
   type WorkspaceConfig,
 } from "../shared/types.ts";
 import { translate, type MessageKey, type Params } from "../shared/i18n.ts";
-import { NAME_RE, RESERVED_NAMES } from "./protocol.ts";
+import { NAME_RE, RESERVED_NAMES } from "./agents/protocol.ts";
 
 export class HttpError extends Error {
   status: number;

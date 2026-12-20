@@ -1,4 +1,4 @@
-import type { MemberAction } from "../protocol.ts";
+import type { MemberAction } from "../agents/protocol.ts";
 import { boardChanged } from "./board.ts";
 import { pumpAll } from "./routing.ts";
 import { emit, note, type Runtime, save, type SessionRecord, switchConfig, touchSession } from "./state.ts";

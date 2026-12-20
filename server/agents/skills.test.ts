@@ -8,6 +8,7 @@ import { installSkill } from "./skills.ts";
 const vendored = path.resolve(
   import.meta.dirname,
   "..",
+  "..",
   "skills",
   "audier",
   "vendor",
