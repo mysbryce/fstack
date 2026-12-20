@@ -235,13 +235,17 @@ Limit: the codex plugin mention syntax comes from the codex binary and is untest
 - **Tools** follow the permission: read only gets `read`, `grep`, `find` and `ls`; edit files adds `write` and `edit`, and `shell` when the workspace lists allowed commands, which it then runs only if a command starts with a listed one and has no `;`, `&`, `|`, `<`, `>`, backtick, `$`, parentheses or braces; full adds `shell` for any command and lets paths leave the workspace folder. Otherwise a path outside the folder, through a link or not, is refused. `shell` runs PowerShell on Windows and `sh` elsewhere, with a time limit.
 - **History** for each conversation is kept in `data/api-sessions/<id>.json`; the session's ID is that file's name, so later turns continue it and rotation starts a new one.
 
-api has no slash commands and takes no images. When no provider is set up, the orchestrator's preamble says api cannot run and a dispatch to it is refused.
+api has no slash commands, and images attached to a message do not reach it. Its `read` tool shows an image file (png, jpg, gif or webp, up to 5 MB) to the model as a message after the tool results. A model that refuses images, by answering a request that carries them with a client error other than 401, 403, 404, 408, 409 or 429, is asked once more with a note in place of each image, and gets notes instead of images for the rest of the turn. When no provider is set up, the orchestrator's preamble says api cannot run and a dispatch to it is refused.
 
 ## Skills
 
 `skills/` holds skills that ship with fstack. Open a workspace's settings to install one: it is copied into the workspace folder where each CLI looks for project skills (`.claude/skills/` for claude, `.agents/skills/` for codex, agy and api).
 
 - `cost-saver` cuts the tokens and tool calls a coding task needs without lowering the bar for done.
+- `vidder` looks inside a video: its details, frames and contact sheets over the whole video or a window, and scene cuts, written to `.fstack/vidder/` in the workspace. A model that sees images opens the frames with its own image tool; one that does not runs `describe.py`, a small local vision model (Qwen3-VL-2B) that answers in text.
+- `audier` turns speech in an audio or video file into a timestamped transcript, or subtitles, with Whisper models through faster-whisper, and maps where the sound is silent, quiet or loud. It runs `large-v3-turbo` on an NVIDIA GPU and `small` on a CPU.
+
+vidder and audier are Python scripts run with `uv run`, which installs what each needs on first use; the models download once to the Hugging Face cache. Nothing leaves the machine. A session runs them only with Full permission, or with `uv run` in the workspace's allowed commands. audier's faster-whisper is bundled as a git submodule in `skills/audier/vendor/`, so clone fstack with `--recursive` or run `git submodule update --init`. An install copies a skill without git metadata or a bundled project's tests, benchmarks and docker files.
 
 ## Settings and languages
 

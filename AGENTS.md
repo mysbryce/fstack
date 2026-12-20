@@ -23,7 +23,7 @@ server/            plain Node: `node server/main.ts` runs the TypeScript as it i
   runtime/         workspaces and their sessions
 shared/            types and UI text that both the page and the server import
   locales/         one file per language
-skills/            skills fstack installs for a workspace's CLIs
+skills/            skills fstack installs for a workspace's CLIs; each one's vendor/ holds git submodules
 data/              workspaces and their history, made at run time
 dist/              the built page, made by `npm run build`
 ```

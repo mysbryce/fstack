@@ -8,9 +8,11 @@ A local web app that runs the `claude`, `codex` and `agy` CLIs as one team. Each
 
 ## Run
 
-Needs Node.js 22.18 or newer (developed on 26) and at least one of the three CLIs installed and logged in, or an OpenAI-compatible provider.
+Needs Node.js 22.18 or newer (developed on 26) and at least one of the three CLIs installed and logged in, or an OpenAI-compatible provider. The video and audio skills also need [uv](https://github.com/astral-sh/uv).
 
 ```
+git clone --recursive https://github.com/mysbryce/fstack
+cd fstack
 npm install
 npm start
 ```
@@ -22,3 +24,14 @@ Open http://localhost:4317. The server listens on 127.0.0.1 only; `PORT` changes
 - [docs/guide.md](docs/guide.md): how sessions talk, the task board, retries, permissions, settings.
 - [AGENTS.md](AGENTS.md): code layout, conventions and checks for contributors.
 - [GLOSSARY.md](GLOSSARY.md): the project's terms.
+
+## Credits
+
+The bundled `vidder` and `audier` skills are built on these projects:
+
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN (MIT), bundled as a git submodule, with [CTranslate2](https://github.com/OpenNMT/CTranslate2), running OpenAI's [Whisper](https://github.com/openai/whisper) models (MIT).
+- [PyAV](https://github.com/PyAV-Org/PyAV) and [FFmpeg](https://github.com/FFmpeg/FFmpeg) for decoding video and sound.
+- [Pillow](https://github.com/python-pillow/Pillow) and [NumPy](https://github.com/numpy/numpy) for frames and contact sheets.
+- [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL) by the Qwen team (Apache 2.0), run with Hugging Face [Transformers](https://github.com/huggingface/transformers) and [PyTorch](https://github.com/pytorch/pytorch), for models that cannot see images.
+- [PySceneDetect](https://github.com/Breakthrough/PySceneDetect), whose content detector vidder's scene cuts follow.
+- [uv](https://github.com/astral-sh/uv) by Astral, which runs the scripts and installs what they need.
