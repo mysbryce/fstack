@@ -11,6 +11,7 @@ import { listCommands } from "./agents/commands.ts";
 import { inside } from "./folder/changes.ts";
 import { FSTACK_IGNORE, loadGraph } from "./folder/graph.ts";
 import { listDir, listFolders, readImage, readView, writeText } from "./folder/files.ts";
+import { complete } from "./folder/lsp.ts";
 import { GitError, overview, parseOp, runOp, show } from "./folder/git.ts";
 import { addProvider, deleteProvider, listProviders, updateProvider } from "./agents/api/providers.ts";
 import { HttpError, parseBoardEdit, parseConfig, parseProvider, readJson, str } from "./validate.ts";
@@ -187,6 +188,17 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
       // A graph that cannot be written stays as it is; the file is saved.
     }
     return send(200, view);
+  } else if (action === "complete" && m === "POST") {
+    const body = await readJson(req, 4_000_000);
+    const [line, character] = [body.line, body.character];
+    for (const [field, v] of [
+      ["line", line],
+      ["character", character],
+    ] as const)
+      if (!Number.isInteger(v) || v < 0) throw new HttpError(400, "err.number", { field });
+    const file = str(body.path, "path", 4000);
+    const text = str(body.text, "text", 3_000_000);
+    return send(200, await complete(workspaceFor(id).workspace.cwd, file, text, line, character));
   } else if (action === "graph" && m === "GET") {
     return send(200, loadGraph(workspaceFor(id).workspace.cwd));
   } else if (action === "raw" && m === "GET") {
