@@ -2032,10 +2032,13 @@ dependencies = [
  "fstack-updater",
  "gpui-kit",
  "icu_segmenter",
+ "jiff 0.2.46",
+ "markdown",
  "serde",
  "serde_json",
  "sys-locale",
  "tempfile",
+ "tokio",
  "uuid",
 ]
 

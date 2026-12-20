@@ -3,12 +3,16 @@
 //! The views call nothing else, so where the data comes from can change without touching them. It is the runtime's:
 //! every answer and every refusal is what the server of the page gives.
 
-use fstack_core::{Catalog, FolderList, Locale, Params, Provider, SkillInfo, Workspace, WorkspaceConfig, translate};
+use fstack_core::{
+    AgentKind, BoardEdit, Catalog, CliCommand, FolderList, Locale, Params, Provider, SkillInfo, StreamEvent, Workspace,
+    WorkspaceConfig, translate,
+};
 use fstack_runtime::{ApiError, Options, Runtime};
 use serde_json::Value;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tokio::sync::mpsc::UnboundedReceiver;
 
 /// What the app runs on: the runtime, and the user's home folder (the CLIs keep their skills in it).
 #[derive(Clone)]
@@ -162,6 +166,94 @@ pub fn install_skill(cwd: &Path, home: &Path, name: &str, everywhere: bool) -> R
 /// The subfolders of `dir`, or of the home folder when it is empty, for the folder picker.
 pub fn folders(env: &Env, dir: &str) -> Result<FolderList, Failure> {
     Ok(env.runtime.folders(dir)?)
+}
+
+/// The workspace's events, the snapshot first. The channel closes when the workspace is deleted.
+pub fn subscribe(env: &Env, id: &str) -> Result<UnboundedReceiver<StreamEvent>, Failure> {
+    Ok(env.runtime.subscribe(id)?)
+}
+
+/// A message from the user to session `to`. `agent` is the CLI the user saw it on, and `bound` says a skill or plugin of
+/// that CLI is named in it.
+pub fn send(env: &Env, id: &str, to: &str, text: &str, agent: Option<AgentKind>, bound: bool) -> Result<(), Failure> {
+    Ok(env.runtime.send(id, to, text, agent, bound)?)
+}
+
+/// Stops one session, or every session (and pauses the workspace) when `name` is `None`.
+pub fn stop(env: &Env, id: &str, name: Option<&str>) -> Result<(), Failure> {
+    Ok(env.runtime.stop(id, name)?)
+}
+
+pub fn resume(env: &Env, id: &str) -> Result<(), Failure> {
+    Ok(env.runtime.resume(id)?)
+}
+
+pub fn remove_worker(env: &Env, id: &str, name: &str) -> Result<(), Failure> {
+    Ok(env.runtime.remove_worker(id, name)?)
+}
+
+/// Moves the orchestrator back to its primary CLI.
+pub fn use_primary(env: &Env, id: &str) -> Result<(), Failure> {
+    Ok(env.runtime.use_primary(id)?)
+}
+
+pub fn edit_board(env: &Env, id: &str, edit: &BoardEdit) -> Result<(), Failure> {
+    let body = serde_json::to_value(edit).expect("a board edit is JSON");
+    Ok(env.runtime.edit_board(id, &body)?)
+}
+
+pub fn set_shared(env: &Env, id: &str, text: &str) -> Result<(), Failure> {
+    Ok(env.runtime.set_shared(id, text)?)
+}
+
+/// The commands, skills and plugins of `agent` in the workspace's folder, for the composer's menus.
+pub fn commands(env: &Env, id: &str, agent: AgentKind) -> Result<Vec<CliCommand>, Failure> {
+    Ok(env.runtime.commands(id, agent)?)
+}
+
+/// Saves a file for a message under the folder's `.fstack/attachments` and returns its full path. `data` is base64.
+pub fn attach(env: &Env, id: &str, name: &str, data: &str) -> Result<String, Failure> {
+    Ok(env.runtime.attach(id, name, data)?)
+}
+
+/// `/learn-my-flow`: session `to` drafts skills from what the user typed to agents.
+pub async fn learn(env: &Env, id: &str, to: &str, focus: &str) -> Result<(), Failure> {
+    Ok(env.runtime.learn(id, to, focus).await?)
+}
+
+/// `/interrogate`: the orchestrator has workers on other CLIs try to break the change.
+pub async fn interrogate(env: &Env, id: &str, focus: &str) -> Result<(), Failure> {
+    Ok(env.runtime.interrogate(id, focus).await?)
+}
+
+/// Approves or rejects the held batch. `false`: it was already decided.
+pub async fn review(env: &Env, id: &str, review_id: u64, approve: bool, note: &str) -> Result<bool, Failure> {
+    Ok(env.runtime.review(id, review_id, approve, note).await?)
+}
+
+/// What a runtime call that waits (or a slow one, such as reading a file) will answer. It runs on a thread of its own, so
+/// the UI never blocks and none of GPUI's tasks is woken by the runtime's threads (its test scheduler refuses that).
+pub struct Answer<T>(std::sync::mpsc::Receiver<T>);
+
+impl<T: Send + 'static> Answer<T> {
+    pub fn run(call: impl std::future::Future<Output = T> + Send + 'static) -> Answer<T> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let waited = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .map(|rt| rt.block_on(call));
+            if let Ok(answer) = waited {
+                // The view may be gone by now; nobody is left to read it.
+                let _ = tx.send(answer);
+            }
+        });
+        Answer(rx)
+    }
+
+    /// The answer once it is there; `Err(Empty)` while it is not, `Err(Disconnected)` if the call died without one.
+    pub fn poll(&self) -> Result<T, std::sync::mpsc::TryRecvError> {
+        self.0.try_recv()
+    }
 }
 
 #[cfg(test)]
