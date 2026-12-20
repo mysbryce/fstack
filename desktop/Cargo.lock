@@ -1999,6 +1999,7 @@ name = "fstack-app"
 version = "0.1.0"
 dependencies = [
  "fstack-core",
+ "fstack-folder",
  "gpui-kit",
  "icu_segmenter",
  "serde",
