@@ -11,8 +11,16 @@ A folder together with the team that works in it, its settings and its history.
 _Avoid_: project, room
 
 **CLI**:
-One of the installed coding tools fstack runs: claude, codex or agy.
-_Avoid_: provider, tool
+One of the installed coding tools fstack runs: claude, codex or agy. Where a workspace picks a CLI, the API agent can be picked too.
+_Avoid_: tool
+
+**API agent**:
+fstack's own agent, named api, which runs a provider's model with its own tools instead of a CLI.
+_Avoid_: custom model, direct mode
+
+**Provider**:
+A model service with an OpenAI-compatible API that the user adds in Settings, with its models and each model's efforts.
+_Avoid_: endpoint, backend
 
 **Session**:
 One ongoing conversation with one CLI, known by its nickname. Each turn continues the CLI's own conversation.
@@ -99,7 +107,7 @@ One item on the task board, owned by at most one worker.
 The model a CLI runs for a turn, by the name the CLI uses.
 
 **Effort**:
-How hard the model reasons in a turn, as one of the levels its CLI offers for that model.
+How hard the model reasons in a turn, as one of the levels its CLI offers for that model. For the API agent, a level the user named for that model, which sets fields of each request.
 _Avoid_: reasoning level, thinking budget
 
 **Permission**:
