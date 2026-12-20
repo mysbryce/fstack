@@ -29,7 +29,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error ?? `${res.status} ${res.statusText}`);
+  if (!res.ok) throw Object.assign(new Error(data?.error ?? `${res.status} ${res.statusText}`), { status: res.status });
   return data as T;
 }
 
@@ -72,6 +72,9 @@ export const api = {
     ),
   file: (id: string, path: string) =>
     request<FileView>("GET", `/workspaces/${id}/file?path=${encodeURIComponent(path)}`),
+  /** `mtime`: the file as it was opened; left out to save over a change made since. */
+  saveFile: (id: string, path: string, text: string, mtime?: number) =>
+    request<FileView>("PUT", `/workspaces/${id}/file`, { path, text, mtime }),
   /** An image's own URL, for <img>. */
   rawUrl: (id: string, path: string, at: number) =>
     `/api/workspaces/${id}/raw?path=${encodeURIComponent(path)}&at=${at}`,

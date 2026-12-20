@@ -14,6 +14,7 @@ import { AgentAvatar, AgentMark } from "@/components/common/agent-mark";
 import { NotFound, PageError, useTitle } from "@/components/common/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/settings/workspace-form";
+import { TabStrip } from "@/components/tabs/tab-strip";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/prefs";
 import { isSettingsTab, SettingsView } from "@/routes/settings";
@@ -91,8 +92,9 @@ function Home() {
   useTitle();
   if (!workspaces) return <main />;
   return (
-    <main className="grid place-items-center px-6">
-      <div className="max-w-md text-center">
+    <main className="flex min-h-0 min-w-0 flex-col">
+      <TabStrip />
+      <div className="m-auto max-w-md px-6 py-10 text-center">
         <span className="flex justify-center gap-2" aria-hidden>
           <AgentAvatar agent="claude" className="size-11" />
           <AgentAvatar agent="codex" className="size-11" />
@@ -121,9 +123,13 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", comp
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$id",
+  // The file open in a tab, or none for the workspace's own tab.
+  validateSearch: (s: { file?: unknown }): { file?: string } =>
+    typeof s.file === "string" && s.file ? { file: s.file } : {},
   component: function WorkspaceRoute() {
     const { id } = workspaceRoute.useParams();
-    return <WorkspaceView key={id} id={id} />;
+    const { file } = workspaceRoute.useSearch();
+    return <WorkspaceView key={id} id={id} file={file} />;
   },
 });
 

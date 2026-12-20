@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Copy, MessageSquarePlus } from "lucide-react";
+import { Copy, MessageSquarePlus, TextSelect } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -28,13 +28,14 @@ export function keepComposerFocus(e: Event, inserted: { current: boolean }) {
 }
 
 /**
- * Right-click (or the menu key) on a file or folder: put its path in the message, or copy it. `extra` adds items
- * for the place it is shown in.
+ * Right-click (or the menu key) on a file or folder: put its path in the message, or copy it. `lines`: the lines
+ * selected in the file, to point the message at them alone. `extra` adds items for the place it is shown in.
  */
 export function PathMenu({
   cwd,
   path,
   dir = false,
+  lines,
   onInsert,
   extra,
   children,
@@ -42,6 +43,7 @@ export function PathMenu({
   cwd: string;
   path: string;
   dir?: boolean;
+  lines?: [number, number] | null;
   onInsert: (s: string) => void;
   extra?: ReactNode;
   children: ReactNode;
@@ -61,6 +63,19 @@ export function PathMenu({
         >
           <MessageSquarePlus /> {t("path.insert")}
         </ContextMenuItem>
+        {lines && (
+          <ContextMenuItem
+            onSelect={() => {
+              inserted.current = true;
+              onInsert(promptPath(`${path}:${lines[0]}${lines[1] > lines[0] ? `-${lines[1]}` : ""}`));
+            }}
+          >
+            <TextSelect />{" "}
+            {lines[1] > lines[0]
+              ? t("file.lines", { from: lines[0], to: lines[1] })
+              : t("file.line", { line: lines[0] })}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onSelect={() => copy(path || ".")}>
           <Copy /> {t("path.copy")}
         </ContextMenuItem>
