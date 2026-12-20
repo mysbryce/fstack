@@ -68,17 +68,20 @@ export const IMAGE_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
 };
 
+const inGit = (p: string) => p.split(/[\\/]/).some((part) => part.toLowerCase() === ".git");
+
 /**
  * The real path of `rel` (relative to `cwd`) when it, followed through every link and junction, stays inside the
  * folder, and is not in .git. Anything else, or a path that does not exist, is null.
  */
 export function within(cwd: string, rel: string): string | null {
-  if (rel.split(/[\\/]/).includes(".git")) return null;
+  if (inGit(rel)) return null;
   try {
     const root = realpathSync.native(cwd);
     const full = realpathSync.native(path.resolve(root, rel));
     const back = path.relative(root, full);
-    if (back === ".." || back.startsWith(`..${path.sep}`) || path.isAbsolute(back)) return null;
+    // Checked again on the real path: a link can lead into .git, and Windows matches .GIT to it.
+    if (back === ".." || back.startsWith(`..${path.sep}`) || path.isAbsolute(back) || inGit(back)) return null;
     return full;
   } catch {
     return null;

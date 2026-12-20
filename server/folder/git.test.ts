@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "bun:test";
@@ -145,10 +145,20 @@ test("files: listing, ignored entries, reading, and paths that lead out", async 
     writeFileSync(path.join(dir, "big.txt"), "x".repeat(300_001));
     assert.equal(writeText(dir, "big.txt", "x"), null);
 
-    for (const bad of ["../secret.txt", path.join(root, "secret.txt"), ".git/config", "nope.txt"]) {
+    symlinkSync(path.join(dir, ".git"), path.join(dir, "gitlink"), "junction");
+    const bads = [
+      "../secret.txt",
+      path.join(root, "secret.txt"),
+      ".git/config",
+      ".GIT/config",
+      "gitlink/config",
+      "nope.txt",
+    ];
+    for (const bad of bads) {
       assert.equal(within(dir, bad), null, bad);
       assert.equal(readView(dir, bad), null, bad);
     }
+    rmSync(path.join(dir, "gitlink"));
     assert.equal(await listDir(dir, ".."), null);
     assert.equal(await listDir(dir, ".git"), null);
 
