@@ -113,6 +113,8 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
 
 pub fn run() {
     let data = data_dir();
+    // What the last update left beside the program; it may wait for the old program to exit, so not on the UI thread.
+    std::thread::spawn(fstack_updater::cleanup);
     let env = match Env::start(data.clone()) {
         Ok(env) => env,
         Err(err) => {
