@@ -22,5 +22,5 @@ typeCheck = true
 
 [fmt]
 printWidth = 120
-# Bundled projects keep their own style.
-ignorePatterns = ["skills/*/vendor/"]
+# Bundled projects keep their own style, and the desktop fixtures keep the bytes the TypeScript writers gave them.
+ignorePatterns = ["skills/*/vendor/", "desktop/fixtures/"]
