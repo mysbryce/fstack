@@ -412,6 +412,10 @@ export const en: Record<keyof typeof th, string> = {
   "update.phase.submodules": "Updating submodules",
   "update.phase.install": "Installing packages",
   "update.phase.restart": "Restarting the server",
+  "update.phase.download": "Downloading the release",
+  "update.phase.verify": "Checking the download",
+  "update.phase.swap": "Replacing the program files",
+  "update.phase.relaunch": "Restarting fstack",
   "update.failed": "The update failed",
   "update.lost": "The server did not come back within two minutes. Start it again with bun start.",
   "update.close": "Close",
@@ -643,5 +647,9 @@ export const en: Record<keyof typeof th, string> = {
   "err.updateRolledBack": "The update failed at {step}, so fstack went back to the old version: {message}",
   "err.updateStuck":
     'The update failed at {step}, and going back failed too ({back}). In the fstack folder run "git reset --hard {sha}" and "git submodule update --init --recursive". The first error: {message}',
+  "err.updateNoAsset": "This release has no download for this computer. Get the new release from GitHub.",
+  "err.updateChecksum": "The download does not match the SHA-256 published with the release, so it was not installed.",
+  "err.updateStuckFiles":
+    "The update failed at {step}, and going back failed too ({back}). In the fstack folder, rename fstack.exe.old and fgraph.exe.old back to fstack.exe and fgraph.exe. The first error: {message}",
   "err.server": "Server error: {message}",
 };

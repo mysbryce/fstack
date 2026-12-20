@@ -10,6 +10,8 @@ fn main() -> ExitCode {
         Some("fgraph") => fstack_folder::fgraph::main(&args[1..]),
         // The runtime launches `fstack api-turn` for each turn of the api agent, so no window opens for it.
         Some("api-turn") => ExitCode::from(fstack_api::run() as u8),
+        // The updater without a window, for the headless checks of an update.
+        Some("update") => fstack_updater::main(&args[1..]),
         _ => {
             fstack_app::run();
             ExitCode::SUCCESS

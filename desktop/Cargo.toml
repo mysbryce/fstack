@@ -13,6 +13,7 @@ fstack-api = { path = "crates/api" }
 fstack-app = { path = "crates/app" }
 fstack-core = { path = "crates/core" }
 fstack-folder = { path = "crates/folder" }
+fstack-updater = { path = "crates/updater" }
 
 icu_collator = "=2.4.1"
 icu_segmenter = "=2.4.0"
@@ -41,3 +42,7 @@ uuid = { version = "=1.29.3", features = ["v4"] }
 reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-native-roots"] }
 globset = "=0.4.22"
 base64 = "=0.22.1"
+
+# The updater: the SHA-256 of a download, and the release's zip (deflate only, which is what the release script writes).
+sha2 = "=0.11.3"
+zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }
