@@ -1,6 +1,7 @@
 # fstack
 
 A local web app that runs the claude, codex and agy CLIs as one team. Use the terms in [GLOSSARY.md](GLOSSARY.md) in code, docs and UI text. [docs/guide.md](docs/guide.md) is the behaviour spec: read the section for the feature you change, and update it in the same change.
+[docs/desktop-plan.md](docs/desktop-plan.md) is the move to an all-Rust desktop app in `desktop/`: read it before working there.
 
 ## Rules
 
