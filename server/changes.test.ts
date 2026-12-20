@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "bun:test";
 import { chunks, fileDiff, inside, listChanges, takeBaseline, track, type Owners } from "./changes.ts";
 
 test("changes: kinds, baseline, diffs and refused paths", async () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { classify, cpuShare, parseCim, parsePs, promptHint, QUIET_MS, STALL_MS, tree, type Proc } from "./watch.ts";
 
 const p = (pid: number, ppid: number, cpu = 0): Proc => ({ pid, ppid, name: `p${pid}`, cmd: "", cpu });

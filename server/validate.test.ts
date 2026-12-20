@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { parseProvider } from "./validate.ts";
 
 test("a provider keeps each model's own efforts and the JSON each one sends", () => {

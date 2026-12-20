@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { parseTaskLine, reportText } from "../shared/types.ts";
 import { boardBlock, formatMessages, orchestratorPreamble, parseDispatches, sharedBlock, teamBlock, transcript } from "./protocol.ts";
 
@@ -157,7 +157,7 @@ test("takes a worker's report out of the reply", () => {
     body: "changed: server/auth.ts\ncheck: npm test 24/24 pass",
   });
   assert.deepEqual(r.errors, []);
-  assert.equal(reportText(r.report!), "status: done\nchanged: server/auth.ts\ncheck: npm test 24/24 pass");
+  assert.equal(reportText(r.report), "status: done\nchanged: server/auth.ts\ncheck: npm test 24/24 pass");
 
   // An unknown status keeps the block in the text, so the sender still gets all of it.
   const odd = parseDispatches("<report status='finished'>x</report>");
