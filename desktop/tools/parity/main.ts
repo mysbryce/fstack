@@ -7,7 +7,7 @@
 // Playwright's headless Chrome. The app is the snapshot tool at the same size, data, theme and language. Nothing opens a
 // window, and the repository's own `data/` and port 4317 are never touched. Build the tool first:
 //   cargo build -p fstack-snapshot   (in desktop/, with CARGO_BUILD_JOBS=4)
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { en } from "../../../shared/locales/en.ts";
@@ -157,6 +157,9 @@ mkdirSync(path.join(out, "parts"), { recursive: true });
 const scratch = mkdtempSync(path.join(os.tmpdir(), "fstack-parity-"));
 const empty = path.join(scratch, "empty-data");
 mkdirSync(empty);
+// The app's runtime writes to its data folder (the shims, a saved workspace it tidies), so it gets a copy.
+const appFixtures = path.join(scratch, "app-fixtures");
+cpSync(FIXTURES, appFixtures, { recursive: true });
 const rows: string[] = [];
 
 try {
@@ -184,7 +187,7 @@ try {
             "--size",
             (s.size ?? size).join("x"),
             "--data",
-            data === "fixtures" ? FIXTURES : empty,
+            data === "fixtures" ? appFixtures : empty,
             "--home",
             path.join(scratch, "home"),
             ...(s.scroll ? ["--scroll", `${s.scroll.id}=${s.scroll.px}`] : []),
