@@ -18,7 +18,7 @@ import {
   type Session,
   type SharedContext,
   type Workspace,
-} from "../shared/types.ts";
+} from "../../shared/types.ts";
 
 export interface Dispatch {
   to: string;

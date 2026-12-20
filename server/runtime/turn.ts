@@ -3,8 +3,8 @@ import path from "node:path";
 import type { Subprocess } from "bun";
 import type { TurnStat } from "../../shared/types.ts";
 import { reportText } from "../../shared/types.ts";
-import { AGY_ARG_LIMIT, buildCommand, createParser, getCatalog } from "../agents.ts";
-import { takeBaseline } from "../changes.ts";
+import { AGY_ARG_LIMIT, buildCommand, createParser, getCatalog } from "../agents/cli.ts";
+import { takeBaseline } from "../folder/changes.ts";
 import {
   boardBlock,
   formatMessages,
@@ -16,7 +16,7 @@ import {
   teamBlock,
   transcript,
   workerPreamble,
-} from "../protocol.ts";
+} from "../agents/protocol.ts";
 import { boardChanged } from "./board.ts";
 import { checkBudget, checkDispatches, checkMembers, overBudget } from "./checks.ts";
 import { failureReport, retryLater } from "./failures.ts";

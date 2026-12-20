@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import path from "node:path";
 import type { AgentKind, StreamEvent, Workspace, WorkspaceConfig, WorkspaceState } from "../../shared/types.ts";
-import { AGY_ARG_LIMIT } from "../agents.ts";
-import { FOREVER } from "../retry.ts";
+import { AGY_ARG_LIMIT } from "../agents/cli.ts";
+import { FOREVER } from "./retry.ts";
 import { checkBudget, overBudget } from "./checks.ts";
 import { enqueue, isSlash, pumpAll } from "./routing.ts";
 import {

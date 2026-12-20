@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { AgentKind, Catalog, Permission, Usage } from "../shared/types.ts";
+import type { AgentKind, Catalog, Permission, Usage } from "../../shared/types.ts";
 import { rememberCommands } from "./commands.ts";
-import { apiCatalog } from "./providers.ts";
+import { apiCatalog } from "./api/providers.ts";
 
 /** fstack's own agent for OpenAI-compatible providers, run with the same Node as the server. */
 const API_MAIN = path.join(import.meta.dirname, "api", "main.ts");

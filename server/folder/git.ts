@@ -1,5 +1,5 @@
-import type { MessageKey, Params } from "../shared/i18n.ts";
-import type { GitBranch, GitCommit, GitOp, GitOverview } from "../shared/types.ts";
+import type { MessageKey, Params } from "../../shared/i18n.ts";
+import type { GitBranch, GitCommit, GitOp, GitOverview } from "../../shared/types.ts";
 import { chunks, current, git, type Run } from "./changes.ts";
 
 const MAX_SHOW = 300_000;

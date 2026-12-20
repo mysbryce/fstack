@@ -1,4 +1,4 @@
-import type { FailureKind } from "../shared/types.ts";
+import type { FailureKind } from "../../shared/types.ts";
 
 /** Stands for "until the user changes something": a config that cannot work as set. */
 export const FOREVER = 8.64e15;

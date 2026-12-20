@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
-import { translate } from "../shared/i18n.ts";
-import type { Usage } from "../shared/types.ts";
-import { agyModels, buildCommand, createParser } from "./agents.ts";
+import { translate } from "../../shared/i18n.ts";
+import type { Usage } from "../../shared/types.ts";
+import { agyModels, buildCommand, createParser } from "./cli.ts";
 
 function collect(agent: "claude" | "codex" | "agy", events: unknown[]) {
   const out = {

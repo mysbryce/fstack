@@ -1,8 +1,8 @@
 import type { AgentConfig, ReviewDispatch } from "../../shared/types.ts";
 import { AGENTS } from "../../shared/types.ts";
-import { track } from "../changes.ts";
-import { NAME_RE, RESERVED_NAMES, type Dispatch } from "../protocol.ts";
-import { FOREVER, pickConfig } from "../retry.ts";
+import { track } from "../folder/changes.ts";
+import { NAME_RE, RESERVED_NAMES, type Dispatch } from "../agents/protocol.ts";
+import { FOREVER, pickConfig } from "./retry.ts";
 import { trackDispatch } from "./board.ts";
 import { overBudget, tokensUsed } from "./checks.ts";
 import {

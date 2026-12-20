@@ -17,8 +17,8 @@ import type {
 } from "../../shared/types.ts";
 import { AGENTS } from "../../shared/types.ts";
 import { translate, type MessageKey, type Params } from "../../shared/i18n.ts";
-import type { Baseline, Owners } from "../changes.ts";
-import type { MemberAction } from "../protocol.ts";
+import type { Baseline, Owners } from "../folder/changes.ts";
+import type { MemberAction } from "../agents/protocol.ts";
 import { wake } from "./routing.ts";
 
 const DATA_DIR = path.resolve(import.meta.dirname, "..", "..", "data");

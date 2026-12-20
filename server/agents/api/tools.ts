@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Permission } from "../../shared/types.ts";
+import type { Permission } from "../../../shared/types.ts";
 
 const MAX_LINES = 2000;
 const MAX_CHARS = 50_000;

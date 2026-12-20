@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { AgentKind, CliCommand } from "../shared/types.ts";
+import type { AgentKind, CliCommand } from "../../shared/types.ts";
 
 const HOME = homedir();
 const MAX_DESC = 240;
@@ -171,7 +171,7 @@ function agy(cwd: string): CliCommand[] {
  * The command names claude's `system:init` event listed last, per folder: its built-ins are in no file, and the list
  * also holds that folder's project commands, which must not show up in another workspace. Kept across restarts.
  */
-const REPORTED_FILE = path.resolve(import.meta.dirname, "..", "data", "cli-commands.json");
+const REPORTED_FILE = path.resolve(import.meta.dirname, "..", "..", "data", "cli-commands.json");
 const reported: Record<string, string[]> = readJson(REPORTED_FILE) ?? {};
 const folderKey = (agent: AgentKind, cwd: string) => {
   const p = path.resolve(cwd);

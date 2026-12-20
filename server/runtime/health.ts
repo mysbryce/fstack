@@ -1,5 +1,5 @@
 import type { Health } from "../../shared/types.ts";
-import { classify, cpuShare, listProcesses, promptHint, QUIET_MS, tree, type Proc } from "../watch.ts";
+import { classify, cpuShare, listProcesses, promptHint, QUIET_MS, tree, type Proc } from "./watch.ts";
 import { emit, note, runtimes, type Running, type Runtime } from "./state.ts";
 
 export function setHealth(rt: Runtime, name: string, p: Running, health?: Health) {
