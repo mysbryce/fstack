@@ -2,49 +2,11 @@
 
 use crate::js;
 use crate::tools::Tool;
-use regex::Regex;
+use fstack_agents::commands::frontmatter;
 use std::path::Path;
-use std::sync::LazyLock;
 use std::time::SystemTime;
 
 const MAX_AGENTS_MD: usize = 20_000;
-
-/// `key: value` frontmatter, folded and literal block values (`>-`, `|`) included: `frontmatter` of commands.ts.
-// shortcut: a copy of what Phase 3 ports into `agents`; use that one when both are merged.
-fn frontmatter(text: &str) -> Vec<(String, String)> {
-    static HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^---\r?\n((?s:.)*?)\r?\n---").unwrap());
-    static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Za-z0-9_][A-Za-z0-9_-]*):\s*(.*)$").unwrap());
-    static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[>|][-+]?$").unwrap());
-    let head = HEAD.captures(text).map_or("", |m| m.get(1).unwrap().as_str());
-    let lines: Vec<&str> = head.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
-    let mut out: Vec<(String, String)> = Vec::new();
-    let mut i = 0;
-    while i < lines.len() {
-        if let Some(m) = KEY.captures(lines[i]) {
-            let mut value = m[2].to_owned();
-            if BLOCK.is_match(&value) {
-                let mut block = Vec::new();
-                while i + 1 < lines.len() && lines[i + 1].chars().next().is_none_or(js::is_space) {
-                    i += 1;
-                    block.push(js::trim(lines[i]));
-                }
-                value = block
-                    .into_iter()
-                    .filter(|l| !l.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-            }
-            let value = value.strip_prefix(['"', '\'']).unwrap_or(&value);
-            let value = value.strip_suffix(['"', '\'']).unwrap_or(value);
-            match out.iter_mut().find(|(k, _)| *k == m[1]) {
-                Some(slot) => slot.1 = value.to_owned(),
-                None => out.push((m[1].to_owned(), value.to_owned())),
-            }
-        }
-        i += 1;
-    }
-    out
-}
 
 /// `new Date().toISOString().slice(0, 10)`: today's date in UTC.
 fn today() -> String {
@@ -123,7 +85,7 @@ pub fn system_prompt(cwd: &Path, tools: &[Tool]) -> String {
         .map(|name| {
             let file = format!(".agents/skills/{name}/SKILL.md");
             let meta = frontmatter(&std::fs::read_to_string(cwd.join(&file)).unwrap_or_default());
-            let get = |key| meta.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+            let get = |key: &str| meta.get(key).map(String::as_str);
             let name = get("name").filter(|n| !n.is_empty()).unwrap_or(name);
             format!("- {name}: {} ({file})", get("description").unwrap_or_default())
         })
@@ -162,21 +124,6 @@ mod tests {
         assert_eq!(date_of(19_782), "2024-02-29");
         assert_eq!(date_of(20_443), "2025-12-21");
         assert_eq!(today().len(), 10);
-    }
-
-    #[test]
-    fn frontmatter_reads_plain_folded_and_quoted_values() {
-        let text = "---\nname: \"demo\"\ndescription: >-\n  folds over\n  two lines\nother: x\n---\nbody: not me\n";
-        let meta = frontmatter(text);
-        assert_eq!(
-            meta,
-            [
-                ("name".into(), "demo".into()),
-                ("description".into(), "folds over two lines".into()),
-                ("other".into(), "x".into())
-            ]
-        );
-        assert!(frontmatter("no head: here").is_empty());
     }
 
     #[test]

@@ -1,13 +1,14 @@
 //! Gathers what the user typed to coding agents, for /learn-my-flow (server/agents/learn.ts).
 
-use crate::node::{resolve, truthy};
+use crate::node::truthy;
 use crate::protocol::js::{head, len16, tail, trim};
 use fstack_core::{LogEntry, LogKind};
+use fstack_folder::changes::write_ignored;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::Value;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
+use std::fs::{self, File};
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -390,57 +391,6 @@ pub fn gather_history(home: &Path, workspaces: &[HistoryWorkspace]) -> String {
         .join("\n")
 }
 
-/// Whether the folder holding `rel` (relative to `cwd`) really is inside `cwd`: a symbolic link or junction on the way
-/// could lead anywhere. The last part is not followed, so a link itself counts as inside.
-pub(crate) fn inside(cwd: &Path, rel: &str) -> bool {
-    let target = resolve(&cwd.join(rel));
-    match (fs::canonicalize(cwd), target.parent().map(fs::canonicalize)) {
-        (Ok(root), Some(Ok(dir))) => dir.starts_with(root),
-        _ => false,
-    }
-}
-
-/// The real path of `rel` (relative to `cwd`) when it, followed through every link and junction, stays inside the
-/// folder, and is not in .git. Anything else, or a path that does not exist, is None.
-// shortcut: this is `within` of server/folder/files.ts, which the folder crate (Phase 4) also has; use that one once both are in.
-pub(crate) fn within(cwd: &Path, rel: &str) -> Option<PathBuf> {
-    if rel.split(['\\', '/']).any(|part| part == ".git") {
-        return None;
-    }
-    let root = fs::canonicalize(cwd).ok()?;
-    let full = fs::canonicalize(resolve(&root.join(rel))).ok()?;
-    full.starts_with(&root).then_some(full)
-}
-
-/// Makes `dir` (under .fstack, relative to `cwd`) with a .gitignore of *, then writes `files` into it. False when it
-/// leads outside.
-// shortcut: this is `writeIgnored` of server/folder/changes.ts, which the folder crate (Phase 4) also has; use that one once both are in.
-pub(crate) fn write_ignored(cwd: &Path, dir: &str, files: &[(&str, &str)]) -> io::Result<bool> {
-    for d in [".fstack", dir] {
-        if !inside(cwd, d) {
-            return Ok(false);
-        }
-        fs::create_dir_all(cwd.join(d))?;
-    }
-    for (name, text) in std::iter::once((".gitignore", "*\n")).chain(files.iter().copied()) {
-        let rel = format!("{dir}/{name}");
-        if !inside(cwd, &rel) {
-            return Ok(false);
-        }
-        // A link left in its place is removed, not followed: create_new writes only a new file.
-        match fs::remove_file(cwd.join(&rel)) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(cwd.join(&rel))?
-            .write_all(text.as_bytes())?;
-    }
-    Ok(true)
-}
-
 /// Writes the history into the workspace folder, in a folder git ignores. False when that folder leads outside.
 pub fn write_history(cwd: &Path, history: &str) -> io::Result<bool> {
     write_ignored(cwd, LEARNED_DIR, &[("history.md", history)])
@@ -617,20 +567,6 @@ mod tests {
         assert_eq!(read(".fstack/learned/.gitignore"), "*\n");
         assert!(write_history(dir.path(), "# again").unwrap());
         assert_eq!(read(HISTORY_FILE), "# again");
-    }
-
-    #[test]
-    fn a_folder_that_leads_outside_is_refused() {
-        let dir = tempfile::tempdir().unwrap();
-        let cwd = dir.path().join("work");
-        fs::create_dir(&cwd).unwrap();
-        assert!(!write_ignored(&cwd, "../out", &[("a.md", "x")]).unwrap());
-        assert!(!dir.path().join("out").exists());
-        assert!(within(&cwd, "..").is_none());
-        fs::create_dir_all(cwd.join(".git")).unwrap();
-        assert!(within(&cwd, ".git").is_none());
-        assert!(within(&cwd, "missing").is_none());
-        assert!(within(&cwd, ".").is_some());
     }
 
     #[test]
