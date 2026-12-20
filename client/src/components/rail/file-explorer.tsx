@@ -74,7 +74,7 @@ export function FileExplorer({
     onView: setViewing,
   };
   return (
-    <div className="grid gap-2 px-3 pb-4">
+    <div className="grid grid-cols-1 gap-2 px-3 pb-4">
       <div className="flex items-center gap-1 px-1 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">{t("tree.hint")}</span>
         <Button

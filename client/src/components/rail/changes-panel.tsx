@@ -236,12 +236,12 @@ export function ChangesPanel({
   const before = data?.files.filter((f) => !f.by) ?? [];
   const group = (title: string, files: FileChange[], hint?: string) =>
     files.length > 0 && (
-      <section className="grid gap-1.5">
+      <section className="grid grid-cols-1 gap-1.5">
         <h3 className="flex items-baseline gap-1.5 px-1 text-xs font-medium text-muted-foreground">
           {title} <span className="tabular-nums">{files.length}</span>
         </h3>
         {hint && <p className="px-1 text-[0.6875rem] leading-relaxed text-muted-foreground">{hint}</p>}
-        <ul className="grid gap-1.5">
+        <ul className="grid grid-cols-1 gap-1.5">
           {files.map((f) => (
             <Row key={`${f.kind}:${f.path}`} workspaceId={workspaceId} f={f} at={data!.at} actions={actions} />
           ))}
@@ -249,7 +249,7 @@ export function ChangesPanel({
       </section>
     );
   return (
-    <div className="grid gap-4 px-3 pb-4">
+    <div className="grid grid-cols-1 gap-4 px-3 pb-4">
       <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
         <span className="min-w-0 truncate">
           {data ? t("files.checked", { time: time.format(data.at) }) : t("files.loading")}
