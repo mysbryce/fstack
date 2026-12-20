@@ -496,3 +496,24 @@ export interface SkillInfo {
   /** Every CLI's skill folder in the user's home holds it, so it applies in every project. */
   everywhere: boolean;
 }
+
+/** What an update is doing now, in the order it runs. */
+export const UPDATE_PHASES = ["fetch", "merge", "submodules", "install", "restart"] as const;
+export type UpdatePhase = (typeof UPDATE_PHASES)[number];
+
+export interface UpdateInfo {
+  current: string;
+  /** The newest release; null when there is none yet or GitHub could not be asked. */
+  latest: string | null;
+  /** `latest` is newer than `current`. */
+  available: boolean;
+  /** The release notes, Markdown. */
+  notes: string;
+  url: string;
+  /** This copy can update itself right now. */
+  canUpdate: boolean;
+  /** Why not, in the page's language; empty when it can. */
+  reason: string;
+  /** Set while an update runs. */
+  phase: UpdatePhase | null;
+}

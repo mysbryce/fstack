@@ -14,6 +14,7 @@ import { listDir, listFolders, readImage, readView, writeText } from "./folder/f
 import { complete } from "./folder/lsp.ts";
 import { GitError, overview, parseOp, runOp, show } from "./folder/git.ts";
 import { addProvider, deleteProvider, listProviders, updateProvider } from "./agents/api/providers.ts";
+import { applyUpdate, updateInfo } from "./update/index.ts";
 import { HttpError, parseBoardEdit, parseConfig, parseProvider, readJson, str } from "./validate.ts";
 
 const PORT = Number(process.env.PORT) || 4317;
@@ -124,6 +125,14 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
     const list = listFolders(dir);
     if (!list) throw new HttpError(400, "err.folder", { path: dir });
     return send(200, list);
+  }
+  if (resource === "update") {
+    if (m === "GET") return send(200, await updateInfo(localeOf(req)));
+    if (m === "POST") {
+      server.timeout(req, 0); // fetching, installing packages and the restart take longer than the idle limit
+      return send(200, await applyUpdate());
+    }
+    throw new HttpError(405, "err.method");
   }
   if (resource === "providers") {
     if (!id && m === "GET") return send(200, listProviders());
@@ -320,27 +329,39 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
 
 const prod = process.argv.includes("--prod");
 
-Bun.serve({
-  hostname: HOST,
-  port: PORT,
-  // An attachment is sent as base64 JSON, a third larger than the file.
-  maxRequestBodySize: MAX_FILE * 1.5,
-  // The page is bundled from client/ in memory: rebuilt with hot reload while developing, built once with --prod.
-  development: prod ? false : { hmr: true, console: false },
-  routes: {
-    "/api/*": async (req, server) => {
-      try {
-        return await api(req, server);
-      } catch (err) {
-        const locale = localeOf(req);
-        if (err instanceof HttpError) return send(err.status, { error: translate(locale, err.key, err.params) });
-        console.error(err);
-        return send(500, { error: translate(locale, "err.server", { message: (err as Error).message }) });
-      }
-    },
-    // Any other path gets the page, so client routes load.
-    "/*": page,
-  },
-});
+/** The server an update restarts starts while the old one still holds the port, so a taken port is retried for 15 s. */
+async function listen() {
+  for (let tries = 0; ; tries++) {
+    try {
+      return Bun.serve({
+        hostname: HOST,
+        port: PORT,
+        // An attachment is sent as base64 JSON, a third larger than the file.
+        maxRequestBodySize: MAX_FILE * 1.5,
+        // The page is bundled from client/ in memory: rebuilt with hot reload while developing, built once with --prod.
+        development: prod ? false : { hmr: true, console: false },
+        routes: {
+          "/api/*": async (req, server) => {
+            try {
+              return await api(req, server);
+            } catch (err) {
+              const locale = localeOf(req);
+              if (err instanceof HttpError) return send(err.status, { error: translate(locale, err.key, err.params) });
+              console.error(err);
+              return send(500, { error: translate(locale, "err.server", { message: (err as Error).message }) });
+            }
+          },
+          // Any other path gets the page, so client routes load.
+          "/*": page,
+        },
+      });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EADDRINUSE" || tries >= 30) throw err;
+      await Bun.sleep(500);
+    }
+  }
+}
+
+await listen();
 console.log(`fstack: http://localhost:${PORT}`);
 void getCatalog(); // agy lists its models over the network; start before the first turn needs them
