@@ -1980,6 +1980,13 @@ dependencies = [
 [[package]]
 name = "fstack-agents"
 version = "0.1.0"
+dependencies = [
+ "fstack-core",
+ "markdown",
+ "regex",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "fstack-api"
