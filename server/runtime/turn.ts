@@ -4,6 +4,7 @@ import type { Subprocess } from "bun";
 import type { TurnStat } from "../../shared/types.ts";
 import { reportText } from "../../shared/types.ts";
 import { AGY_ARG_LIMIT, buildCommand, createParser, getCatalog } from "../agents/cli.ts";
+import { rememberCommands } from "../agents/commands.ts";
 import { takeBaseline } from "../folder/changes.ts";
 import { loadGraph } from "../folder/graph.ts";
 import {
@@ -282,6 +283,7 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
   let thinkingTimer: NodeJS.Timeout | null = null;
   const parse = createParser(s.agent, {
     model: (id) => (proc.resolved = id),
+    commands: (cwd, names) => rememberCommands("claude", cwd, names),
     sessionId: (id) => {
       // A CLI the user moved the session away from while it started: its conversation is not the session's now.
       if (proc.agent !== s.agent || rt.procs.get(s.name) !== proc) return;

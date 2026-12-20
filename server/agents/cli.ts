@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AgentKind, Catalog, Permission, Usage } from "../../shared/types.ts";
-import { rememberCommands } from "./commands.ts";
 import { apiCatalog } from "./api/providers.ts";
 
 /** fstack's own agent for OpenAI-compatible providers, run with the same Node as the server. */
@@ -32,6 +31,8 @@ export interface TurnHandlers {
   sessionId(id: string): void;
   /** The model the CLI reports it runs. */
   model?(id: string): void;
+  /** The names of the / commands claude listed at the start of its turn, raw as it sent them. */
+  commands?(cwd: unknown, names: unknown): void;
   append(text: string): void;
   /** Reasoning text, for CLIs that show it. */
   thinking(text: string): void;
@@ -144,7 +145,7 @@ export function createParser(agent: AgentKind, h: TurnHandlers): (event: any) =>
       let streamed = false;
       return (e) => {
         if (e.type === "system" && e.subtype === "init" && e.session_id) h.sessionId(e.session_id);
-        if (e.type === "system" && e.subtype === "init") rememberCommands("claude", e.cwd, e.slash_commands);
+        if (e.type === "system" && e.subtype === "init") h.commands?.(e.cwd, e.slash_commands);
         if (e.type === "system" && e.subtype === "init" && typeof e.model === "string" && e.model) h.model?.(e.model);
         else if (e.type === "stream_event" && !e.parent_tool_use_id) {
           const d = e.event?.type === "content_block_delta" ? e.event.delta : null;
