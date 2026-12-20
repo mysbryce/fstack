@@ -8,12 +8,18 @@ The page loads Google Sans Flex's `full` files and Chrome sets its optical-size 
 12px text about 6% wider than 18px text. GPUI cannot vary an axis per size, so each size the page uses gets its own
 family, `fstack Sans <size>`, cut at that opsz. Keep SIZES in step with `SIZES` in crates/app/src/fonts.rs.
 
-    pip install fonttools brotli
-    python desktop/tools/fonts.py
+Chrome also sets `letter-spacing: -0.025em` where the page says `tracking-tight` (its headings), and GPUI has no letter
+spacing, so those headings get `fstack Sans Tight <size>`: SemiBold with every advance 0.025em shorter.
 
-Writes desktop/crates/app/fonts/*.ttf and their licenses. Needs `bun install` first (the sources are in node_modules).
+    pip install fonttools brotli
+    python desktop/tools/fonts.py [--force]
+
+Writes desktop/crates/app/fonts/*.ttf and their licenses; a font that is already there is kept unless `--force` (a build
+stamps the time into the file, so a rebuild changes every font). Needs `bun install` first (the sources are in
+node_modules).
 """
 
+import math
 import shutil
 import sys
 import tempfile
@@ -29,7 +35,11 @@ OUT = ROOT / "desktop" / "crates" / "app" / "fonts"
 
 WEIGHTS = {400: "Regular", 500: "Medium", 600: "SemiBold"}  # the weights the page uses
 # Font sizes in px the page sets text in (Tailwind text-xs to text-xl and the arbitrary sizes, to the nearest px).
-SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20]
+SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24]
+# The sizes of `tracking-tight` text (text-[0.9375rem], text-lg, text-2xl), in SemiBold.
+TIGHT_SIZES = [15, 18, 24]
+TIGHT = "fstack Sans Tight"
+TRACKING = 0.025
 
 SANS = "fstack Sans"
 MONO = "fstack Mono"
@@ -94,32 +104,85 @@ def drop_thai_locl(font: ttLib.TTFont) -> None:
                 lang.FeatureCount = len(lang.FeatureIndex)
 
 
-def build(family: str, sources: list[Path], weight: int, axes: dict[str, float], tmp: Path, out: Path) -> None:
+def set_metrics(font: ttLib.TTFont, ascent: float, descent: float) -> None:
+    """The same line metrics in hhea, OS/2 typo and OS/2 win, so DirectWrite takes the same whichever it reads."""
+    ascent, descent = round(ascent), round(descent)
+    hhea, os2 = font["hhea"], font["OS/2"]
+    hhea.ascent, hhea.descent, hhea.lineGap = ascent, -descent, 0
+    os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = ascent, -descent, 0
+    os2.usWinAscent, os2.usWinDescent = ascent, descent
+    os2.fsSelection |= 0b10000000  # USE_TYPO_METRICS
+
+
+def line_metrics(font: ttLib.TTFont, size: float | None) -> tuple[float, float]:
+    """The ascent and descent of the first font, which is what the browser sets the baseline from: the merge keeps the
+    larger of every font's (Sarabun's are taller), and the browser takes them from the first font alone.
+
+    The browser rounds each to whole px, then centres the pair in the line box and rounds down. GPUI keeps them as they
+    are and rounds the glyph position down, so for a size the page uses the metrics become the browser's whole px with a
+    quarter px moved from the descent to the ascent: that lands the baseline in the same pixel row for any line height."""
+    upem = font["head"].unitsPerEm
+    ascent, descent = font["hhea"].ascent, -font["hhea"].descent
+    if size is None:
+        return ascent, descent
+    a, d = math.floor(ascent / upem * size + 0.5), math.floor(descent / upem * size + 0.5)
+    return (a + 0.25) / size * upem, (d - 0.25) / size * upem
+
+
+def build(
+    family: str, sources: list[Path], weight: int, axes: dict[str, float], tmp: Path, out: Path, size: float | None = None
+) -> None:
     parts = [instance(src, axes, tmp) for src in sources]
-    upem = ttLib.TTFont(parts[0])["head"].unitsPerEm
+    first = ttLib.TTFont(parts[0])
+    upem = first["head"].unitsPerEm
     parts.append(thai(weight, upem, tmp))
     merged = merge.Merger(merge.Options(drop_tables=["DSIG"])).merge([str(p) for p in parts])
     drop_thai_locl(merged)
+    set_metrics(merged, *line_metrics(first, size))
     rename(merged, family, weight)
     merged.save(out)
     print(out.relative_to(ROOT), out.stat().st_size // 1024, "KB")
 
 
+def tighten(path: Path) -> None:
+    """Letter-spacing of -0.025em: each glyph that moves the pen moves it a little less."""
+    font = ttLib.TTFont(path)
+    delta = round(TRACKING * font["head"].unitsPerEm)
+    hmtx = font["hmtx"]
+    for name, (advance, lsb) in list(hmtx.metrics.items()):
+        if advance > delta:
+            hmtx.metrics[name] = (advance - delta, lsb)
+    font.save(path)
+
+
 def main() -> None:
     if not NODE.exists():
         sys.exit("node_modules is missing: run `bun install` first")
+    force = "--force" in sys.argv
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob("*.ttf"):
-        old.unlink()
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
+        gsf = [Path(str(GSF).format(s=s)) for s in GSF_SUBSETS]
+        jbm = [Path(str(JBM).format(s=s)) for s in JBM_SUBSETS]
+
+        def wanted(out: Path) -> bool:
+            return force or not out.exists()
+
         for w, style in WEIGHTS.items():
-            gsf = [Path(str(GSF).format(s=s)) for s in GSF_SUBSETS]
             for size in SIZES:
-                axes = {"wght": w, "opsz": size, "wdth": 100, "ROND": 0, "slnt": 0}
-                build(f"{SANS} {size}", gsf, w, axes, tmp, OUT / f"fstack-sans-{size}-{style}.ttf")
-            jbm = [Path(str(JBM).format(s=s)) for s in JBM_SUBSETS]
-            build(MONO, jbm, w, {"wght": w}, tmp, OUT / f"fstack-mono-{style}.ttf")
+                out = OUT / f"fstack-sans-{size}-{style}.ttf"
+                if wanted(out):
+                    axes = {"wght": w, "opsz": size, "wdth": 100, "ROND": 0, "slnt": 0}
+                    build(f"{SANS} {size}", gsf, w, axes, tmp, out, size)
+            out = OUT / f"fstack-mono-{style}.ttf"
+            if wanted(out):
+                build(MONO, jbm, w, {"wght": w}, tmp, out)
+        for size in TIGHT_SIZES:
+            out = OUT / f"fstack-sans-tight-{size}-SemiBold.ttf"
+            if wanted(out):
+                axes = {"wght": 600, "opsz": size, "wdth": 100, "ROND": 0, "slnt": 0}
+                build(f"{TIGHT} {size}", gsf, 600, axes, tmp, out, size)
+                tighten(out)
     for name, src in LICENSES.items():
         shutil.copyfile(src, OUT / name)
 

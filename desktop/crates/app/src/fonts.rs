@@ -1,6 +1,6 @@
 //! The fonts the page uses, built by `tools/fonts.py` and embedded in the binary.
 
-use gpui_kit::{App, SharedString};
+use gpui_kit::{App, FontFeatures, SharedString};
 use std::borrow::Cow;
 
 /// `fstack Sans <size>` is Google Sans Flex cut at the optical size `<size>`, with Sarabun for Thai, as in the page's
@@ -17,17 +17,55 @@ macro_rules! faces {
         )*];
     };
 }
-faces!(10, 11, 12, 13, 14, 15, 16, 18, 20);
+faces!(10, 11, 12, 13, 14, 15, 16, 18, 20, 24);
 
-const MONO: [&[u8]; 3] = [
+/// The one family of the mono faces.
+pub const MONO: &str = "fstack Mono";
+
+const MONO_FACES: [&[u8]; 3] = [
     include_bytes!("../fonts/fstack-mono-Regular.ttf"),
     include_bytes!("../fonts/fstack-mono-Medium.ttf"),
     include_bytes!("../fonts/fstack-mono-SemiBold.ttf"),
 ];
 
+/// `tracking-tight` headings: SemiBold with each advance 0.025em shorter (tools/fonts.py), for the sizes the page uses.
+macro_rules! tight {
+    ($($size:literal),*) => {
+        const TIGHT_SIZES: &[f32] = &[$($size as f32),*];
+        const TIGHT: &[&[u8]] = &[$(include_bytes!(concat!("../fonts/fstack-sans-tight-", $size, "-SemiBold.ttf"))),*];
+    };
+}
+tight!(15, 18, 24);
+
 pub fn register(cx: &mut App) {
-    let faces = SANS.iter().chain(&MONO).map(|face| Cow::Borrowed(*face)).collect();
+    let faces = SANS
+        .iter()
+        .chain(&MONO_FACES)
+        .chain(TIGHT)
+        .map(|face| Cow::Borrowed(*face))
+        .collect();
     cx.text_system().add_fonts(faces).expect("the embedded fonts load");
+}
+
+/// OpenType features for every text. DirectWrite applies only the features it is given once there are any, and GPUI gives
+/// it `liga`, `clig` and `calt`: without `kern` the text is about half a percent wider than the browser's, and lines
+/// wrap at other words.
+pub fn features() -> FontFeatures {
+    FontFeatures(std::sync::Arc::new(vec![("kern".to_owned(), 1)]))
+}
+
+fn nearest(sizes: &[f32], size: f32) -> f32 {
+    sizes
+        .iter()
+        .copied()
+        .min_by(|a, b| (a - size).abs().total_cmp(&(b - size).abs()))
+        .expect("there are sizes")
+}
+
+/// The family for tight text of `size` px: SemiBold only.
+// shortcut: the tight faces are cut for 15, 18 and 24 px; at another text size the nearest one is a little off.
+pub fn tight(size: f32) -> SharedString {
+    format!("fstack Sans Tight {}", nearest(TIGHT_SIZES, size)).into()
 }
 
 /// The family for text of `size` px (the nearest size that has one).
