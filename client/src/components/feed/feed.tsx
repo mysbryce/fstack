@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, CircleHelp, Cpu, Hourglass, TriangleAlert, Wrench } from "lucide-react";
-import { AgentAvatar, AgentMark } from "@/components/agent-mark";
-import { TurnMeta } from "@/components/usage";
-import { Md } from "@/components/markdown";
+import { AgentAvatar, AgentMark } from "@/components/common/agent-mark";
+import { TurnMeta } from "@/components/feed/usage";
+import { Md } from "@/components/common/markdown";
 import { useFormat, useT, type T } from "@/lib/prefs";
 import {
   REPORT_FIELDS,

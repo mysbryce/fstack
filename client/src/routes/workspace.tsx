@@ -1,21 +1,21 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Gauge, Settings2, Square, WifiOff } from "lucide-react";
-import { Composer, type ComposerHandle } from "@/components/composer";
-import { Feed } from "@/components/feed";
-import { SessionRail } from "@/components/session-rail";
-import { SharedPanel } from "@/components/shared-context";
+import { Composer, type ComposerHandle } from "@/components/feed/composer";
+import { Feed } from "@/components/feed/feed";
+import { SessionRail } from "@/components/rail/session-rail";
+import { SharedPanel } from "@/components/feed/shared-context";
 import { Button } from "@/components/ui/button";
-import { PERMISSION_TEXT } from "@/components/workspace-fields";
-import { WorkspaceDialog } from "@/components/workspace-form";
-import { UsageDialog } from "@/components/usage";
-import { ReviewCard } from "@/components/review-card";
+import { PERMISSION_TEXT } from "@/components/settings/workspace-fields";
+import { WorkspaceDialog } from "@/components/settings/workspace-form";
+import { UsageDialog } from "@/components/feed/usage";
+import { ReviewCard } from "@/components/feed/review-card";
 import { useAttention } from "@/hooks/use-attention";
 import { useWorkspaceStream } from "@/hooks/use-workspace-stream";
 import { api } from "@/lib/api";
 import { useFormat, useT } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
-import { NotFound, useTitle } from "@/components/page";
+import { NotFound, useTitle } from "@/components/common/page";
 
 export function WorkspaceView({ id }: { id: string }) {
   const t = useT();

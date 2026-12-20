@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowUp, FileText, LoaderCircle, Paperclip, X } from "lucide-react";
-import { AgentMark } from "@/components/agent-mark";
+import { AgentMark } from "@/components/common/agent-mark";
 import {
   APP_COMMANDS,
   CommandMenu,
@@ -9,7 +9,7 @@ import {
   useMenuItems,
   type AppCommand,
   type MenuItem,
-} from "@/components/command-menu";
+} from "@/components/feed/command-menu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";

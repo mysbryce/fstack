@@ -10,10 +10,10 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { Plus, Settings } from "lucide-react";
-import { AgentAvatar, AgentMark } from "@/components/agent-mark";
-import { NotFound, PageError, useTitle } from "@/components/page";
+import { AgentAvatar, AgentMark } from "@/components/common/agent-mark";
+import { NotFound, PageError, useTitle } from "@/components/common/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { WorkspaceDialog } from "@/components/workspace-form";
+import { WorkspaceDialog } from "@/components/settings/workspace-form";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/prefs";
 import { isSettingsTab, SettingsView } from "@/routes/settings";

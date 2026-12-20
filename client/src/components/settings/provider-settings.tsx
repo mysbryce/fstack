@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field } from "@/components/workspace-fields";
+import { Field } from "@/components/settings/workspace-fields";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/prefs";
 import type { Provider, ProviderInput } from "@shared/types";
