@@ -403,6 +403,10 @@ export const th = {
   "update.phase.submodules": "อัปเดต submodule",
   "update.phase.install": "ติดตั้งแพ็กเกจ",
   "update.phase.restart": "รีสตาร์ตเซิร์ฟเวอร์",
+  "update.phase.download": "ดาวน์โหลดรุ่นใหม่",
+  "update.phase.verify": "ตรวจไฟล์ที่ดาวน์โหลด",
+  "update.phase.swap": "เปลี่ยนไฟล์โปรแกรม",
+  "update.phase.relaunch": "รีสตาร์ต fstack",
   "update.failed": "อัปเดตไม่สำเร็จ",
   "update.lost": "เซิร์ฟเวอร์ไม่กลับมาภายในสองนาที เปิดใหม่ด้วย bun start",
   "update.close": "ปิด",
@@ -629,5 +633,9 @@ export const th = {
   "err.updateRolledBack": "อัปเดตไม่สำเร็จที่ {step} fstack จึงกลับไปเป็นเวอร์ชันเดิมแล้ว: {message}",
   "err.updateStuck":
     'อัปเดตไม่สำเร็จที่ {step} และกลับไปเวอร์ชันเดิมไม่ได้ ({back}) ในโฟลเดอร์ fstack ให้รัน "git reset --hard {sha}" และ "git submodule update --init --recursive" ข้อผิดพลาดแรกคือ: {message}',
+  "err.updateNoAsset": "รุ่นนี้ไม่มีไฟล์ให้ดาวน์โหลดสำหรับเครื่องนี้ ให้โหลดรุ่นใหม่จาก GitHub เอง",
+  "err.updateChecksum": "ไฟล์ที่ดาวน์โหลดไม่ตรงกับ SHA-256 ที่ประกาศไว้กับรุ่นนี้ จึงยังไม่ได้ติดตั้ง",
+  "err.updateStuckFiles":
+    "อัปเดตไม่สำเร็จที่ {step} และกลับไปเวอร์ชันเดิมไม่ได้ ({back}) ในโฟลเดอร์ fstack ให้เปลี่ยนชื่อ fstack.exe.old และ fgraph.exe.old กลับเป็น fstack.exe และ fgraph.exe ข้อผิดพลาดแรกคือ: {message}",
   "err.server": "เซิร์ฟเวอร์ผิดพลาด: {message}",
 };
