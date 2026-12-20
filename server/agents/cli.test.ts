@@ -9,6 +9,7 @@ function collect(agent: "claude" | "codex" | "agy", events: unknown[]) {
     text: "",
     thinking: "",
     activity: [] as string[],
+    commands: [] as unknown[],
     usage: [] as Usage[],
     done: null as null | { text: string; error?: string },
   };
@@ -17,6 +18,7 @@ function collect(agent: "claude" | "codex" | "agy", events: unknown[]) {
     append: (t) => (out.text += t),
     thinking: (t) => (out.thinking += t),
     activity: (t) => out.activity.push(t),
+    commands: (cwd, names) => out.commands.push({ cwd, names }),
     usage: (u) => out.usage.push(u),
     done: (text, error) => (out.done = { text, error }),
   });
@@ -52,6 +54,13 @@ test("claude: streamed text is not appended twice when the full message arrives"
   assert.deepEqual(out.activity, ["Read a.ts"]);
   assert.deepEqual(out.usage, [{ input: 115, cached: 100, output: 7 }]);
   assert.deepEqual(out.done, { text: "Done", error: undefined });
+});
+
+test("claude: the init event hands over the / command names it lists for its folder", () => {
+  const out = collect("claude", [
+    { type: "system", subtype: "init", session_id: "s", cwd: "/p", slash_commands: ["compact", "init"] },
+  ]);
+  assert.deepEqual(out.commands, [{ cwd: "/p", names: ["compact", "init"] }]);
 });
 
 test("codex: reasoning items become thinking and usage is read from turn.completed", () => {
