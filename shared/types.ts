@@ -168,6 +168,8 @@ export interface FolderList {
 export interface FileView {
   path: string;
   size: number;
+  /** When the file last changed, so a save does not overwrite a change made since it was read. */
+  mtime: number;
   /** Text files, up to 300 KB. */
   text?: string;
   truncated?: boolean;

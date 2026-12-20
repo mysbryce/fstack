@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "bun:test";
-import { listDir, listFolders, readImage, readView, within } from "./files.ts";
+import { listDir, listFolders, readImage, readView, within, writeText } from "./files.ts";
 import { GitError, overview, parseOp, runOp, show } from "./git.ts";
 
 const refused = (key: string) => (e: unknown) => e instanceof GitError && e.key === key;
@@ -130,6 +130,19 @@ test("files: listing, ignored entries, reading, and paths that lead out", async 
     assert.equal(readView(dir, "pic.svg")?.image, true);
     assert.equal(readImage(dir, "pic.svg")?.type, "image/svg+xml");
     assert.equal(readImage(dir, "b.txt"), null);
+
+    // Saving: only as the file was opened, and only whole text files inside the folder.
+    const opened = readView(dir, "b.txt")!;
+    const saved = writeText(dir, "b.txt", "edited\n", opened.mtime);
+    assert.ok(saved && saved !== "changed");
+    assert.equal(readFileSync(path.join(dir, "b.txt"), "utf8"), "edited\n");
+    assert.equal(writeText(dir, "b.txt", "stale\n", opened.mtime - 1000), "changed");
+    assert.notEqual(writeText(dir, "b.txt", "over\n"), null);
+    assert.equal(readFileSync(path.join(dir, "b.txt"), "utf8"), "over\n");
+    for (const bad of ["blob.bin", "pic.svg", "../secret.txt", "nope.txt"])
+      assert.equal(writeText(dir, bad, "x"), null, bad);
+    writeFileSync(path.join(dir, "big.txt"), "x".repeat(300_001));
+    assert.equal(writeText(dir, "big.txt", "x"), null);
 
     for (const bad of ["../secret.txt", path.join(root, "secret.txt"), ".git/config", "nope.txt"]) {
       assert.equal(within(dir, bad), null, bad);

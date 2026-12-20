@@ -1,4 +1,14 @@
-import { lstatSync, openSync, readdirSync, readFileSync, readSync, closeSync, realpathSync, statSync } from "node:fs";
+import {
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  closeSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FileEntry, FileView, FolderList } from "../../shared/types.ts";
@@ -116,7 +126,7 @@ export function readView(cwd: string, rel: string): FileView | null {
   if (!full) return null;
   const st = lstatSync(full);
   if (!st.isFile()) return null;
-  const view: FileView = { path: rel, size: st.size };
+  const view: FileView = { path: rel, size: st.size, mtime: st.mtimeMs };
   if (IMAGE_TYPES[path.extname(full).toLowerCase()]) return { ...view, image: true };
   const fd = openSync(full, "r");
   const buf = Buffer.alloc(Math.min(st.size, MAX_TEXT));
@@ -128,6 +138,19 @@ export function readView(cwd: string, rel: string): FileView | null {
   // A NUL byte early on: not text.
   if (buf.subarray(0, 8000).includes(0)) return { ...view, binary: true };
   return { ...view, text: buf.toString("utf8").replace(/\uFFFD$/, ""), truncated: st.size > MAX_TEXT };
+}
+
+/**
+ * Saves text edited on the page. Only a whole text file is written, and only as it was opened (`mtime`): one an agent
+ * changed since stays as it is, unless the user chose to save over it (no `mtime`).
+ */
+export function writeText(cwd: string, rel: string, text: string, mtime?: number): FileView | "changed" | null {
+  const view = readView(cwd, rel);
+  const full = within(cwd, rel);
+  if (view?.text === undefined || view.truncated || !full) return null;
+  if (mtime !== undefined && view.mtime !== mtime) return "changed";
+  writeFileSync(full, text);
+  return readView(cwd, rel);
 }
 
 /** An image's bytes, for the preview. Only image types, so the page never loads a script from the folder. */

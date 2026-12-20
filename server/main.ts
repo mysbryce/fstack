@@ -9,7 +9,7 @@ import * as rt from "./runtime/index.ts";
 import { installSkill, listSkills } from "./agents/skills.ts";
 import { listCommands } from "./agents/commands.ts";
 import { inside } from "./folder/changes.ts";
-import { listDir, listFolders, readImage, readView } from "./folder/files.ts";
+import { listDir, listFolders, readImage, readView, writeText } from "./folder/files.ts";
 import { GitError, overview, parseOp, runOp, show } from "./folder/git.ts";
 import { addProvider, deleteProvider, listProviders, updateProvider } from "./agents/api/providers.ts";
 import { HttpError, parseBoardEdit, parseConfig, parseProvider, readJson, str } from "./validate.ts";
@@ -170,6 +170,15 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
     const file = url.searchParams.get("path") ?? "";
     const view = readView(workspaceFor(id).workspace.cwd, file);
     if (!view) throw new HttpError(404, "err.noFile", { path: file });
+    return send(200, view);
+  } else if (action === "file" && m === "PUT") {
+    const body = await readJson(req, 4_000_000);
+    const file = str(body.path, "path", 4000);
+    if (body.mtime !== undefined && typeof body.mtime !== "number")
+      throw new HttpError(400, "err.number", { field: "mtime" });
+    const view = writeText(workspaceFor(id).workspace.cwd, file, str(body.text, "text", 3_000_000), body.mtime);
+    if (view === "changed") throw new HttpError(409, "err.fileChanged", { path: file });
+    if (!view) throw new HttpError(404, "err.noEdit", { path: file });
     return send(200, view);
   } else if (action === "raw" && m === "GET") {
     const file = url.searchParams.get("path") ?? "";
