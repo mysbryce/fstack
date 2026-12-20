@@ -250,7 +250,8 @@ export function generate(css: string): string {
     "radius.lg": Math.round(radius * 1.4),
     // The page draws no shadows on controls.
     shadow: false,
-    "font.family": "fstack Sans",
+    // The base size (rem): other sizes take `fonts::sans(size)`, because the font's optical size follows the font size.
+    "font.family": "fstack Sans 16",
     "font.size": 16,
     "mono_font.family": "fstack Mono",
     "mono_font.size": 13,
