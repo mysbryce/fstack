@@ -1,0 +1,662 @@
+{
+  "tree": {
+    "files": {
+      "a.txt": "hello\n",
+      "src/app.ts": "export {};\n",
+      "src/deep/x.txt": "x\n",
+      "real/in.txt": "in\n",
+      "dist/out.js": "1\n",
+      "build.log": "log\n",
+      ".gitignore": "dist/\n*.log\n",
+      "ไทย.txt": "สวัสดี\n",
+      "blob.bin": "\u0000\u0001\u0002",
+      "pic.svg": "<svg/>",
+      "empty.txt": "",
+      "file10.txt": "10",
+      "file2.txt": "2",
+      "File3.txt": "3",
+      "..notes/todo.txt": "todo\n",
+      "$hidden/x": "x",
+      ".dot/x": "x"
+    },
+    "outside": {
+      "x.txt": "secret\n"
+    },
+    "links": {
+      "good": "real",
+      "bad": "../out"
+    }
+  },
+  "within": [
+    {
+      "rel": "a.txt",
+      "out": "ws/a.txt"
+    },
+    {
+      "rel": "src/app.ts",
+      "out": "ws/src/app.ts"
+    },
+    {
+      "rel": "src",
+      "out": "ws/src"
+    },
+    {
+      "rel": ".",
+      "out": "ws"
+    },
+    {
+      "rel": "",
+      "out": "ws"
+    },
+    {
+      "rel": "src/../a.txt",
+      "out": "ws/a.txt"
+    },
+    {
+      "rel": "../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "good/in.txt",
+      "out": "ws/real/in.txt"
+    },
+    {
+      "rel": "good",
+      "out": "ws/real"
+    },
+    {
+      "rel": "bad/x.txt",
+      "out": null
+    },
+    {
+      "rel": "bad",
+      "out": null
+    },
+    {
+      "rel": ".git/config",
+      "out": null
+    },
+    {
+      "rel": ".git",
+      "out": null
+    },
+    {
+      "rel": "src/.git/x",
+      "out": null
+    },
+    {
+      "rel": "nope.txt",
+      "out": null
+    },
+    {
+      "rel": "real/../../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "good/../../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "src/./app.ts",
+      "out": "ws/src/app.ts"
+    },
+    {
+      "rel": "src//app.ts",
+      "out": "ws/src/app.ts"
+    },
+    {
+      "rel": "ไทย.txt",
+      "out": "ws/ไทย.txt"
+    },
+    {
+      "rel": "..notes/todo.txt",
+      "out": "ws/..notes/todo.txt"
+    },
+    {
+      "rel": "..notes",
+      "out": "ws/..notes"
+    },
+    {
+      "rel": "<ws>/a.txt",
+      "out": "ws/a.txt"
+    },
+    {
+      "rel": "<out>/x.txt",
+      "out": null
+    },
+    {
+      "rel": "<ws>/../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "a.txt/",
+      "out": "ws/a.txt"
+    },
+    {
+      "rel": "src/",
+      "out": "ws/src"
+    },
+    {
+      "rel": "src/deep/../../a.txt",
+      "out": "ws/a.txt"
+    },
+    {
+      "rel": "..",
+      "out": null
+    },
+    {
+      "rel": "../ws/a.txt",
+      "out": "ws/a.txt"
+    }
+  ],
+  "inside": [
+    {
+      "rel": "a.txt",
+      "out": true
+    },
+    {
+      "rel": "src/app.ts",
+      "out": true
+    },
+    {
+      "rel": "src",
+      "out": true
+    },
+    {
+      "rel": ".",
+      "out": false
+    },
+    {
+      "rel": "",
+      "out": false
+    },
+    {
+      "rel": "src/../a.txt",
+      "out": true
+    },
+    {
+      "rel": "../out/x.txt",
+      "out": false
+    },
+    {
+      "rel": "good/in.txt",
+      "out": true
+    },
+    {
+      "rel": "good",
+      "out": true
+    },
+    {
+      "rel": "bad/x.txt",
+      "out": false
+    },
+    {
+      "rel": "bad",
+      "out": true
+    },
+    {
+      "rel": ".git/config",
+      "out": true
+    },
+    {
+      "rel": ".git",
+      "out": true
+    },
+    {
+      "rel": "src/.git/x",
+      "out": false
+    },
+    {
+      "rel": "nope.txt",
+      "out": true
+    },
+    {
+      "rel": "real/../../out/x.txt",
+      "out": false
+    },
+    {
+      "rel": "good/../../out/x.txt",
+      "out": false
+    },
+    {
+      "rel": "src/./app.ts",
+      "out": true
+    },
+    {
+      "rel": "src//app.ts",
+      "out": true
+    },
+    {
+      "rel": "ไทย.txt",
+      "out": true
+    },
+    {
+      "rel": "..notes/todo.txt",
+      "out": true
+    },
+    {
+      "rel": "..notes",
+      "out": true
+    },
+    {
+      "rel": "<ws>/a.txt",
+      "out": true
+    },
+    {
+      "rel": "<out>/x.txt",
+      "out": false
+    },
+    {
+      "rel": "<ws>/../out/x.txt",
+      "out": false
+    },
+    {
+      "rel": "a.txt/",
+      "out": true
+    },
+    {
+      "rel": "src/",
+      "out": true
+    },
+    {
+      "rel": "src/deep/../../a.txt",
+      "out": true
+    },
+    {
+      "rel": "..",
+      "out": false
+    },
+    {
+      "rel": "../ws/a.txt",
+      "out": true
+    },
+    {
+      "rel": "deep/new/a.txt",
+      "out": false
+    },
+    {
+      "rel": "good/new.txt",
+      "out": true
+    },
+    {
+      "rel": "bad/new.txt",
+      "out": false
+    },
+    {
+      "rel": "newdir/x",
+      "out": false
+    }
+  ],
+  "listDir": [
+    {
+      "rel": "",
+      "out": {
+        "entries": [
+          {
+            "name": "..notes",
+            "dir": true
+          },
+          {
+            "name": ".dot",
+            "dir": true
+          },
+          {
+            "name": "$hidden",
+            "dir": true
+          },
+          {
+            "name": "dist",
+            "dir": true,
+            "ignored": true
+          },
+          {
+            "name": "good",
+            "dir": true,
+            "link": true
+          },
+          {
+            "name": "real",
+            "dir": true
+          },
+          {
+            "name": "src",
+            "dir": true
+          },
+          {
+            "name": ".gitignore",
+            "dir": false,
+            "size": 12
+          },
+          {
+            "name": "a.txt",
+            "dir": false,
+            "size": 6
+          },
+          {
+            "name": "bad",
+            "dir": false,
+            "link": true
+          },
+          {
+            "name": "blob.bin",
+            "dir": false,
+            "size": 3
+          },
+          {
+            "name": "build.log",
+            "dir": false,
+            "size": 4,
+            "ignored": true
+          },
+          {
+            "name": "empty.txt",
+            "dir": false,
+            "size": 0
+          },
+          {
+            "name": "file2.txt",
+            "dir": false,
+            "size": 1
+          },
+          {
+            "name": "File3.txt",
+            "dir": false,
+            "size": 1
+          },
+          {
+            "name": "file10.txt",
+            "dir": false,
+            "size": 2
+          },
+          {
+            "name": "pic.svg",
+            "dir": false,
+            "size": 6
+          },
+          {
+            "name": "ไทย.txt",
+            "dir": false,
+            "size": 19
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "rel": "src",
+      "out": {
+        "entries": [
+          {
+            "name": "deep",
+            "dir": true
+          },
+          {
+            "name": "app.ts",
+            "dir": false,
+            "size": 11
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "rel": "good",
+      "out": {
+        "entries": [
+          {
+            "name": "in.txt",
+            "dir": false,
+            "size": 3
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "rel": "bad",
+      "out": null
+    },
+    {
+      "rel": "..",
+      "out": null
+    },
+    {
+      "rel": ".git",
+      "out": null
+    },
+    {
+      "rel": "nope",
+      "out": null
+    },
+    {
+      "rel": "src/deep",
+      "out": {
+        "entries": [
+          {
+            "name": "x.txt",
+            "dir": false,
+            "size": 2
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "rel": "a.txt",
+      "out": null
+    },
+    {
+      "rel": "$hidden",
+      "out": {
+        "entries": [
+          {
+            "name": "x",
+            "dir": false,
+            "size": 1
+          }
+        ],
+        "truncated": false
+      }
+    }
+  ],
+  "readView": [
+    {
+      "rel": "a.txt",
+      "out": {
+        "path": "a.txt",
+        "size": 6,
+        "mtime": 0,
+        "text": "hello\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "src/app.ts",
+      "out": {
+        "path": "src/app.ts",
+        "size": 11,
+        "mtime": 0,
+        "text": "export {};\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "src",
+      "out": null
+    },
+    {
+      "rel": ".",
+      "out": null
+    },
+    {
+      "rel": "",
+      "out": null
+    },
+    {
+      "rel": "src/../a.txt",
+      "out": {
+        "path": "src/../a.txt",
+        "size": 6,
+        "mtime": 0,
+        "text": "hello\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "good/in.txt",
+      "out": {
+        "path": "good/in.txt",
+        "size": 3,
+        "mtime": 0,
+        "text": "in\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "good",
+      "out": null
+    },
+    {
+      "rel": "bad/x.txt",
+      "out": null
+    },
+    {
+      "rel": "bad",
+      "out": null
+    },
+    {
+      "rel": ".git/config",
+      "out": null
+    },
+    {
+      "rel": ".git",
+      "out": null
+    },
+    {
+      "rel": "src/.git/x",
+      "out": null
+    },
+    {
+      "rel": "nope.txt",
+      "out": null
+    },
+    {
+      "rel": "real/../../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "good/../../out/x.txt",
+      "out": null
+    },
+    {
+      "rel": "src/./app.ts",
+      "out": {
+        "path": "src/./app.ts",
+        "size": 11,
+        "mtime": 0,
+        "text": "export {};\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "src//app.ts",
+      "out": {
+        "path": "src//app.ts",
+        "size": 11,
+        "mtime": 0,
+        "text": "export {};\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "ไทย.txt",
+      "out": {
+        "path": "ไทย.txt",
+        "size": 19,
+        "mtime": 0,
+        "text": "สวัสดี\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "..notes/todo.txt",
+      "out": {
+        "path": "..notes/todo.txt",
+        "size": 5,
+        "mtime": 0,
+        "text": "todo\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "..notes",
+      "out": null
+    },
+    {
+      "rel": "src/deep/../../a.txt",
+      "out": {
+        "path": "src/deep/../../a.txt",
+        "size": 6,
+        "mtime": 0,
+        "text": "hello\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "..",
+      "out": null
+    },
+    {
+      "rel": "../ws/a.txt",
+      "out": {
+        "path": "../ws/a.txt",
+        "size": 6,
+        "mtime": 0,
+        "text": "hello\n",
+        "truncated": false
+      }
+    },
+    {
+      "rel": "blob.bin",
+      "out": {
+        "path": "blob.bin",
+        "size": 3,
+        "mtime": 0,
+        "binary": true
+      }
+    },
+    {
+      "rel": "pic.svg",
+      "out": {
+        "path": "pic.svg",
+        "size": 6,
+        "mtime": 0,
+        "image": true
+      }
+    },
+    {
+      "rel": "empty.txt",
+      "out": {
+        "path": "empty.txt",
+        "size": 0,
+        "mtime": 0,
+        "text": "",
+        "truncated": false
+      }
+    }
+  ],
+  "listFolders": {
+    "dirs": [
+      "bad",
+      "dist",
+      "good",
+      "real",
+      "src"
+    ],
+    "truncated": false
+  }
+}

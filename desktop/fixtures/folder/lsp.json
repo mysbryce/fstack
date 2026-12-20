@@ -1,0 +1,2238 @@
+{
+  "plain": [
+    {
+      "in": "log(${1:message}, ${2:args})$0",
+      "out": "log(message, args)"
+    },
+    {
+      "in": "${1:a${2:b}}c",
+      "out": "abc"
+    },
+    {
+      "in": "${1|one,two|} \\$x",
+      "out": "one $x"
+    },
+    {
+      "in": "$1 $12 ${3} ${4:}",
+      "out": "   "
+    },
+    {
+      "in": "\\${1:x} \\} \\\\",
+      "out": "\\x } \\"
+    },
+    {
+      "in": "${1:a\nb}",
+      "out": "a\nb"
+    },
+    {
+      "in": "plain",
+      "out": "plain"
+    },
+    {
+      "in": "${1:${2:${3:deep}}}",
+      "out": "deep"
+    },
+    {
+      "in": "${1|a|}${2|b,c,d|}",
+      "out": "ab"
+    },
+    {
+      "in": "$a ${a:b} ${1:$}",
+      "out": "$a ${a:b} ${1:$}"
+    }
+  ],
+  "suggestions": [
+    {
+      "result": {
+        "items": [
+          {
+            "label": "toString",
+            "kind": 2,
+            "sortText": "1"
+          },
+          {
+            "label": "TOP",
+            "sortText": "0"
+          },
+          {
+            "label": "other"
+          },
+          {
+            "label": "toFixed",
+            "sortText": "3",
+            "insertText": "toFixed(${1:digits})",
+            "insertTextFormat": 2,
+            "detail": "(digits?: number)\nmore"
+          },
+          {
+            "label": "to-do",
+            "sortText": "2",
+            "textEdit": {
+              "range": {
+                "start": {
+                  "line": 0,
+                  "character": 1
+                },
+                "end": {
+                  "line": 0,
+                  "character": 4
+                }
+              },
+              "newText": "[\"to-do\"]"
+            }
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "n.to",
+      "character": 4,
+      "out": {
+        "items": [
+          {
+            "label": "toString",
+            "insert": "toString",
+            "kind": 2
+          },
+          {
+            "label": "to-do",
+            "insert": "[\"to-do\"]",
+            "from": 1
+          },
+          {
+            "label": "toFixed",
+            "insert": "toFixed(digits)",
+            "detail": "(digits?: number)"
+          },
+          {
+            "label": "TOP",
+            "insert": "TOP"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": [
+        {
+          "label": "a0"
+        },
+        {
+          "label": "a1"
+        },
+        {
+          "label": "a2"
+        },
+        {
+          "label": "a3"
+        },
+        {
+          "label": "a4"
+        },
+        {
+          "label": "a5"
+        },
+        {
+          "label": "a6"
+        },
+        {
+          "label": "a7"
+        },
+        {
+          "label": "a8"
+        },
+        {
+          "label": "a9"
+        },
+        {
+          "label": "a10"
+        },
+        {
+          "label": "a11"
+        },
+        {
+          "label": "a12"
+        },
+        {
+          "label": "a13"
+        },
+        {
+          "label": "a14"
+        },
+        {
+          "label": "a15"
+        },
+        {
+          "label": "a16"
+        },
+        {
+          "label": "a17"
+        },
+        {
+          "label": "a18"
+        },
+        {
+          "label": "a19"
+        },
+        {
+          "label": "a20"
+        },
+        {
+          "label": "a21"
+        },
+        {
+          "label": "a22"
+        },
+        {
+          "label": "a23"
+        },
+        {
+          "label": "a24"
+        },
+        {
+          "label": "a25"
+        },
+        {
+          "label": "a26"
+        },
+        {
+          "label": "a27"
+        },
+        {
+          "label": "a28"
+        },
+        {
+          "label": "a29"
+        },
+        {
+          "label": "a30"
+        },
+        {
+          "label": "a31"
+        },
+        {
+          "label": "a32"
+        },
+        {
+          "label": "a33"
+        },
+        {
+          "label": "a34"
+        },
+        {
+          "label": "a35"
+        },
+        {
+          "label": "a36"
+        },
+        {
+          "label": "a37"
+        },
+        {
+          "label": "a38"
+        },
+        {
+          "label": "a39"
+        },
+        {
+          "label": "a40"
+        },
+        {
+          "label": "a41"
+        },
+        {
+          "label": "a42"
+        },
+        {
+          "label": "a43"
+        },
+        {
+          "label": "a44"
+        },
+        {
+          "label": "a45"
+        },
+        {
+          "label": "a46"
+        },
+        {
+          "label": "a47"
+        },
+        {
+          "label": "a48"
+        },
+        {
+          "label": "a49"
+        },
+        {
+          "label": "a50"
+        },
+        {
+          "label": "a51"
+        },
+        {
+          "label": "a52"
+        },
+        {
+          "label": "a53"
+        },
+        {
+          "label": "a54"
+        },
+        {
+          "label": "a55"
+        },
+        {
+          "label": "a56"
+        },
+        {
+          "label": "a57"
+        },
+        {
+          "label": "a58"
+        },
+        {
+          "label": "a59"
+        },
+        {
+          "label": "a60"
+        },
+        {
+          "label": "a61"
+        },
+        {
+          "label": "a62"
+        },
+        {
+          "label": "a63"
+        },
+        {
+          "label": "a64"
+        },
+        {
+          "label": "a65"
+        },
+        {
+          "label": "a66"
+        },
+        {
+          "label": "a67"
+        },
+        {
+          "label": "a68"
+        },
+        {
+          "label": "a69"
+        },
+        {
+          "label": "a70"
+        },
+        {
+          "label": "a71"
+        },
+        {
+          "label": "a72"
+        },
+        {
+          "label": "a73"
+        },
+        {
+          "label": "a74"
+        },
+        {
+          "label": "a75"
+        },
+        {
+          "label": "a76"
+        },
+        {
+          "label": "a77"
+        },
+        {
+          "label": "a78"
+        },
+        {
+          "label": "a79"
+        },
+        {
+          "label": "a80"
+        },
+        {
+          "label": "a81"
+        },
+        {
+          "label": "a82"
+        },
+        {
+          "label": "a83"
+        },
+        {
+          "label": "a84"
+        },
+        {
+          "label": "a85"
+        },
+        {
+          "label": "a86"
+        },
+        {
+          "label": "a87"
+        },
+        {
+          "label": "a88"
+        },
+        {
+          "label": "a89"
+        },
+        {
+          "label": "a90"
+        },
+        {
+          "label": "a91"
+        },
+        {
+          "label": "a92"
+        },
+        {
+          "label": "a93"
+        },
+        {
+          "label": "a94"
+        },
+        {
+          "label": "a95"
+        },
+        {
+          "label": "a96"
+        },
+        {
+          "label": "a97"
+        },
+        {
+          "label": "a98"
+        },
+        {
+          "label": "a99"
+        },
+        {
+          "label": "a100"
+        },
+        {
+          "label": "a101"
+        },
+        {
+          "label": "a102"
+        },
+        {
+          "label": "a103"
+        },
+        {
+          "label": "a104"
+        },
+        {
+          "label": "a105"
+        },
+        {
+          "label": "a106"
+        },
+        {
+          "label": "a107"
+        },
+        {
+          "label": "a108"
+        },
+        {
+          "label": "a109"
+        },
+        {
+          "label": "a110"
+        },
+        {
+          "label": "a111"
+        },
+        {
+          "label": "a112"
+        },
+        {
+          "label": "a113"
+        },
+        {
+          "label": "a114"
+        },
+        {
+          "label": "a115"
+        },
+        {
+          "label": "a116"
+        },
+        {
+          "label": "a117"
+        },
+        {
+          "label": "a118"
+        },
+        {
+          "label": "a119"
+        },
+        {
+          "label": "a120"
+        },
+        {
+          "label": "a121"
+        },
+        {
+          "label": "a122"
+        },
+        {
+          "label": "a123"
+        },
+        {
+          "label": "a124"
+        },
+        {
+          "label": "a125"
+        },
+        {
+          "label": "a126"
+        },
+        {
+          "label": "a127"
+        },
+        {
+          "label": "a128"
+        },
+        {
+          "label": "a129"
+        },
+        {
+          "label": "a130"
+        },
+        {
+          "label": "a131"
+        },
+        {
+          "label": "a132"
+        },
+        {
+          "label": "a133"
+        },
+        {
+          "label": "a134"
+        },
+        {
+          "label": "a135"
+        },
+        {
+          "label": "a136"
+        },
+        {
+          "label": "a137"
+        },
+        {
+          "label": "a138"
+        },
+        {
+          "label": "a139"
+        },
+        {
+          "label": "a140"
+        },
+        {
+          "label": "a141"
+        },
+        {
+          "label": "a142"
+        },
+        {
+          "label": "a143"
+        },
+        {
+          "label": "a144"
+        },
+        {
+          "label": "a145"
+        },
+        {
+          "label": "a146"
+        },
+        {
+          "label": "a147"
+        },
+        {
+          "label": "a148"
+        },
+        {
+          "label": "a149"
+        },
+        {
+          "label": "a150"
+        },
+        {
+          "label": "a151"
+        },
+        {
+          "label": "a152"
+        },
+        {
+          "label": "a153"
+        },
+        {
+          "label": "a154"
+        },
+        {
+          "label": "a155"
+        },
+        {
+          "label": "a156"
+        },
+        {
+          "label": "a157"
+        },
+        {
+          "label": "a158"
+        },
+        {
+          "label": "a159"
+        },
+        {
+          "label": "a160"
+        },
+        {
+          "label": "a161"
+        },
+        {
+          "label": "a162"
+        },
+        {
+          "label": "a163"
+        },
+        {
+          "label": "a164"
+        },
+        {
+          "label": "a165"
+        },
+        {
+          "label": "a166"
+        },
+        {
+          "label": "a167"
+        },
+        {
+          "label": "a168"
+        },
+        {
+          "label": "a169"
+        },
+        {
+          "label": "a170"
+        },
+        {
+          "label": "a171"
+        },
+        {
+          "label": "a172"
+        },
+        {
+          "label": "a173"
+        },
+        {
+          "label": "a174"
+        },
+        {
+          "label": "a175"
+        },
+        {
+          "label": "a176"
+        },
+        {
+          "label": "a177"
+        },
+        {
+          "label": "a178"
+        },
+        {
+          "label": "a179"
+        },
+        {
+          "label": "a180"
+        },
+        {
+          "label": "a181"
+        },
+        {
+          "label": "a182"
+        },
+        {
+          "label": "a183"
+        },
+        {
+          "label": "a184"
+        },
+        {
+          "label": "a185"
+        },
+        {
+          "label": "a186"
+        },
+        {
+          "label": "a187"
+        },
+        {
+          "label": "a188"
+        },
+        {
+          "label": "a189"
+        },
+        {
+          "label": "a190"
+        },
+        {
+          "label": "a191"
+        },
+        {
+          "label": "a192"
+        },
+        {
+          "label": "a193"
+        },
+        {
+          "label": "a194"
+        },
+        {
+          "label": "a195"
+        },
+        {
+          "label": "a196"
+        },
+        {
+          "label": "a197"
+        },
+        {
+          "label": "a198"
+        },
+        {
+          "label": "a199"
+        },
+        {
+          "label": "a200"
+        },
+        {
+          "label": "a201"
+        },
+        {
+          "label": "a202"
+        },
+        {
+          "label": "a203"
+        },
+        {
+          "label": "a204"
+        },
+        {
+          "label": "a205"
+        },
+        {
+          "label": "a206"
+        },
+        {
+          "label": "a207"
+        },
+        {
+          "label": "a208"
+        },
+        {
+          "label": "a209"
+        },
+        {
+          "label": "a210"
+        },
+        {
+          "label": "a211"
+        },
+        {
+          "label": "a212"
+        },
+        {
+          "label": "a213"
+        },
+        {
+          "label": "a214"
+        },
+        {
+          "label": "a215"
+        },
+        {
+          "label": "a216"
+        },
+        {
+          "label": "a217"
+        },
+        {
+          "label": "a218"
+        },
+        {
+          "label": "a219"
+        },
+        {
+          "label": "a220"
+        },
+        {
+          "label": "a221"
+        },
+        {
+          "label": "a222"
+        },
+        {
+          "label": "a223"
+        },
+        {
+          "label": "a224"
+        },
+        {
+          "label": "a225"
+        },
+        {
+          "label": "a226"
+        },
+        {
+          "label": "a227"
+        },
+        {
+          "label": "a228"
+        },
+        {
+          "label": "a229"
+        },
+        {
+          "label": "a230"
+        },
+        {
+          "label": "a231"
+        },
+        {
+          "label": "a232"
+        },
+        {
+          "label": "a233"
+        },
+        {
+          "label": "a234"
+        },
+        {
+          "label": "a235"
+        },
+        {
+          "label": "a236"
+        },
+        {
+          "label": "a237"
+        },
+        {
+          "label": "a238"
+        },
+        {
+          "label": "a239"
+        },
+        {
+          "label": "a240"
+        },
+        {
+          "label": "a241"
+        },
+        {
+          "label": "a242"
+        },
+        {
+          "label": "a243"
+        },
+        {
+          "label": "a244"
+        },
+        {
+          "label": "a245"
+        },
+        {
+          "label": "a246"
+        },
+        {
+          "label": "a247"
+        },
+        {
+          "label": "a248"
+        },
+        {
+          "label": "a249"
+        }
+      ],
+      "line": "a",
+      "character": 1,
+      "out": {
+        "items": [
+          {
+            "label": "a0",
+            "insert": "a0"
+          },
+          {
+            "label": "a1",
+            "insert": "a1"
+          },
+          {
+            "label": "a10",
+            "insert": "a10"
+          },
+          {
+            "label": "a100",
+            "insert": "a100"
+          },
+          {
+            "label": "a101",
+            "insert": "a101"
+          },
+          {
+            "label": "a102",
+            "insert": "a102"
+          },
+          {
+            "label": "a103",
+            "insert": "a103"
+          },
+          {
+            "label": "a104",
+            "insert": "a104"
+          },
+          {
+            "label": "a105",
+            "insert": "a105"
+          },
+          {
+            "label": "a106",
+            "insert": "a106"
+          },
+          {
+            "label": "a107",
+            "insert": "a107"
+          },
+          {
+            "label": "a108",
+            "insert": "a108"
+          },
+          {
+            "label": "a109",
+            "insert": "a109"
+          },
+          {
+            "label": "a11",
+            "insert": "a11"
+          },
+          {
+            "label": "a110",
+            "insert": "a110"
+          },
+          {
+            "label": "a111",
+            "insert": "a111"
+          },
+          {
+            "label": "a112",
+            "insert": "a112"
+          },
+          {
+            "label": "a113",
+            "insert": "a113"
+          },
+          {
+            "label": "a114",
+            "insert": "a114"
+          },
+          {
+            "label": "a115",
+            "insert": "a115"
+          },
+          {
+            "label": "a116",
+            "insert": "a116"
+          },
+          {
+            "label": "a117",
+            "insert": "a117"
+          },
+          {
+            "label": "a118",
+            "insert": "a118"
+          },
+          {
+            "label": "a119",
+            "insert": "a119"
+          },
+          {
+            "label": "a12",
+            "insert": "a12"
+          },
+          {
+            "label": "a120",
+            "insert": "a120"
+          },
+          {
+            "label": "a121",
+            "insert": "a121"
+          },
+          {
+            "label": "a122",
+            "insert": "a122"
+          },
+          {
+            "label": "a123",
+            "insert": "a123"
+          },
+          {
+            "label": "a124",
+            "insert": "a124"
+          },
+          {
+            "label": "a125",
+            "insert": "a125"
+          },
+          {
+            "label": "a126",
+            "insert": "a126"
+          },
+          {
+            "label": "a127",
+            "insert": "a127"
+          },
+          {
+            "label": "a128",
+            "insert": "a128"
+          },
+          {
+            "label": "a129",
+            "insert": "a129"
+          },
+          {
+            "label": "a13",
+            "insert": "a13"
+          },
+          {
+            "label": "a130",
+            "insert": "a130"
+          },
+          {
+            "label": "a131",
+            "insert": "a131"
+          },
+          {
+            "label": "a132",
+            "insert": "a132"
+          },
+          {
+            "label": "a133",
+            "insert": "a133"
+          },
+          {
+            "label": "a134",
+            "insert": "a134"
+          },
+          {
+            "label": "a135",
+            "insert": "a135"
+          },
+          {
+            "label": "a136",
+            "insert": "a136"
+          },
+          {
+            "label": "a137",
+            "insert": "a137"
+          },
+          {
+            "label": "a138",
+            "insert": "a138"
+          },
+          {
+            "label": "a139",
+            "insert": "a139"
+          },
+          {
+            "label": "a14",
+            "insert": "a14"
+          },
+          {
+            "label": "a140",
+            "insert": "a140"
+          },
+          {
+            "label": "a141",
+            "insert": "a141"
+          },
+          {
+            "label": "a142",
+            "insert": "a142"
+          },
+          {
+            "label": "a143",
+            "insert": "a143"
+          },
+          {
+            "label": "a144",
+            "insert": "a144"
+          },
+          {
+            "label": "a145",
+            "insert": "a145"
+          },
+          {
+            "label": "a146",
+            "insert": "a146"
+          },
+          {
+            "label": "a147",
+            "insert": "a147"
+          },
+          {
+            "label": "a148",
+            "insert": "a148"
+          },
+          {
+            "label": "a149",
+            "insert": "a149"
+          },
+          {
+            "label": "a15",
+            "insert": "a15"
+          },
+          {
+            "label": "a150",
+            "insert": "a150"
+          },
+          {
+            "label": "a151",
+            "insert": "a151"
+          },
+          {
+            "label": "a152",
+            "insert": "a152"
+          },
+          {
+            "label": "a153",
+            "insert": "a153"
+          },
+          {
+            "label": "a154",
+            "insert": "a154"
+          },
+          {
+            "label": "a155",
+            "insert": "a155"
+          },
+          {
+            "label": "a156",
+            "insert": "a156"
+          },
+          {
+            "label": "a157",
+            "insert": "a157"
+          },
+          {
+            "label": "a158",
+            "insert": "a158"
+          },
+          {
+            "label": "a159",
+            "insert": "a159"
+          },
+          {
+            "label": "a16",
+            "insert": "a16"
+          },
+          {
+            "label": "a160",
+            "insert": "a160"
+          },
+          {
+            "label": "a161",
+            "insert": "a161"
+          },
+          {
+            "label": "a162",
+            "insert": "a162"
+          },
+          {
+            "label": "a163",
+            "insert": "a163"
+          },
+          {
+            "label": "a164",
+            "insert": "a164"
+          },
+          {
+            "label": "a165",
+            "insert": "a165"
+          },
+          {
+            "label": "a166",
+            "insert": "a166"
+          },
+          {
+            "label": "a167",
+            "insert": "a167"
+          },
+          {
+            "label": "a168",
+            "insert": "a168"
+          },
+          {
+            "label": "a169",
+            "insert": "a169"
+          },
+          {
+            "label": "a17",
+            "insert": "a17"
+          },
+          {
+            "label": "a170",
+            "insert": "a170"
+          },
+          {
+            "label": "a171",
+            "insert": "a171"
+          },
+          {
+            "label": "a172",
+            "insert": "a172"
+          },
+          {
+            "label": "a173",
+            "insert": "a173"
+          },
+          {
+            "label": "a174",
+            "insert": "a174"
+          },
+          {
+            "label": "a175",
+            "insert": "a175"
+          },
+          {
+            "label": "a176",
+            "insert": "a176"
+          },
+          {
+            "label": "a177",
+            "insert": "a177"
+          },
+          {
+            "label": "a178",
+            "insert": "a178"
+          },
+          {
+            "label": "a179",
+            "insert": "a179"
+          },
+          {
+            "label": "a18",
+            "insert": "a18"
+          },
+          {
+            "label": "a180",
+            "insert": "a180"
+          },
+          {
+            "label": "a181",
+            "insert": "a181"
+          },
+          {
+            "label": "a182",
+            "insert": "a182"
+          },
+          {
+            "label": "a183",
+            "insert": "a183"
+          },
+          {
+            "label": "a184",
+            "insert": "a184"
+          },
+          {
+            "label": "a185",
+            "insert": "a185"
+          },
+          {
+            "label": "a186",
+            "insert": "a186"
+          },
+          {
+            "label": "a187",
+            "insert": "a187"
+          },
+          {
+            "label": "a188",
+            "insert": "a188"
+          },
+          {
+            "label": "a189",
+            "insert": "a189"
+          },
+          {
+            "label": "a19",
+            "insert": "a19"
+          },
+          {
+            "label": "a190",
+            "insert": "a190"
+          },
+          {
+            "label": "a191",
+            "insert": "a191"
+          },
+          {
+            "label": "a192",
+            "insert": "a192"
+          },
+          {
+            "label": "a193",
+            "insert": "a193"
+          },
+          {
+            "label": "a194",
+            "insert": "a194"
+          },
+          {
+            "label": "a195",
+            "insert": "a195"
+          },
+          {
+            "label": "a196",
+            "insert": "a196"
+          },
+          {
+            "label": "a197",
+            "insert": "a197"
+          },
+          {
+            "label": "a198",
+            "insert": "a198"
+          },
+          {
+            "label": "a199",
+            "insert": "a199"
+          },
+          {
+            "label": "a2",
+            "insert": "a2"
+          },
+          {
+            "label": "a20",
+            "insert": "a20"
+          },
+          {
+            "label": "a200",
+            "insert": "a200"
+          },
+          {
+            "label": "a201",
+            "insert": "a201"
+          },
+          {
+            "label": "a202",
+            "insert": "a202"
+          },
+          {
+            "label": "a203",
+            "insert": "a203"
+          },
+          {
+            "label": "a204",
+            "insert": "a204"
+          },
+          {
+            "label": "a205",
+            "insert": "a205"
+          },
+          {
+            "label": "a206",
+            "insert": "a206"
+          },
+          {
+            "label": "a207",
+            "insert": "a207"
+          },
+          {
+            "label": "a208",
+            "insert": "a208"
+          },
+          {
+            "label": "a209",
+            "insert": "a209"
+          },
+          {
+            "label": "a21",
+            "insert": "a21"
+          },
+          {
+            "label": "a210",
+            "insert": "a210"
+          },
+          {
+            "label": "a211",
+            "insert": "a211"
+          },
+          {
+            "label": "a212",
+            "insert": "a212"
+          },
+          {
+            "label": "a213",
+            "insert": "a213"
+          },
+          {
+            "label": "a214",
+            "insert": "a214"
+          },
+          {
+            "label": "a215",
+            "insert": "a215"
+          },
+          {
+            "label": "a216",
+            "insert": "a216"
+          },
+          {
+            "label": "a217",
+            "insert": "a217"
+          },
+          {
+            "label": "a218",
+            "insert": "a218"
+          },
+          {
+            "label": "a219",
+            "insert": "a219"
+          },
+          {
+            "label": "a22",
+            "insert": "a22"
+          },
+          {
+            "label": "a220",
+            "insert": "a220"
+          },
+          {
+            "label": "a221",
+            "insert": "a221"
+          },
+          {
+            "label": "a222",
+            "insert": "a222"
+          },
+          {
+            "label": "a223",
+            "insert": "a223"
+          },
+          {
+            "label": "a224",
+            "insert": "a224"
+          },
+          {
+            "label": "a225",
+            "insert": "a225"
+          },
+          {
+            "label": "a226",
+            "insert": "a226"
+          },
+          {
+            "label": "a227",
+            "insert": "a227"
+          },
+          {
+            "label": "a228",
+            "insert": "a228"
+          },
+          {
+            "label": "a229",
+            "insert": "a229"
+          },
+          {
+            "label": "a23",
+            "insert": "a23"
+          },
+          {
+            "label": "a230",
+            "insert": "a230"
+          },
+          {
+            "label": "a231",
+            "insert": "a231"
+          },
+          {
+            "label": "a232",
+            "insert": "a232"
+          },
+          {
+            "label": "a233",
+            "insert": "a233"
+          },
+          {
+            "label": "a234",
+            "insert": "a234"
+          },
+          {
+            "label": "a235",
+            "insert": "a235"
+          },
+          {
+            "label": "a236",
+            "insert": "a236"
+          },
+          {
+            "label": "a237",
+            "insert": "a237"
+          },
+          {
+            "label": "a238",
+            "insert": "a238"
+          },
+          {
+            "label": "a239",
+            "insert": "a239"
+          },
+          {
+            "label": "a24",
+            "insert": "a24"
+          },
+          {
+            "label": "a240",
+            "insert": "a240"
+          },
+          {
+            "label": "a241",
+            "insert": "a241"
+          },
+          {
+            "label": "a242",
+            "insert": "a242"
+          },
+          {
+            "label": "a243",
+            "insert": "a243"
+          },
+          {
+            "label": "a244",
+            "insert": "a244"
+          },
+          {
+            "label": "a245",
+            "insert": "a245"
+          },
+          {
+            "label": "a246",
+            "insert": "a246"
+          },
+          {
+            "label": "a247",
+            "insert": "a247"
+          },
+          {
+            "label": "a248",
+            "insert": "a248"
+          },
+          {
+            "label": "a249",
+            "insert": "a249"
+          },
+          {
+            "label": "a25",
+            "insert": "a25"
+          },
+          {
+            "label": "a26",
+            "insert": "a26"
+          },
+          {
+            "label": "a27",
+            "insert": "a27"
+          },
+          {
+            "label": "a28",
+            "insert": "a28"
+          },
+          {
+            "label": "a29",
+            "insert": "a29"
+          },
+          {
+            "label": "a3",
+            "insert": "a3"
+          },
+          {
+            "label": "a30",
+            "insert": "a30"
+          },
+          {
+            "label": "a31",
+            "insert": "a31"
+          },
+          {
+            "label": "a32",
+            "insert": "a32"
+          },
+          {
+            "label": "a33",
+            "insert": "a33"
+          },
+          {
+            "label": "a34",
+            "insert": "a34"
+          },
+          {
+            "label": "a35",
+            "insert": "a35"
+          },
+          {
+            "label": "a36",
+            "insert": "a36"
+          },
+          {
+            "label": "a37",
+            "insert": "a37"
+          },
+          {
+            "label": "a38",
+            "insert": "a38"
+          },
+          {
+            "label": "a39",
+            "insert": "a39"
+          },
+          {
+            "label": "a4",
+            "insert": "a4"
+          },
+          {
+            "label": "a40",
+            "insert": "a40"
+          },
+          {
+            "label": "a41",
+            "insert": "a41"
+          },
+          {
+            "label": "a42",
+            "insert": "a42"
+          },
+          {
+            "label": "a43",
+            "insert": "a43"
+          },
+          {
+            "label": "a44",
+            "insert": "a44"
+          },
+          {
+            "label": "a45",
+            "insert": "a45"
+          },
+          {
+            "label": "a46",
+            "insert": "a46"
+          },
+          {
+            "label": "a47",
+            "insert": "a47"
+          },
+          {
+            "label": "a48",
+            "insert": "a48"
+          },
+          {
+            "label": "a49",
+            "insert": "a49"
+          },
+          {
+            "label": "a5",
+            "insert": "a5"
+          },
+          {
+            "label": "a50",
+            "insert": "a50"
+          },
+          {
+            "label": "a51",
+            "insert": "a51"
+          },
+          {
+            "label": "a52",
+            "insert": "a52"
+          },
+          {
+            "label": "a53",
+            "insert": "a53"
+          }
+        ],
+        "incomplete": true
+      }
+    },
+    {
+      "result": null,
+      "line": "",
+      "character": 0,
+      "out": {
+        "items": [],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [],
+        "isIncomplete": true
+      },
+      "line": "x",
+      "character": 1,
+      "out": {
+        "items": [],
+        "incomplete": true
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "alpha"
+          },
+          {
+            "label": "Alpha"
+          },
+          {
+            "label": "ALPHA"
+          },
+          {
+            "label": "beta"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "al",
+      "character": 2,
+      "out": {
+        "items": [
+          {
+            "label": "alpha",
+            "insert": "alpha"
+          },
+          {
+            "label": "Alpha",
+            "insert": "Alpha"
+          },
+          {
+            "label": "ALPHA",
+            "insert": "ALPHA"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "alpha"
+          },
+          {
+            "label": "Alpha"
+          },
+          {
+            "label": "ALPHA"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "Al",
+      "character": 2,
+      "out": {
+        "items": [
+          {
+            "label": "Alpha",
+            "insert": "Alpha"
+          },
+          {
+            "label": "alpha",
+            "insert": "alpha"
+          },
+          {
+            "label": "ALPHA",
+            "insert": "ALPHA"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "x",
+            "filterText": "?.foo"
+          },
+          {
+            "label": "y",
+            "filterText": "foo"
+          },
+          {
+            "label": "foo",
+            "filterText": "$foo"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "a.fo",
+      "character": 4,
+      "out": {
+        "items": [
+          {
+            "label": "x",
+            "insert": "x"
+          },
+          {
+            "label": "y",
+            "insert": "y"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "ภาษา"
+          },
+          {
+            "label": "ภาษาไทย"
+          },
+          {
+            "label": "other"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "ภาษา",
+      "character": 4,
+      "out": {
+        "items": [
+          {
+            "label": "other",
+            "insert": "other"
+          },
+          {
+            "label": "ภาษา",
+            "insert": "ภาษา"
+          },
+          {
+            "label": "ภาษาไทย",
+            "insert": "ภาษาไทย"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "m",
+            "textEdit": {
+              "range": {
+                "start": {
+                  "line": 0,
+                  "character": 2
+                },
+                "end": {
+                  "line": 0,
+                  "character": 6
+                }
+              },
+              "newText": "m()"
+            }
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "😀😀m",
+      "character": 5,
+      "out": {
+        "items": [
+          {
+            "label": "m",
+            "insert": "m()",
+            "from": 2
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "m",
+            "textEdit": {
+              "replace": {
+                "start": {
+                  "line": 0,
+                  "character": 1
+                },
+                "end": {
+                  "line": 1,
+                  "character": 2
+                }
+              },
+              "newText": "m"
+            }
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "a.m",
+      "character": 3,
+      "out": {
+        "items": [
+          {
+            "label": "m",
+            "insert": "m"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "m",
+            "textEdit": {
+              "replace": {
+                "start": {
+                  "line": 0,
+                  "character": 1
+                },
+                "end": {
+                  "line": 0,
+                  "character": 3
+                }
+              },
+              "newText": "m"
+            }
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "a.m",
+      "character": 3,
+      "out": {
+        "items": [
+          {
+            "label": "m",
+            "insert": "m",
+            "from": 1
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "m",
+            "labelDetails": {
+              "description": "from lib\nmore"
+            },
+            "detail": "ignored",
+            "kind": 3
+          },
+          {
+            "label": "n",
+            "labelDetails": {},
+            "detail": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          {
+            "label": "o",
+            "detail": ""
+          },
+          {
+            "label": "p",
+            "kind": "2"
+          },
+          {
+            "label": "q",
+            "labelDetails": {
+              "description": 5
+            },
+            "detail": "seen?"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "",
+      "character": 0,
+      "out": {
+        "items": [
+          {
+            "label": "m",
+            "insert": "m",
+            "kind": 3,
+            "detail": "from lib"
+          },
+          {
+            "label": "n",
+            "insert": "n",
+            "detail": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          {
+            "label": "o",
+            "insert": "o"
+          },
+          {
+            "label": "p",
+            "insert": "p"
+          },
+          {
+            "label": "q",
+            "insert": "q"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": 5
+          },
+          null,
+          "x",
+          {
+            "label": "ok"
+          },
+          {
+            "notlabel": 1
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "",
+      "character": 0,
+      "out": {
+        "items": [
+          {
+            "label": "ok",
+            "insert": "ok"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "a",
+            "sortText": "b"
+          },
+          {
+            "label": "b",
+            "sortText": "a"
+          },
+          {
+            "label": "c"
+          },
+          {
+            "label": "A1",
+            "sortText": "10"
+          },
+          {
+            "label": "A2",
+            "sortText": "9"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "",
+      "character": 0,
+      "out": {
+        "items": [
+          {
+            "label": "A1",
+            "insert": "A1"
+          },
+          {
+            "label": "A2",
+            "insert": "A2"
+          },
+          {
+            "label": "b",
+            "insert": "b"
+          },
+          {
+            "label": "a",
+            "insert": "a"
+          },
+          {
+            "label": "c",
+            "insert": "c"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "snip",
+            "insertText": "snip(${1:a}, ${2|x,y|})$0",
+            "insertTextFormat": 2
+          },
+          {
+            "label": "raw",
+            "insertText": "raw(${1:a})",
+            "insertTextFormat": 1
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "s",
+      "character": 1,
+      "out": {
+        "items": [
+          {
+            "label": "snip",
+            "insert": "snip(a, x)"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "abc"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "abc",
+      "character": 99,
+      "out": {
+        "items": [
+          {
+            "label": "abc",
+            "insert": "abc"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    {
+      "result": {
+        "items": [
+          {
+            "label": "abc"
+          }
+        ],
+        "isIncomplete": false
+      },
+      "line": "xx abc",
+      "character": 0,
+      "out": {
+        "items": [
+          {
+            "label": "abc",
+            "insert": "abc"
+          }
+        ],
+        "incomplete": false
+      }
+    }
+  ],
+  "messages": [
+    {
+      "input": "Content-Length: 29\r\n\r\n{\"id\":1,\"result\":\"ไทย\"}Bad: 1\r\n\r\nContent-Length: 8\r\n\r\n{\"id\":2}Content-Length: 8\r\n\r\n{\"id\":3}",
+      "messages": [
+        {
+          "id": 1,
+          "result": "ไทย"
+        },
+        {
+          "id": 2
+        },
+        {
+          "id": 3
+        }
+      ],
+      "rest": ""
+    },
+    {
+      "input": "Content-Length: 29\r\n\r\n{\"id\":1,\"result\":\"ไทย\"}Bad: 1\r\n\r\nContent-Length: 8\r\n\r\n{\"id\":2}Content-Length: 8\r\n\r\n{\"i",
+      "messages": [
+        {
+          "id": 1,
+          "result": "ไทย"
+        },
+        {
+          "id": 2
+        }
+      ],
+      "rest": "Content-Length: 8\r\n\r\n{\"i"
+    },
+    {
+      "input": "Content-Length: 3\r\n\r\nnopContent-Length: 8\r\n\r\n{\"id\":4}",
+      "messages": [
+        {
+          "id": 4
+        }
+      ],
+      "rest": ""
+    },
+    {
+      "input": "content-length:   7\r\n\r\n{\"a\":1}CONTENT-LENGTH: 2\r\nX: y\r\n\r\n[]",
+      "messages": [
+        {
+          "a": 1
+        },
+        []
+      ],
+      "rest": ""
+    },
+    {
+      "input": "no header at all",
+      "messages": [],
+      "rest": "no header at all"
+    },
+    {
+      "input": "",
+      "messages": [],
+      "rest": ""
+    },
+    {
+      "input": "Content-Length: 5\r\n\r\n{\"a\"",
+      "messages": [],
+      "rest": "Content-Length: 5\r\n\r\n{\"a\""
+    },
+    {
+      "input": "Content-Length: 35\r\n\r\n{\"id\":5,\"error\":{\"message\":\"boom\"}}Content-Length: 2\r\n\r\n{}",
+      "messages": [
+        {
+          "id": 5,
+          "error": {
+            "message": "boom"
+          }
+        },
+        {}
+      ],
+      "rest": ""
+    }
+  ]
+}

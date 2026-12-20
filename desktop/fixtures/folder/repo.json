@@ -1,0 +1,2727 @@
+{
+  "steps": [
+    [
+      "git",
+      "init",
+      "-q",
+      "-b",
+      "main"
+    ],
+    [
+      "git",
+      "config",
+      "core.autocrlf",
+      "false"
+    ],
+    [
+      "git",
+      "config",
+      "commit.gpgsign",
+      "false"
+    ],
+    [
+      "snap",
+      "empty"
+    ],
+    [
+      "write",
+      "readme.md",
+      "# Title\n\nSome text.\n"
+    ],
+    [
+      "write",
+      "src/app.ts",
+      "export {};\n"
+    ],
+    [
+      "write",
+      "ไทย.txt",
+      "สวัสดี\nภาษาไทย\n"
+    ],
+    [
+      "write",
+      "bin.dat",
+      "\u0000\u0001\u0002"
+    ],
+    [
+      "snap",
+      "untracked",
+      {
+        "diff": [
+          "readme.md",
+          "bin.dat",
+          "nope.txt",
+          "src/app.ts"
+        ]
+      }
+    ],
+    [
+      "git",
+      "add",
+      "."
+    ],
+    [
+      "snap",
+      "staged-new",
+      {
+        "diff": [
+          "readme.md",
+          "bin.dat",
+          "ไทย.txt"
+        ]
+      }
+    ],
+    [
+      "date",
+      "2024-01-02T03:04:05Z"
+    ],
+    [
+      "git",
+      "commit",
+      "-qm",
+      "first commit"
+    ],
+    [
+      "write",
+      "src/app.ts",
+      "export const a = 1;\nexport const b = 2;\n"
+    ],
+    [
+      "write",
+      "bin.dat",
+      "\u0000\u0001\u0002\u0003"
+    ],
+    [
+      "date",
+      "2024-02-03T04:05:06Z"
+    ],
+    [
+      "git",
+      "commit",
+      "-qam",
+      "second: edit app\n\nWith a body that has more than one line."
+    ],
+    [
+      "git",
+      "tag",
+      "v1"
+    ],
+    [
+      "git",
+      "tag",
+      "-a",
+      "v1.1",
+      "-m",
+      "annotated"
+    ],
+    [
+      "git",
+      "branch",
+      "feature"
+    ],
+    [
+      "git",
+      "init",
+      "-q",
+      "--bare",
+      "-b",
+      "main",
+      "../remote.git"
+    ],
+    [
+      "git",
+      "remote",
+      "add",
+      "origin",
+      "../remote.git"
+    ],
+    [
+      "git",
+      "push",
+      "-q",
+      "-u",
+      "origin",
+      "main"
+    ],
+    [
+      "git",
+      "push",
+      "-q",
+      "origin",
+      "feature"
+    ],
+    [
+      "snap",
+      "pushed"
+    ],
+    [
+      "write",
+      "src/more.ts",
+      "export const m = 3;\n"
+    ],
+    [
+      "git",
+      "add",
+      "."
+    ],
+    [
+      "date",
+      "2024-03-04T05:06:07Z"
+    ],
+    [
+      "git",
+      "commit",
+      "-qm",
+      "ahead of origin"
+    ],
+    [
+      "snap",
+      "ahead"
+    ],
+    [
+      "git",
+      "push",
+      "-q"
+    ],
+    [
+      "git",
+      "reset",
+      "-q",
+      "--hard",
+      "HEAD~1"
+    ],
+    [
+      "snap",
+      "behind"
+    ],
+    [
+      "git",
+      "pull",
+      "-q",
+      "--ff-only"
+    ],
+    [
+      "git",
+      "switch",
+      "-q",
+      "-c",
+      "gone-soon"
+    ],
+    [
+      "git",
+      "push",
+      "-q",
+      "-u",
+      "origin",
+      "gone-soon"
+    ],
+    [
+      "git",
+      "push",
+      "-q",
+      "origin",
+      "--delete",
+      "gone-soon"
+    ],
+    [
+      "git",
+      "fetch",
+      "-q",
+      "--prune"
+    ],
+    [
+      "git",
+      "switch",
+      "-q",
+      "main"
+    ],
+    [
+      "snap",
+      "gone"
+    ],
+    [
+      "git",
+      "switch",
+      "-q",
+      "-c",
+      "c1"
+    ],
+    [
+      "write",
+      "conflict.txt",
+      "base\n"
+    ],
+    [
+      "git",
+      "add",
+      "."
+    ],
+    [
+      "date",
+      "2024-04-05T06:07:08Z"
+    ],
+    [
+      "git",
+      "commit",
+      "-qm",
+      "base"
+    ],
+    [
+      "git",
+      "switch",
+      "-q",
+      "-c",
+      "c2"
+    ],
+    [
+      "write",
+      "conflict.txt",
+      "two\n"
+    ],
+    [
+      "git",
+      "commit",
+      "-qam",
+      "two"
+    ],
+    [
+      "git",
+      "switch",
+      "-q",
+      "c1"
+    ],
+    [
+      "write",
+      "conflict.txt",
+      "one\n"
+    ],
+    [
+      "git",
+      "commit",
+      "-qam",
+      "one"
+    ],
+    [
+      "try",
+      "merge",
+      "-q",
+      "c2"
+    ],
+    [
+      "snap",
+      "merging",
+      {
+        "diff": [
+          "conflict.txt"
+        ]
+      }
+    ],
+    [
+      "git",
+      "merge",
+      "--abort"
+    ],
+    [
+      "git",
+      "switch",
+      "-q",
+      "main"
+    ],
+    [
+      "write",
+      "pre.txt",
+      "was here\n"
+    ],
+    [
+      "write",
+      "readme.md",
+      "# Title\n\nEdited before.\n"
+    ],
+    [
+      "write",
+      "src/app.ts",
+      "export const a = 5;\n"
+    ],
+    [
+      "baseline"
+    ],
+    [
+      "write",
+      "readme.md",
+      "# Title\n\nSome more text.\n"
+    ],
+    [
+      "track",
+      [
+        "api"
+      ]
+    ],
+    [
+      "write",
+      "src/app.ts",
+      "export const a = 9;\n"
+    ],
+    [
+      "git",
+      "add",
+      "src/app.ts"
+    ],
+    [
+      "write",
+      "src/app.ts",
+      "export const a = 10;\n"
+    ],
+    [
+      "git",
+      "mv",
+      "src/more.ts",
+      "src/moved.ts"
+    ],
+    [
+      "delete",
+      "ไทย.txt"
+    ],
+    [
+      "write",
+      "fresh.txt",
+      "new\n"
+    ],
+    [
+      "write",
+      "staged.txt",
+      "staged\n"
+    ],
+    [
+      "git",
+      "add",
+      "staged.txt"
+    ],
+    [
+      "track",
+      [
+        "api",
+        "web"
+      ]
+    ],
+    [
+      "snap",
+      "owned",
+      {
+        "diff": [
+          "readme.md",
+          "src/app.ts",
+          "src/moved.ts",
+          "ไทย.txt",
+          "fresh.txt",
+          "staged.txt"
+        ],
+        "running": [
+          "ui"
+        ]
+      }
+    ],
+    [
+      "git",
+      "rm",
+      "-q",
+      "-f",
+      "--cached",
+      "bin.dat"
+    ],
+    [
+      "write",
+      "bin.dat",
+      "again\n"
+    ],
+    [
+      "track",
+      []
+    ],
+    [
+      "snap",
+      "two-entries",
+      {
+        "diff": [
+          "bin.dat",
+          "src/moved.ts"
+        ],
+        "running": []
+      }
+    ],
+    [
+      "git",
+      "stash",
+      "push",
+      "--include-untracked",
+      "-m",
+      "work in progress"
+    ],
+    [
+      "snap",
+      "stashed"
+    ],
+    [
+      "git",
+      "stash",
+      "drop",
+      "-q"
+    ],
+    [
+      "git",
+      "checkout",
+      "-q",
+      "--detach",
+      "HEAD"
+    ],
+    [
+      "snap",
+      "detached"
+    ]
+  ],
+  "snaps": [
+    {
+      "label": "empty",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [],
+        "remotes": [],
+        "stashes": [],
+        "log": []
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {},
+      "shows": {
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "untracked",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [],
+        "remotes": [],
+        "stashes": [],
+        "log": []
+      },
+      "current": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "bin.dat",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "readme.md",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          }
+        ]
+      },
+      "changes": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "bin.dat",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "readme.md",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          }
+        ],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {
+        "readme.md": {
+          "path": "readme.md",
+          "parts": [
+            {
+              "layer": "new",
+              "text": "diff --git a/readme.md b/readme.md\nnew file mode 100644\nindex 0000000..046ce86\n--- /dev/null\n+++ b/readme.md\n@@ -0,0 +1,3 @@\n+# Title\n+\n+Some text.\n"
+            }
+          ],
+          "truncated": false
+        },
+        "bin.dat": {
+          "path": "bin.dat",
+          "parts": [
+            {
+              "layer": "new",
+              "text": "",
+              "binary": true
+            }
+          ],
+          "truncated": false
+        },
+        "nope.txt": null,
+        "src/app.ts": {
+          "path": "src/app.ts",
+          "parts": [
+            {
+              "layer": "new",
+              "text": "diff --git a/src/app.ts b/src/app.ts\nnew file mode 100644\nindex 0000000..cb0ff5c\n--- /dev/null\n+++ b/src/app.ts\n@@ -0,0 +1 @@\n+export {};\n"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "shows": {
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "staged-new",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [],
+        "remotes": [],
+        "stashes": [],
+        "log": []
+      },
+      "current": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "bin.dat",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "readme.md",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          }
+        ]
+      },
+      "changes": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "bin.dat",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "readme.md",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          }
+        ],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {
+        "readme.md": {
+          "path": "readme.md",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "diff --git a/readme.md b/readme.md\nnew file mode 100644\nindex 0000000..046ce86\n--- /dev/null\n+++ b/readme.md\n@@ -0,0 +1,3 @@\n+# Title\n+\n+Some text.\n"
+            }
+          ],
+          "truncated": false
+        },
+        "bin.dat": {
+          "path": "bin.dat",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "",
+              "binary": true
+            }
+          ],
+          "truncated": false
+        },
+        "ไทย.txt": {
+          "path": "ไทย.txt",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "diff --git a/ไทย.txt b/ไทย.txt\nnew file mode 100644\nindex 0000000..62b78c8\n--- /dev/null\n+++ b/ไทย.txt\n@@ -0,0 +1,2 @@\n+สวัสดี\n+ภาษาไทย\n"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "shows": {
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "pushed",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "9b2c615",
+        "upstream": "origin/main",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "HEAD -> main, tag: v1.1, tag: v1, origin/main, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {},
+      "shows": {
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "f1b57c183f628548d6618db9f36f685819882b38": {
+          "out": {
+            "text": "f1b57c183f628548d6618db9f36f685819882b38\nAuthor: Test User <test@example.com>\nDate: Tue, 2 Jan 2024 03:04:05 +0000\n\nfirst commit\n\n---\n bin.dat    | Bin 0 -> 3 bytes\n readme.md  |   3 +++\n src/app.ts |   1 +\n ไทย.txt    |   2 ++\n 4 files changed, 6 insertions(+)\n\ndiff --git a/bin.dat b/bin.dat\nnew file mode 100644\nindex 0000000..8352675\nBinary files /dev/null and b/bin.dat differ\ndiff --git a/readme.md b/readme.md\nnew file mode 100644\nindex 0000000..046ce86\n--- /dev/null\n+++ b/readme.md\n@@ -0,0 +1,3 @@\n+# Title\n+\n+Some text.\ndiff --git a/src/app.ts b/src/app.ts\nnew file mode 100644\nindex 0000000..cb0ff5c\n--- /dev/null\n+++ b/src/app.ts\n@@ -0,0 +1 @@\n+export {};\ndiff --git a/ไทย.txt b/ไทย.txt\nnew file mode 100644\nindex 0000000..62b78c8\n--- /dev/null\n+++ b/ไทย.txt\n@@ -0,0 +1,2 @@\n+สวัสดี\n+ภาษาไทย\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "ahead",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "0cad4c3",
+        "upstream": "origin/main",
+        "ahead": 1,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main",
+            "ahead": 1
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "HEAD -> main",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/main, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {},
+      "shows": {
+        "0cad4c31886c1e32fe60704da208e8cfd0c0c30a": {
+          "out": {
+            "text": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a\nAuthor: Test User <test@example.com>\nDate: Mon, 4 Mar 2024 05:06:07 +0000\n\nahead of origin\n\n---\n src/more.ts | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/src/more.ts b/src/more.ts\nnew file mode 100644\nindex 0000000..14744fd\n--- /dev/null\n+++ b/src/more.ts\n@@ -0,0 +1 @@\n+export const m = 3;\n",
+            "truncated": false
+          }
+        },
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "behind",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "9b2c615",
+        "upstream": "origin/main",
+        "ahead": 0,
+        "behind": 1,
+        "merging": false,
+        "branches": [
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000,
+            "upstream": "origin/main",
+            "behind": 1
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "HEAD -> main, tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {},
+      "shows": {
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "f1b57c183f628548d6618db9f36f685819882b38": {
+          "out": {
+            "text": "f1b57c183f628548d6618db9f36f685819882b38\nAuthor: Test User <test@example.com>\nDate: Tue, 2 Jan 2024 03:04:05 +0000\n\nfirst commit\n\n---\n bin.dat    | Bin 0 -> 3 bytes\n readme.md  |   3 +++\n src/app.ts |   1 +\n ไทย.txt    |   2 ++\n 4 files changed, 6 insertions(+)\n\ndiff --git a/bin.dat b/bin.dat\nnew file mode 100644\nindex 0000000..8352675\nBinary files /dev/null and b/bin.dat differ\ndiff --git a/readme.md b/readme.md\nnew file mode 100644\nindex 0000000..046ce86\n--- /dev/null\n+++ b/readme.md\n@@ -0,0 +1,3 @@\n+# Title\n+\n+Some text.\ndiff --git a/src/app.ts b/src/app.ts\nnew file mode 100644\nindex 0000000..cb0ff5c\n--- /dev/null\n+++ b/src/app.ts\n@@ -0,0 +1 @@\n+export {};\ndiff --git a/ไทย.txt b/ไทย.txt\nnew file mode 100644\nindex 0000000..62b78c8\n--- /dev/null\n+++ b/ไทย.txt\n@@ -0,0 +1,2 @@\n+สวัสดี\n+ภาษาไทย\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "gone",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "0cad4c3",
+        "upstream": "origin/main",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "gone-soon",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/gone-soon",
+            "gone": true
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "HEAD -> main, origin/main, origin/HEAD, gone-soon",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {},
+      "shows": {
+        "0cad4c31886c1e32fe60704da208e8cfd0c0c30a": {
+          "out": {
+            "text": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a\nAuthor: Test User <test@example.com>\nDate: Mon, 4 Mar 2024 05:06:07 +0000\n\nahead of origin\n\n---\n src/more.ts | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/src/more.ts b/src/more.ts\nnew file mode 100644\nindex 0000000..14744fd\n--- /dev/null\n+++ b/src/more.ts\n@@ -0,0 +1 @@\n+export const m = 3;\n",
+            "truncated": false
+          }
+        },
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "merging",
+      "overview": {
+        "state": "ok",
+        "branch": "c1",
+        "head": "89c72f4",
+        "ahead": 0,
+        "behind": 0,
+        "merging": true,
+        "branches": [
+          {
+            "name": "c1",
+            "remote": false,
+            "current": true,
+            "sha": "89c72f4",
+            "subject": "one",
+            "at": 1712297228000
+          },
+          {
+            "name": "c2",
+            "remote": false,
+            "current": false,
+            "sha": "a81d50a",
+            "subject": "two",
+            "at": 1712297228000
+          },
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "gone-soon",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/gone-soon",
+            "gone": true
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "89c72f429a6ebf89bf8b5bd0702d3e84e829e7be",
+            "short": "89c72f4",
+            "author": "Test User",
+            "at": 1712297228000,
+            "refs": "HEAD -> c1",
+            "subject": "one"
+          },
+          {
+            "sha": "eda72a8fb0e94484ccf625a0d00cb59731e7dc37",
+            "short": "eda72a8",
+            "author": "Test User",
+            "at": 1712297228000,
+            "refs": "",
+            "subject": "base"
+          },
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "origin/main, origin/HEAD, main, gone-soon",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "conflict.txt",
+            "kind": "modified",
+            "staged": true,
+            "unstaged": true,
+            "conflict": true
+          }
+        ]
+      },
+      "changes": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "conflict.txt",
+            "kind": "modified",
+            "staged": true,
+            "unstaged": true,
+            "conflict": true
+          }
+        ],
+        "baselined": false
+      },
+      "baseline": null,
+      "owners": {},
+      "diffs": {
+        "conflict.txt": {
+          "path": "conflict.txt",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "* Unmerged path conflict.txt\n"
+            },
+            {
+              "layer": "unstaged",
+              "text": "diff --cc conflict.txt\nindex 5626abf,f719efd..0000000\n--- a/conflict.txt\n+++ b/conflict.txt\n@@@ -1,1 -1,1 +1,5 @@@\n++<<<<<<< HEAD\n +one\n++=======\n+ two\n++>>>>>>> c2\n"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "shows": {
+        "89c72f429a6ebf89bf8b5bd0702d3e84e829e7be": {
+          "out": {
+            "text": "89c72f429a6ebf89bf8b5bd0702d3e84e829e7be\nAuthor: Test User <test@example.com>\nDate: Fri, 5 Apr 2024 06:07:08 +0000\n\none\n\n---\n conflict.txt | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/conflict.txt b/conflict.txt\nindex df967b9..5626abf 100644\n--- a/conflict.txt\n+++ b/conflict.txt\n@@ -1 +1 @@\n-base\n+one\n",
+            "truncated": false
+          }
+        },
+        "eda72a8fb0e94484ccf625a0d00cb59731e7dc37": {
+          "out": {
+            "text": "eda72a8fb0e94484ccf625a0d00cb59731e7dc37\nAuthor: Test User <test@example.com>\nDate: Fri, 5 Apr 2024 06:07:08 +0000\n\nbase\n\n---\n conflict.txt | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/conflict.txt b/conflict.txt\nnew file mode 100644\nindex 0000000..df967b9\n--- /dev/null\n+++ b/conflict.txt\n@@ -0,0 +1 @@\n+base\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "owned",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "0cad4c3",
+        "upstream": "origin/main",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "c1",
+            "remote": false,
+            "current": false,
+            "sha": "89c72f4",
+            "subject": "one",
+            "at": 1712297228000
+          },
+          {
+            "name": "c2",
+            "remote": false,
+            "current": false,
+            "sha": "a81d50a",
+            "subject": "two",
+            "at": 1712297228000
+          },
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "gone-soon",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/gone-soon",
+            "gone": true
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "HEAD -> main, origin/main, origin/HEAD, gone-soon",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "readme.md",
+            "kind": "modified",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "modified",
+            "staged": true,
+            "unstaged": true
+          },
+          {
+            "path": "src/moved.ts",
+            "from": "src/more.ts",
+            "kind": "renamed",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "staged.txt",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "deleted",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "fresh.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "pre.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          }
+        ]
+      },
+      "changes": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "readme.md",
+            "kind": "modified",
+            "staged": false,
+            "unstaged": true,
+            "by": [
+              "api"
+            ]
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "modified",
+            "staged": true,
+            "unstaged": true,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "src/moved.ts",
+            "from": "src/more.ts",
+            "kind": "renamed",
+            "staged": true,
+            "unstaged": false,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "staged.txt",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "deleted",
+            "staged": false,
+            "unstaged": true,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "fresh.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "pre.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          }
+        ],
+        "baselined": true
+      },
+      "baseline": {
+        "readme.md": "07499445949098e5d2ccb68d2756b37106d26eb7:046ce8608265002f2a56f8589956692a0b3a4d74",
+        "src/app.ts": "5e66f375e08229421249172379d91d504de03bda:72ab60e17a259be7f496955b35c7eb17580ba511",
+        "pre.txt": "7ca72eac498920c97f56173819c482948517b9b0:-"
+      },
+      "owners": {
+        "readme.md\u0000work": {
+          "hash": "eb4317794b1a0463305c842af54712c4c0a83b94:046ce8608265002f2a56f8589956692a0b3a4d74",
+          "by": [
+            "api"
+          ]
+        },
+        "src/app.ts\u0000index": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/app.ts\u0000work": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/moved.ts\u0000index": {
+          "hash": "14744fd9da2e5b366c4db82b633c3fb52bd1367e:14744fd9da2e5b366c4db82b633c3fb52bd1367e",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "staged.txt\u0000index": {
+          "hash": "19d9cc8584ac2c7dcf57d2680375e80f099dc481:19d9cc8584ac2c7dcf57d2680375e80f099dc481",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "ไทย.txt\u0000work": {
+          "hash": "deleted:62b78c815b8585e2ae2676247f223186e9f91bb6",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "fresh.txt\u0000work": {
+          "hash": "3e757656cf36eca53338e520d134963a44f793f8:-",
+          "by": [
+            "api",
+            "web"
+          ]
+        }
+      },
+      "diffs": {
+        "readme.md": {
+          "path": "readme.md",
+          "parts": [
+            {
+              "layer": "unstaged",
+              "text": "diff --git a/readme.md b/readme.md\nindex 046ce86..eb43177 100644\n--- a/readme.md\n+++ b/readme.md\n@@ -1,3 +1,3 @@\n # Title\n \n-Some text.\n+Some more text.\n"
+            }
+          ],
+          "truncated": false
+        },
+        "src/app.ts": {
+          "path": "src/app.ts",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "diff --git a/src/app.ts b/src/app.ts\nindex 72ab60e..71726d1 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,2 +1 @@\n-export const a = 1;\n-export const b = 2;\n+export const a = 9;\n"
+            },
+            {
+              "layer": "unstaged",
+              "text": "diff --git a/src/app.ts b/src/app.ts\nindex 71726d1..30e9636 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1 @@\n-export const a = 9;\n+export const a = 10;\n"
+            }
+          ],
+          "truncated": false
+        },
+        "src/moved.ts": {
+          "path": "src/moved.ts",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "diff --git a/src/more.ts b/src/moved.ts\nsimilarity index 100%\nrename from src/more.ts\nrename to src/moved.ts\n"
+            }
+          ],
+          "truncated": false
+        },
+        "ไทย.txt": {
+          "path": "ไทย.txt",
+          "parts": [
+            {
+              "layer": "unstaged",
+              "text": "diff --git a/ไทย.txt b/ไทย.txt\ndeleted file mode 100644\nindex 62b78c8..0000000\n--- a/ไทย.txt\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-สวัสดี\n-ภาษาไทย\n"
+            }
+          ],
+          "truncated": false
+        },
+        "fresh.txt": {
+          "path": "fresh.txt",
+          "parts": [
+            {
+              "layer": "new",
+              "text": "diff --git a/fresh.txt b/fresh.txt\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/fresh.txt\n@@ -0,0 +1 @@\n+new\n"
+            }
+          ],
+          "truncated": false
+        },
+        "staged.txt": {
+          "path": "staged.txt",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "diff --git a/staged.txt b/staged.txt\nnew file mode 100644\nindex 0000000..19d9cc8\n--- /dev/null\n+++ b/staged.txt\n@@ -0,0 +1 @@\n+staged\n"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "shows": {
+        "0cad4c31886c1e32fe60704da208e8cfd0c0c30a": {
+          "out": {
+            "text": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a\nAuthor: Test User <test@example.com>\nDate: Mon, 4 Mar 2024 05:06:07 +0000\n\nahead of origin\n\n---\n src/more.ts | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/src/more.ts b/src/more.ts\nnew file mode 100644\nindex 0000000..14744fd\n--- /dev/null\n+++ b/src/more.ts\n@@ -0,0 +1 @@\n+export const m = 3;\n",
+            "truncated": false
+          }
+        },
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "two-entries",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "0cad4c3",
+        "upstream": "origin/main",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "c1",
+            "remote": false,
+            "current": false,
+            "sha": "89c72f4",
+            "subject": "one",
+            "at": 1712297228000
+          },
+          {
+            "name": "c2",
+            "remote": false,
+            "current": false,
+            "sha": "a81d50a",
+            "subject": "two",
+            "at": 1712297228000
+          },
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "gone-soon",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/gone-soon",
+            "gone": true
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "HEAD -> main, origin/main, origin/HEAD, gone-soon",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "bin.dat",
+            "kind": "deleted",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "readme.md",
+            "kind": "modified",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "modified",
+            "staged": true,
+            "unstaged": true
+          },
+          {
+            "path": "src/moved.ts",
+            "from": "src/more.ts",
+            "kind": "renamed",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "staged.txt",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "deleted",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "bin.dat",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "fresh.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          },
+          {
+            "path": "pre.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          }
+        ]
+      },
+      "changes": {
+        "state": "ok",
+        "files": [
+          {
+            "path": "bin.dat",
+            "kind": "deleted",
+            "staged": true,
+            "unstaged": false,
+            "by": []
+          },
+          {
+            "path": "readme.md",
+            "kind": "modified",
+            "staged": false,
+            "unstaged": true,
+            "by": [
+              "api"
+            ]
+          },
+          {
+            "path": "src/app.ts",
+            "kind": "modified",
+            "staged": true,
+            "unstaged": true,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "src/moved.ts",
+            "from": "src/more.ts",
+            "kind": "renamed",
+            "staged": true,
+            "unstaged": false,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "staged.txt",
+            "kind": "added",
+            "staged": true,
+            "unstaged": false,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "ไทย.txt",
+            "kind": "deleted",
+            "staged": false,
+            "unstaged": true,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "bin.dat",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true,
+            "by": []
+          },
+          {
+            "path": "fresh.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true,
+            "by": [
+              "api",
+              "web"
+            ]
+          },
+          {
+            "path": "pre.txt",
+            "kind": "untracked",
+            "staged": false,
+            "unstaged": true
+          }
+        ],
+        "baselined": true
+      },
+      "baseline": {
+        "readme.md": "07499445949098e5d2ccb68d2756b37106d26eb7:046ce8608265002f2a56f8589956692a0b3a4d74",
+        "src/app.ts": "5e66f375e08229421249172379d91d504de03bda:72ab60e17a259be7f496955b35c7eb17580ba511",
+        "pre.txt": "7ca72eac498920c97f56173819c482948517b9b0:-"
+      },
+      "owners": {
+        "bin.dat\u0000index": {
+          "hash": "a15e18519588dcf72b0bb430240ef936b6cb0cf2:-",
+          "by": []
+        },
+        "readme.md\u0000work": {
+          "hash": "eb4317794b1a0463305c842af54712c4c0a83b94:046ce8608265002f2a56f8589956692a0b3a4d74",
+          "by": [
+            "api"
+          ]
+        },
+        "src/app.ts\u0000index": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/app.ts\u0000work": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/moved.ts\u0000index": {
+          "hash": "14744fd9da2e5b366c4db82b633c3fb52bd1367e:14744fd9da2e5b366c4db82b633c3fb52bd1367e",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "staged.txt\u0000index": {
+          "hash": "19d9cc8584ac2c7dcf57d2680375e80f099dc481:19d9cc8584ac2c7dcf57d2680375e80f099dc481",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "ไทย.txt\u0000work": {
+          "hash": "deleted:62b78c815b8585e2ae2676247f223186e9f91bb6",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "bin.dat\u0000work": {
+          "hash": "a15e18519588dcf72b0bb430240ef936b6cb0cf2:-",
+          "by": []
+        },
+        "fresh.txt\u0000work": {
+          "hash": "3e757656cf36eca53338e520d134963a44f793f8:-",
+          "by": [
+            "api",
+            "web"
+          ]
+        }
+      },
+      "diffs": {
+        "bin.dat": {
+          "path": "bin.dat",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "",
+              "binary": true
+            },
+            {
+              "layer": "new",
+              "text": "diff --git a/bin.dat b/bin.dat\nnew file mode 100644\nindex 0000000..a15e185\n--- /dev/null\n+++ b/bin.dat\n@@ -0,0 +1 @@\n+again\n"
+            }
+          ],
+          "truncated": false
+        },
+        "src/moved.ts": {
+          "path": "src/moved.ts",
+          "parts": [
+            {
+              "layer": "staged",
+              "text": "diff --git a/src/more.ts b/src/moved.ts\nsimilarity index 100%\nrename from src/more.ts\nrename to src/moved.ts\n"
+            }
+          ],
+          "truncated": false
+        }
+      },
+      "shows": {
+        "0cad4c31886c1e32fe60704da208e8cfd0c0c30a": {
+          "out": {
+            "text": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a\nAuthor: Test User <test@example.com>\nDate: Mon, 4 Mar 2024 05:06:07 +0000\n\nahead of origin\n\n---\n src/more.ts | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/src/more.ts b/src/more.ts\nnew file mode 100644\nindex 0000000..14744fd\n--- /dev/null\n+++ b/src/more.ts\n@@ -0,0 +1 @@\n+export const m = 3;\n",
+            "truncated": false
+          }
+        },
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "stashed",
+      "overview": {
+        "state": "ok",
+        "branch": "main",
+        "head": "0cad4c3",
+        "upstream": "origin/main",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "c1",
+            "remote": false,
+            "current": false,
+            "sha": "89c72f4",
+            "subject": "one",
+            "at": 1712297228000
+          },
+          {
+            "name": "c2",
+            "remote": false,
+            "current": false,
+            "sha": "a81d50a",
+            "subject": "two",
+            "at": 1712297228000
+          },
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "gone-soon",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/gone-soon",
+            "gone": true
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": true,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [
+          {
+            "ref": "stash@{0}",
+            "subject": "On main: work in progress"
+          }
+        ],
+        "log": [
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "HEAD -> main, origin/main, origin/HEAD, gone-soon",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": true
+      },
+      "baseline": {
+        "readme.md": "07499445949098e5d2ccb68d2756b37106d26eb7:046ce8608265002f2a56f8589956692a0b3a4d74",
+        "src/app.ts": "5e66f375e08229421249172379d91d504de03bda:72ab60e17a259be7f496955b35c7eb17580ba511",
+        "pre.txt": "7ca72eac498920c97f56173819c482948517b9b0:-"
+      },
+      "owners": {
+        "bin.dat\u0000index": {
+          "hash": "a15e18519588dcf72b0bb430240ef936b6cb0cf2:-",
+          "by": []
+        },
+        "readme.md\u0000work": {
+          "hash": "eb4317794b1a0463305c842af54712c4c0a83b94:046ce8608265002f2a56f8589956692a0b3a4d74",
+          "by": [
+            "api"
+          ]
+        },
+        "src/app.ts\u0000index": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/app.ts\u0000work": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/moved.ts\u0000index": {
+          "hash": "14744fd9da2e5b366c4db82b633c3fb52bd1367e:14744fd9da2e5b366c4db82b633c3fb52bd1367e",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "staged.txt\u0000index": {
+          "hash": "19d9cc8584ac2c7dcf57d2680375e80f099dc481:19d9cc8584ac2c7dcf57d2680375e80f099dc481",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "ไทย.txt\u0000work": {
+          "hash": "deleted:62b78c815b8585e2ae2676247f223186e9f91bb6",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "bin.dat\u0000work": {
+          "hash": "a15e18519588dcf72b0bb430240ef936b6cb0cf2:-",
+          "by": []
+        },
+        "fresh.txt\u0000work": {
+          "hash": "3e757656cf36eca53338e520d134963a44f793f8:-",
+          "by": [
+            "api",
+            "web"
+          ]
+        }
+      },
+      "diffs": {},
+      "shows": {
+        "0cad4c31886c1e32fe60704da208e8cfd0c0c30a": {
+          "out": {
+            "text": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a\nAuthor: Test User <test@example.com>\nDate: Mon, 4 Mar 2024 05:06:07 +0000\n\nahead of origin\n\n---\n src/more.ts | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/src/more.ts b/src/more.ts\nnew file mode 100644\nindex 0000000..14744fd\n--- /dev/null\n+++ b/src/more.ts\n@@ -0,0 +1 @@\n+export const m = 3;\n",
+            "truncated": false
+          }
+        },
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "stash@{0}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: worktree and untracked commit have duplicate entries: bin.dat\nfatal: failed to unpack trees"
+            }
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: log for 'stash' only has 1 entries"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "detached",
+      "overview": {
+        "state": "ok",
+        "branch": null,
+        "head": "0cad4c3",
+        "ahead": 0,
+        "behind": 0,
+        "merging": false,
+        "branches": [
+          {
+            "name": "c1",
+            "remote": false,
+            "current": false,
+            "sha": "89c72f4",
+            "subject": "one",
+            "at": 1712297228000
+          },
+          {
+            "name": "c2",
+            "remote": false,
+            "current": false,
+            "sha": "a81d50a",
+            "subject": "two",
+            "at": 1712297228000
+          },
+          {
+            "name": "feature",
+            "remote": false,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "gone-soon",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/gone-soon",
+            "gone": true
+          },
+          {
+            "name": "main",
+            "remote": false,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000,
+            "upstream": "origin/main"
+          },
+          {
+            "name": "origin/feature",
+            "remote": true,
+            "current": false,
+            "sha": "9b2c615",
+            "subject": "second: edit app",
+            "at": 1706933106000
+          },
+          {
+            "name": "origin/main",
+            "remote": true,
+            "current": false,
+            "sha": "0cad4c3",
+            "subject": "ahead of origin",
+            "at": 1709528767000
+          }
+        ],
+        "remotes": [
+          "origin"
+        ],
+        "stashes": [],
+        "log": [
+          {
+            "sha": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a",
+            "short": "0cad4c3",
+            "author": "Test User",
+            "at": 1709528767000,
+            "refs": "HEAD, origin/main, origin/HEAD, main, gone-soon",
+            "subject": "ahead of origin"
+          },
+          {
+            "sha": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f",
+            "short": "9b2c615",
+            "author": "Test User",
+            "at": 1706933106000,
+            "refs": "tag: v1.1, tag: v1, origin/feature, feature",
+            "subject": "second: edit app"
+          },
+          {
+            "sha": "f1b57c183f628548d6618db9f36f685819882b38",
+            "short": "f1b57c1",
+            "author": "Test User",
+            "at": 1704164645000,
+            "refs": "",
+            "subject": "first commit"
+          }
+        ]
+      },
+      "current": {
+        "state": "ok",
+        "files": []
+      },
+      "changes": {
+        "state": "ok",
+        "files": [],
+        "baselined": true
+      },
+      "baseline": {
+        "readme.md": "07499445949098e5d2ccb68d2756b37106d26eb7:046ce8608265002f2a56f8589956692a0b3a4d74",
+        "src/app.ts": "5e66f375e08229421249172379d91d504de03bda:72ab60e17a259be7f496955b35c7eb17580ba511",
+        "pre.txt": "7ca72eac498920c97f56173819c482948517b9b0:-"
+      },
+      "owners": {
+        "bin.dat\u0000index": {
+          "hash": "a15e18519588dcf72b0bb430240ef936b6cb0cf2:-",
+          "by": []
+        },
+        "readme.md\u0000work": {
+          "hash": "eb4317794b1a0463305c842af54712c4c0a83b94:046ce8608265002f2a56f8589956692a0b3a4d74",
+          "by": [
+            "api"
+          ]
+        },
+        "src/app.ts\u0000index": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/app.ts\u0000work": {
+          "hash": "30e9636d3007d6205d9b6bd8cc88703b1b47686e:71726d11cb6219de740fc6ab06d6c5aa931c8d07",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "src/moved.ts\u0000index": {
+          "hash": "14744fd9da2e5b366c4db82b633c3fb52bd1367e:14744fd9da2e5b366c4db82b633c3fb52bd1367e",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "staged.txt\u0000index": {
+          "hash": "19d9cc8584ac2c7dcf57d2680375e80f099dc481:19d9cc8584ac2c7dcf57d2680375e80f099dc481",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "ไทย.txt\u0000work": {
+          "hash": "deleted:62b78c815b8585e2ae2676247f223186e9f91bb6",
+          "by": [
+            "api",
+            "web"
+          ]
+        },
+        "bin.dat\u0000work": {
+          "hash": "a15e18519588dcf72b0bb430240ef936b6cb0cf2:-",
+          "by": []
+        },
+        "fresh.txt\u0000work": {
+          "hash": "3e757656cf36eca53338e520d134963a44f793f8:-",
+          "by": [
+            "api",
+            "web"
+          ]
+        }
+      },
+      "diffs": {},
+      "shows": {
+        "0cad4c31886c1e32fe60704da208e8cfd0c0c30a": {
+          "out": {
+            "text": "0cad4c31886c1e32fe60704da208e8cfd0c0c30a\nAuthor: Test User <test@example.com>\nDate: Mon, 4 Mar 2024 05:06:07 +0000\n\nahead of origin\n\n---\n src/more.ts | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/src/more.ts b/src/more.ts\nnew file mode 100644\nindex 0000000..14744fd\n--- /dev/null\n+++ b/src/more.ts\n@@ -0,0 +1 @@\n+export const m = 3;\n",
+            "truncated": false
+          }
+        },
+        "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f": {
+          "out": {
+            "text": "9b2c615b39b9371aa5e17ef7f0f623c1d97d084f\nAuthor: Test User <test@example.com>\nDate: Sat, 3 Feb 2024 04:05:06 +0000\n\nsecond: edit app\n\nWith a body that has more than one line.\n\n---\n bin.dat    | Bin 3 -> 4 bytes\n src/app.ts |   3 ++-\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/bin.dat b/bin.dat\nindex 8352675..eaf36c1 100644\nBinary files a/bin.dat and b/bin.dat differ\ndiff --git a/src/app.ts b/src/app.ts\nindex cb0ff5c..72ab60e 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1 +1,2 @@\n-export {};\n+export const a = 1;\n+export const b = 2;\n",
+            "truncated": false
+          }
+        },
+        "--output=x": {
+          "error": {
+            "key": "err.gitRef",
+            "params": {
+              "ref": "--output=x"
+            }
+          }
+        },
+        "stash@{9}": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "error: stash@{9} is not a valid reference"
+            }
+          }
+        },
+        "abc1234567": {
+          "error": {
+            "key": "err.gitFailed",
+            "params": {
+              "message": "fatal: bad revision 'abc1234567'"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "norepo": {
+    "overview": {
+      "state": "norepo",
+      "branch": null,
+      "head": "",
+      "ahead": 0,
+      "behind": 0,
+      "merging": false,
+      "branches": [],
+      "remotes": [],
+      "stashes": [],
+      "log": []
+    },
+    "current": {
+      "state": "norepo",
+      "files": []
+    }
+  }
+}
