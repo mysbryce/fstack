@@ -38,7 +38,7 @@ interface Call {
 }
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
-type Message =
+export type Message =
   | { role: "system" | "user"; content: string | Part[] }
   | { role: "assistant"; content: string | null; tool_calls?: Call[] }
   | { role: "tool"; tool_call_id: string; content: string };
