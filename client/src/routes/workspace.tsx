@@ -53,7 +53,7 @@ export function WorkspaceView({ id }: { id: string }) {
   const used = usage.input + usage.output;
 
   return (
-    <div className="grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[1fr_19rem]">
+    <div className="grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_24rem] 2xl:grid-cols-[1fr_28rem]">
       <main className="flex min-h-0 min-w-0 flex-col">
         <header className="flex h-16 shrink-0 items-center gap-3 border-b px-6">
           <div className="min-w-0">

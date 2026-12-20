@@ -85,7 +85,7 @@ export function GitPanel({
   if (o.state === "nogit") return <p className="px-4 text-sm text-muted-foreground">{t("files.nogit")}</p>;
   if (o.state === "norepo")
     return (
-      <div className="grid gap-3 px-4">
+      <div className="grid grid-cols-1 gap-3 px-4">
         <p className="text-sm text-muted-foreground">{t("files.norepo")}</p>
         <Button
           size="sm"
@@ -105,7 +105,7 @@ export function GitPanel({
 
   const commit = () => act({ op: "commit", message, amend, all: !staged && !amend });
   return (
-    <div className="grid gap-3 pb-4">
+    <div className="grid grid-cols-1 gap-3 pb-4">
       <div className="flex items-center gap-1 px-3">
         <Button
           variant="outline"
@@ -164,7 +164,7 @@ export function GitPanel({
       )}
 
       <form
-        className="mx-3 grid gap-2"
+        className="mx-3 grid grid-cols-1 gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           commit();
@@ -204,7 +204,7 @@ export function GitPanel({
       <ChangesPanel workspaceId={workspaceId} query={changes} actions={{ cwd, onInsert, act, pending: op.isPending }} />
 
       <Section title={t("git.stashes")} count={o.stashes.length} open={false}>
-        <div className="grid gap-1.5 px-3">
+        <div className="grid grid-cols-1 gap-1.5 px-3">
           <Button
             variant="outline"
             size="xs"
@@ -260,7 +260,7 @@ export function GitPanel({
       </Section>
 
       <Section title={t("git.history")} count={o.log.length} open>
-        <ul className="grid gap-0.5 px-3">
+        <ul className="grid grid-cols-1 gap-0.5 px-3">
           {o.log.map((c) => (
             <li key={c.sha}>
               <ContextMenu>
@@ -268,7 +268,7 @@ export function GitPanel({
                   <button
                     type="button"
                     onClick={() => setShowing({ rev: c.sha, title: c.subject })}
-                    className="grid w-full gap-0.5 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent data-[state=open]:bg-accent"
+                    className="grid grid-cols-1 w-full gap-0.5 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent data-[state=open]:bg-accent"
                   >
                     <span className="truncate font-medium">{c.subject}</span>
                     <CommitMeta short={c.short} author={c.author} at={c.at} refs={c.refs} />
@@ -352,7 +352,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <details open={open} className="group grid gap-1.5">
+    <details open={open} className="group grid grid-cols-1 gap-1.5">
       <summary className="flex cursor-pointer items-center gap-1.5 px-4 text-xs font-medium text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
         {title} <span className="tabular-nums">{count}</span>
