@@ -12,6 +12,7 @@ export {
   createWorkspace,
   deleteWorkspace,
   getRuntime,
+  learnMyFlow,
   listWorkspaces,
   resume,
   sendUserMessage,

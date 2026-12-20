@@ -491,4 +491,8 @@ export interface SkillInfo {
   description: string;
   /** The CLIs whose project skill folder in the workspace already holds this skill. */
   installed: AgentKind[];
+  /** Drafted by /learn-my-flow in this workspace, not shipped with fstack. */
+  learned?: boolean;
+  /** Every CLI's skill folder in the user's home holds it, so it applies in every project. */
+  everywhere: boolean;
 }

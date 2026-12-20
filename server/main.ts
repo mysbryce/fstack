@@ -249,8 +249,9 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
     return send(200, listSkills(workspaceFor(id).workspace.cwd));
   } else if (action === "skills" && m === "POST") {
     const w = workspaceFor(id);
-    const name = str((await readJson(req)).name, "name", 64);
-    const done = installSkill(w.workspace.cwd, name);
+    const body = await readJson(req);
+    const name = str(body.name, "name", 64);
+    const done = installSkill(w.workspace.cwd, name, body.everywhere === true);
     if (!done) throw new HttpError(404, "err.noSkill", { name });
     rt.note(w, "note.skillInstalled", { skill: name, paths: done.paths.join(", ") });
     return send(200, done.skill);
@@ -288,6 +289,14 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
     }
     if (action === "resume") {
       rt.resume(w);
+      return send(200, { ok: true });
+    }
+    if (action === "learn") {
+      const to = str(body.to, "to", 32);
+      const done = await rt.learnMyFlow(w, to, str(body.focus ?? "", "focus", 2000).trim());
+      if (done === "noSession") throw new HttpError(400, "err.noSession", { name: to });
+      if (done === "readOnly") throw new HttpError(409, "err.learnReadOnly");
+      if (done === "outside") throw new HttpError(400, "err.learnOutside");
       return send(200, { ok: true });
     }
     if (action === "board") {

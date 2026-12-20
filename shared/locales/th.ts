@@ -95,6 +95,8 @@ export const th = {
     "ชุดงานที่อนุมัติไม่ผ่านการตรวจอีกรอบ ({n} ข้อ) เพราะตั้งค่าเปลี่ยน ไม่มีอะไรถูกส่ง แจ้ง orchestrator แล้ว",
   "err.slashTooLong": "agy รับคำสั่ง / ได้ยาวสุด {max} ตัวอักษร ให้ย่อลง หรือส่งโดยไม่ขึ้นต้นด้วย /",
   "err.attachOutside": "โฟลเดอร์ .fstack/attachments ชี้ออกไปนอกโฟลเดอร์ workspace เลยไม่บันทึกไฟล์",
+  "err.learnOutside": "โฟลเดอร์ .fstack/learned ชี้ออกไปนอกโฟลเดอร์ workspace เลยไม่บันทึกประวัติแชต",
+  "err.learnReadOnly": "/learn-my-flow ต้องใช้สิทธิ์ edit หรือ full เพราะ session ต้องเขียน skill ลงโฟลเดอร์",
   "err.mixedCli":
     "ข้อความนี้มีคำสั่งหรือ skill ของ CLI สองตัว ข้อความหนึ่งไปได้แค่ CLI เดียว ลบของตัวใดตัวหนึ่งออกก่อน",
   "err.agentChanged": "{name} เปลี่ยนไปใช้ {agent} แล้ว คำสั่งนี้เป็นของ CLI ตัวเดิม เปิดเมนูใหม่แล้วเลือกอีกครั้ง",
@@ -319,6 +321,7 @@ export const th = {
   "cmd.goal": "ตั้งเป้าหมายบนกระดานงาน: /goal ข้อความ",
   "cmd.task": "เพิ่มงาน: /task @ชื่อ งาน",
   "cmd.taskUsage": "ใช้แบบนี้: /task @ชื่อ งานที่ต้องทำ",
+  "cmd.learn-my-flow": "เรียนรู้วิธีทำงานของคุณจากแชตย้อนหลัง แล้วร่างเป็น skill: /learn-my-flow [เรื่องที่เน้น]",
   "cmd.source.project": "ของโปรเจกต์",
   "cmd.source.user": "ของผู้ใช้",
   "cmd.source.plugin": "จาก plugin",
@@ -486,12 +489,15 @@ export const th = {
 
   "skills.title": "Skills",
   "skills.hint":
-    "skill ที่มากับ fstack ติดตั้งลงโฟลเดอร์ของ Workspace เพื่อให้ claude, codex และ agy ที่ทำงานในโฟลเดอร์นี้ใช้ได้",
+    "skill ที่มากับ fstack และที่ /learn-my-flow ร่างไว้ในนี้ ติดตั้งจะคัดลอกลงโฟลเดอร์ของ Workspace ให้ claude, codex และ agy ในโฟลเดอร์นี้ใช้ได้ ส่วนทุกโปรเจกต์จะคัดลอกลงโฟลเดอร์ skill ในโฮมของคุณ ซึ่งทุกโปรเจกต์อ่านได้",
   "skills.install": "ติดตั้ง",
   "skills.reinstall": "ติดตั้งใหม่",
   "skills.installed": "ติดตั้งแล้ว",
   "skills.partial": "ติดตั้งแล้วบางส่วน",
   "skills.none": "ยังไม่มี skill ที่มากับ fstack",
+  "skills.learned": "เรียนรู้มา",
+  "skills.everywhere": "ทุกโปรเจกต์",
+  "skills.installEverywhere": "ติดตั้งให้ทุกโปรเจกต์",
 
   "md.copy": "คัดลอก",
   "md.copied": "คัดลอกแล้ว",
