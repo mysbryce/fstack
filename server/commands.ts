@@ -35,7 +35,9 @@ function readMeta(file: string): Record<string, string> {
 
 const dirs = (dir: string) => {
   try {
-    return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
   } catch {
     return [];
   }
@@ -67,7 +69,13 @@ function commandsIn(dir: string, source: CliCommand["source"], prefix = ""): Cli
       if (e.isDirectory() && !ns) walk(path.join(d, e.name), `${e.name}:`);
       else if (e.isFile() && e.name.endsWith(".md")) {
         const meta = readMeta(path.join(d, e.name));
-        out.push({ name: prefix + ns + e.name.slice(0, -3), description: clip(meta.description), hint: meta["argument-hint"], kind: "command", source });
+        out.push({
+          name: prefix + ns + e.name.slice(0, -3),
+          description: clip(meta.description),
+          hint: meta["argument-hint"],
+          kind: "command",
+          source,
+        });
       }
     }
   };
@@ -96,11 +104,15 @@ function claude(cwd: string, seen: string[]): CliCommand[] {
     const dir = copies?.at(-1)?.installPath;
     if (enabled[id] === false || typeof dir !== "string") continue;
     const plugin = id.split("@")[0];
-    out.push(...commandsIn(path.join(dir, "commands"), "plugin", `${plugin}:`), ...skillsIn(path.join(dir, "skills"), "plugin", `${plugin}:`));
+    out.push(
+      ...commandsIn(path.join(dir, "commands"), "plugin", `${plugin}:`),
+      ...skillsIn(path.join(dir, "skills"), "plugin", `${plugin}:`),
+    );
   }
   // The names claude itself reported at the start of its last turn cover its built-in commands too.
   const known = new Set(out.map((c) => c.name));
-  for (const name of seen) if (!known.has(name)) out.push({ name, description: "", kind: "command", source: "builtin" });
+  for (const name of seen)
+    if (!known.has(name)) out.push({ name, description: "", kind: "command", source: "builtin" });
   return out;
 }
 
@@ -124,7 +136,13 @@ function codex(cwd: string): CliCommand[] {
     if (!versions.length) continue;
     const dir = path.join(HOME, ".codex/plugins/cache", market, plugin, versions.sort().at(-1)!);
     const meta = readJson(path.join(dir, ".codex-plugin/plugin.json")) ?? {};
-    out.push({ name: plugin, id: `${plugin}@${market}`, description: clip(meta.interface?.shortDescription ?? meta.description), kind: "plugin", source: "plugin" });
+    out.push({
+      name: plugin,
+      id: `${plugin}@${market}`,
+      description: clip(meta.interface?.shortDescription ?? meta.description),
+      kind: "plugin",
+      source: "plugin",
+    });
     out.push(...skillsIn(path.join(dir, "skills"), "plugin", `${plugin}:`));
   }
   return out;
@@ -134,7 +152,8 @@ function agy(cwd: string): CliCommand[] {
   const out: CliCommand[] = [];
   // agy looks in these from the folder up to the drive root (it stops at the repo root; close enough here).
   for (let d = cwd; ; d = path.dirname(d)) {
-    for (const sub of [".agents", ".agent", "_agents", "_agent"]) out.push(...skillsIn(path.join(d, sub, "skills"), "project"));
+    for (const sub of [".agents", ".agent", "_agents", "_agent"])
+      out.push(...skillsIn(path.join(d, sub, "skills"), "project"));
     if (path.dirname(d) === d) break;
   }
   out.push(...skillsIn(path.join(HOME, ".gemini/config/skills"), "user"));
@@ -174,7 +193,12 @@ export function rememberCommands(agent: AgentKind, cwd: unknown, names: unknown)
 /** Commands, skills and plugins the CLI can use in this folder, first one of each name wins. */
 export function listCommands(agent: AgentKind, cwd: string): CliCommand[] {
   if (agent === "api") return [];
-  const all = agent === "claude" ? claude(cwd, reported[folderKey("claude", cwd)] ?? []) : agent === "codex" ? codex(cwd) : agy(cwd);
+  const all =
+    agent === "claude"
+      ? claude(cwd, reported[folderKey("claude", cwd)] ?? [])
+      : agent === "codex"
+        ? codex(cwd)
+        : agy(cwd);
   const seen = new Set<string>();
   return all.filter((c) => !seen.has(`${c.kind}:${c.name}`) && seen.add(`${c.kind}:${c.name}`));
 }

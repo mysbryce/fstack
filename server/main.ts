@@ -32,7 +32,13 @@ function saveAttachment(cwd: string, name: string, base64: string): string {
   if (!data.length) throw new HttpError(400, "err.emptyFile");
   if (data.length > MAX_FILE) throw new HttpError(413, "err.tooLarge");
   // basename drops any folder part; the rest keeps letters (Thai too), digits, dot, dash and underscore.
-  const safe = path.basename(name).normalize("NFC").replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-").replace(/^[.-]+/, "").slice(-80) || "file";
+  const safe =
+    path
+      .basename(name)
+      .normalize("NFC")
+      .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-")
+      .replace(/^[.-]+/, "")
+      .slice(-80) || "file";
   const root = path.join(cwd, ".fstack");
   // .fstack or attachments could be a link or junction to somewhere else: write only inside the workspace folder,
   // and check each level before making the next, so nothing is made outside either.
@@ -146,7 +152,9 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
   } else if (action === "files" && m === "POST") {
     const w = workspaceFor(id);
     const body = await readJson(req, MAX_FILE * 1.4);
-    return send(200, { path: saveAttachment(w.workspace.cwd, str(body.name, "name", 500), str(body.data, "data", MAX_FILE * 1.4)) });
+    return send(200, {
+      path: saveAttachment(w.workspace.cwd, str(body.name, "name", 500), str(body.data, "data", MAX_FILE * 1.4)),
+    });
   } else if (action === "changes" && m === "GET") {
     return send(200, await rt.changes(workspaceFor(id)));
   } else if (action === "diff" && m === "GET") {
@@ -180,10 +188,15 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
     const w = workspaceFor(id);
     try {
       if (m === "GET" && !parts[3]) return send(200, await overview(w.workspace.cwd));
-      if (m === "GET" && parts[3] === "show") return send(200, await show(w.workspace.cwd, url.searchParams.get("ref") ?? ""));
+      if (m === "GET" && parts[3] === "show")
+        return send(200, await show(w.workspace.cwd, url.searchParams.get("ref") ?? ""));
       if (m === "POST" && !parts[3]) {
         const op = parseOp(await readJson(req));
-        await runOp(w.workspace.cwd, op, w.sessions.some((s) => s.status === "running"));
+        await runOp(
+          w.workspace.cwd,
+          op,
+          w.sessions.some((s) => s.status === "running"),
+        );
         return send(200, { ok: true });
       }
     } catch (err) {
@@ -226,7 +239,11 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
       if (body.agent !== undefined && !agent) throw new HttpError(400, "err.json");
       const sent = rt.sendUserMessage(w, to, text, agent, body.bound === true);
       if (sent === "noSession") throw new HttpError(400, "err.noSession", { name: to });
-      if (sent === "agentChanged") throw new HttpError(409, "err.agentChanged", { name: to, agent: w.sessions.find((s) => s.name === to)?.agent ?? "" });
+      if (sent === "agentChanged")
+        throw new HttpError(409, "err.agentChanged", {
+          name: to,
+          agent: w.sessions.find((s) => s.name === to)?.agent ?? "",
+        });
       if (sent === "slashTooLong") throw new HttpError(400, "err.slashTooLong", { max: AGY_ARG_LIMIT });
       return send(200, { ok: true });
     }

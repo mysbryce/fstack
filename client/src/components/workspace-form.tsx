@@ -3,7 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,13 +21,7 @@ import { AgentFields, AiChoice, DEFAULT, Field, LimitFields, PermissionChoice } 
 import { api } from "@/lib/api";
 import type { MessageKey } from "@shared/i18n";
 import { usePrefs, useT } from "@/lib/prefs";
-import {
-  AGENTS,
-  type AgentConfig,
-  type SharedVisibility,
-  type Workspace,
-  type WorkspaceConfig,
-} from "@shared/types";
+import { AGENTS, type AgentConfig, type SharedVisibility, type Workspace, type WorkspaceConfig } from "@shared/types";
 
 export const BLANK_WORKSPACE: WorkspaceConfig = {
   name: "",
@@ -71,7 +72,11 @@ function Skills({ workspaceId }: { workspaceId: string }) {
                     key={a}
                     className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] ${s.installed.includes(a) ? "border-foreground/40 text-foreground" : "border-dashed text-muted-foreground"}`}
                   >
-                    {s.installed.includes(a) ? <Check className="size-3" /> : <AgentMark agent={a} className="size-3" />}
+                    {s.installed.includes(a) ? (
+                      <Check className="size-3" />
+                    ) : (
+                      <AgentMark agent={a} className="size-3" />
+                    )}
                     {a}
                   </span>
                 ))}
@@ -136,8 +141,15 @@ export function WorkspaceDialog({
 
   const set = <K extends keyof WorkspaceConfig>(key: K, v: WorkspaceConfig[K]) => setForm((f) => ({ ...f, [key]: v }));
   const setMember = (i: number, patch: Partial<WorkspaceConfig["roster"][number]>) =>
-    set("roster", form.roster.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const setFallback = (i: number, v: AgentConfig) => set("fallbacks", form.fallbacks.map((f, j) => (j === i ? v : f)));
+    set(
+      "roster",
+      form.roster.map((r, j) => (j === i ? { ...r, ...patch } : r)),
+    );
+  const setFallback = (i: number, v: AgentConfig) =>
+    set(
+      "fallbacks",
+      form.fallbacks.map((f, j) => (j === i ? v : f)),
+    );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -157,7 +169,13 @@ export function WorkspaceDialog({
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("form.name")} htmlFor="ws-name">
-              <Input id="ws-name" required value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={t("form.namePh")} />
+              <Input
+                id="ws-name"
+                required
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder={t("form.namePh")}
+              />
             </Field>
             <Field label={t("form.folder")} htmlFor="ws-cwd">
               <div className="flex gap-1.5">
@@ -208,13 +226,24 @@ export function WorkspaceDialog({
                 {form.fallbacks.map((f, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-[4.5rem_8rem_1fr_9rem_auto] sm:items-center">
                     <span className="text-xs text-muted-foreground">{t("form.fallbackN", { n: i + 1 })}</span>
-                    <AgentFields idPrefix={`f${i}`} value={f} onChange={(v) => setFallback(i, v)} emptyLabel={t("common.default")} agents={form.agents} />
+                    <AgentFields
+                      idPrefix={`f${i}`}
+                      value={f}
+                      onChange={(v) => setFallback(i, v)}
+                      emptyLabel={t("common.default")}
+                      agents={form.agents}
+                    />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       aria-label={t("form.removeFallback", { n: i + 1 })}
-                      onClick={() => set("fallbacks", form.fallbacks.filter((_, j) => j !== i))}
+                      onClick={() =>
+                        set(
+                          "fallbacks",
+                          form.fallbacks.filter((_, j) => j !== i),
+                        )
+                      }
                     >
                       <X />
                     </Button>
@@ -225,7 +254,12 @@ export function WorkspaceDialog({
                   variant="outline"
                   size="sm"
                   className="justify-self-start"
-                  onClick={() => set("fallbacks", [...form.fallbacks, { agent: form.orchestrator.agent === "codex" ? "claude" : "codex", model: "", effort: "" }])}
+                  onClick={() =>
+                    set("fallbacks", [
+                      ...form.fallbacks,
+                      { agent: form.orchestrator.agent === "codex" ? "claude" : "codex", model: "", effort: "" },
+                    ])
+                  }
                 >
                   <Plus /> {t("form.addFallback")}
                 </Button>
@@ -235,7 +269,10 @@ export function WorkspaceDialog({
                 <Label>{t("form.team")}</Label>
                 <p className="text-xs text-muted-foreground">{t("form.teamHint")}</p>
                 {form.roster.map((r, i) => (
-                  <div key={i} className="grid gap-2 rounded-xl border p-2 sm:grid-cols-[8rem_8rem_1fr_9rem_auto] sm:border-0 sm:p-0">
+                  <div
+                    key={i}
+                    className="grid gap-2 rounded-xl border p-2 sm:grid-cols-[8rem_8rem_1fr_9rem_auto] sm:border-0 sm:p-0"
+                  >
                     <Input
                       aria-label={t("form.nick")}
                       required
@@ -243,12 +280,21 @@ export function WorkspaceDialog({
                       value={r.name}
                       onChange={(e) => setMember(i, { name: e.target.value.toLowerCase() })}
                     />
-                    <AgentFields idPrefix={`r${i}`} value={r} onChange={(v) => setMember(i, v)} emptyLabel={t("common.auto")} agents={form.agents} />
+                    <AgentFields
+                      idPrefix={`r${i}`}
+                      value={r}
+                      onChange={(v) => setMember(i, v)}
+                      emptyLabel={t("common.auto")}
+                      agents={form.agents}
+                    />
                     <Select
                       value={r.shared || DEFAULT}
                       onValueChange={(v) => setMember(i, { shared: v === DEFAULT ? "" : (v as SharedVisibility) })}
                     >
-                      <SelectTrigger aria-label={t("form.sharedLabel")} className="w-full sm:col-start-2 sm:col-end-4 sm:row-start-2">
+                      <SelectTrigger
+                        aria-label={t("form.sharedLabel")}
+                        className="w-full sm:col-start-2 sm:col-end-4 sm:row-start-2"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -262,7 +308,12 @@ export function WorkspaceDialog({
                       variant="ghost"
                       size="icon"
                       aria-label={t("form.removeMember", { name: r.name || t("form.thisMember") })}
-                      onClick={() => set("roster", form.roster.filter((_, j) => j !== i))}
+                      onClick={() =>
+                        set(
+                          "roster",
+                          form.roster.filter((_, j) => j !== i),
+                        )
+                      }
                     >
                       <X />
                     </Button>
@@ -273,17 +324,15 @@ export function WorkspaceDialog({
                   variant="outline"
                   size="sm"
                   className="justify-self-start"
-                  onClick={() => set("roster", [...form.roster, { name: "", agent: "codex", model: "", effort: "", shared: "" }])}
+                  onClick={() =>
+                    set("roster", [...form.roster, { name: "", agent: "codex", model: "", effort: "", shared: "" }])
+                  }
                 >
                   <Plus /> {t("form.addMember")}
                 </Button>
               </div>
 
-              <Field
-                label={t("form.instructions")}
-                htmlFor="ws-instructions"
-                hint={t("form.instructionsHint")}
-              >
+              <Field label={t("form.instructions")} htmlFor="ws-instructions" hint={t("form.instructionsHint")}>
                 <Textarea
                   id="ws-instructions"
                   rows={4}

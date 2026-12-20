@@ -49,7 +49,8 @@ export function useAttention(state: WorkspaceState | null): number {
     const busy = isBusy(state);
     const keys = new Set<string>();
     for (const [name, h] of Object.entries(state.health)) {
-      if (h.state === "waiting" || h.state === "stalled") keys.add(`${name}:${h.state}:${state.sessions.find((s) => s.name === name)?.startedAt}`);
+      if (h.state === "waiting" || h.state === "stalled")
+        keys.add(`${name}:${h.state}:${state.sessions.find((s) => s.name === name)?.startedAt}`);
     }
     const prev = seen.current;
     const logId = state.log.at(-1)?.id ?? 0;
@@ -77,10 +78,18 @@ export function useAttention(state: WorkspaceState | null): number {
     if (state.review && state.review.id !== prev.review) alerts.push(t("alert.review"));
     if (state.paused && !prev.paused) alerts.push(t("alert.paused"));
     // "Finished" only when nothing else waits on the user: no review, and nothing raised while the team was busy.
-    else if (prev.busy && !busy && !state.paused && !state.review && !alerts.length && !prev.raised) alerts.push(t("alert.done"));
+    else if (prev.busy && !busy && !state.paused && !state.review && !alerts.length && !prev.raised)
+      alerts.push(t("alert.done"));
     // Only what holds now: a health state that cleared and comes back alerts again. Alerts on a tab in view are seen.
     const looking = !document.hidden && document.hasFocus();
-    seen.current = { logId, review: state.review?.id ?? 0, busy, paused: state.paused, raised: busy && (prev.raised || (alerts.length > 0 && !looking)), keys };
+    seen.current = {
+      logId,
+      review: state.review?.id ?? 0,
+      busy,
+      paused: state.paused,
+      raised: busy && (prev.raised || (alerts.length > 0 && !looking)),
+      keys,
+    };
 
     if (!alerts.length || looking) return;
     setCount((c) => c + alerts.length);

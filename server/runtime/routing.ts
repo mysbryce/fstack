@@ -244,7 +244,9 @@ export const wrongAgent = (s: SessionRecord, m: Msg) => {
 /** Running a bound message on another CLI would not be what the user approved or typed: it is dropped, and said so. */
 /** What makes the team worth telling the orchestrator about again. Busy and idle change every turn, so they do not count. */
 export function teamKey(workers: SessionRecord[]): string {
-  return JSON.stringify(workers.map((w) => [w.name, w.agent, w.model, w.effort, w.shared, w.status === "error", !!w.retry]));
+  return JSON.stringify(
+    workers.map((w) => [w.name, w.agent, w.model, w.effort, w.shared, w.status === "error", !!w.retry]),
+  );
 }
 
 /** A handoff request whose conversation was closed meanwhile (the session moved to another config) hands off nothing. */

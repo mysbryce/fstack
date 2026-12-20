@@ -31,7 +31,17 @@ export const DEFAULT = "__default";
 // The model list's last entry: type a model the CLI knows but its list does not show.
 const CUSTOM = "__custom";
 
-export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={htmlFor}>{label}</Label>
@@ -71,7 +81,10 @@ export function AgentFields({
   return (
     <>
       {pickAgent && (
-        <Select value={value.agent} onValueChange={(agent) => onChange({ agent: agent as AgentKind, model: "", effort: "" })}>
+        <Select
+          value={value.agent}
+          onValueChange={(agent) => onChange({ agent: agent as AgentKind, model: "", effort: "" })}
+        >
           <SelectTrigger aria-label="CLI" className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -196,11 +209,20 @@ export function AiChoice({ form, set }: { form: WorkspaceDefaults; set: SetField
                 <Checkbox
                   checked={main || form.agents.includes(a)}
                   disabled={main}
-                  onCheckedChange={(on) => set("agents", AGENTS.filter((x) => (x === a ? on === true : form.agents.includes(x))))}
+                  onCheckedChange={(on) =>
+                    set(
+                      "agents",
+                      AGENTS.filter((x) => (x === a ? on === true : form.agents.includes(x))),
+                    )
+                  }
                 />
                 <AgentMark agent={a} /> <span className="font-medium">{a}</span>
                 {IMAGE_AGENTS.includes(a) && (
-                  <ImageIcon role="img" aria-label={t("form.images")} className="ml-auto size-4 shrink-0 text-muted-foreground">
+                  <ImageIcon
+                    role="img"
+                    aria-label={t("form.images")}
+                    className="ml-auto size-4 shrink-0 text-muted-foreground"
+                  >
                     <title>{t("form.images")}</title>
                   </ImageIcon>
                 )}

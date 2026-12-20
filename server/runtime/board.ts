@@ -38,7 +38,11 @@ export function editBoard(rt: Runtime, e: BoardEdit): boolean {
 }
 
 /** A plan replaces the tasks nobody has started; started ones stay, and a plan line naming one is not added twice. */
-export function applyPlan(rt: Runtime, s: SessionRecord, plan: NonNullable<ReturnType<typeof parseDispatches>["plan"]>) {
+export function applyPlan(
+  rt: Runtime,
+  s: SessionRecord,
+  plan: NonNullable<ReturnType<typeof parseDispatches>["plan"]>,
+) {
   const b = rt.board;
   if (plan.goal !== undefined) b.goal = plan.goal.trim();
   const started = b.tasks.filter((t) => t.status !== "todo");

@@ -43,7 +43,11 @@ export function WorkspaceView({ id }: { id: string }) {
   const to = sessions.some((s) => s.name === writeTo) ? writeTo : "orchestrator";
   const running = sessions.some((s) => s.status === "running");
   const usage = sessions.reduce(
-    (sum, s) => ({ input: sum.input + s.usage.input, cached: sum.cached + s.usage.cached, output: sum.output + s.usage.output }),
+    (sum, s) => ({
+      input: sum.input + s.usage.input,
+      cached: sum.cached + s.usage.cached,
+      output: sum.output + s.usage.output,
+    }),
     state.retired,
   );
   const used = usage.input + usage.output;
@@ -73,7 +77,10 @@ export function WorkspaceView({ id }: { id: string }) {
               aria-label={t("usage.open")}
             >
               <span className="h-1 w-16 overflow-hidden rounded-full bg-muted" aria-hidden>
-                <span className="block h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, (used / workspace.budget) * 100)}%` }} />
+                <span
+                  className="block h-full rounded-full bg-foreground"
+                  style={{ width: `${Math.min(100, (used / workspace.budget) * 100)}%` }}
+                />
               </span>
               <span className={cn("hidden md:inline", used >= workspace.budget && "font-semibold text-foreground")}>
                 {t("ws.budget", { used: count.format(used), budget: count.format(workspace.budget) })}
@@ -89,18 +96,29 @@ export function WorkspaceView({ id }: { id: string }) {
               aria-label={t("usage.open")}
             >
               <Gauge className="size-3.5" />
-              <span className="hidden xl:inline">{t("ws.tokens", { input: count.format(usage.input), output: count.format(usage.output) })}</span>
+              <span className="hidden xl:inline">
+                {t("ws.tokens", { input: count.format(usage.input), output: count.format(usage.output) })}
+              </span>
             </button>
           )}
           <UsageDialog turns={state.turns} open={usageOpen} onOpenChange={setUsageOpen} />
           {!connected && (
-            <span role="status" className="flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs">
+            <span
+              role="status"
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs"
+            >
               <WifiOff className="size-3.5" /> {t("ws.offline")}
             </span>
           )}
           <div className="ml-auto flex shrink-0 gap-1.5">
             {running && !paused && (
-              <Button size="sm" variant="outline" className="rounded-full" onClick={() => stop.mutate(undefined)} disabled={stop.isPending}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => stop.mutate(undefined)}
+                disabled={stop.isPending}
+              >
                 <Square /> {t("ws.stopAll")}
               </Button>
             )}
@@ -124,7 +142,12 @@ export function WorkspaceView({ id }: { id: string }) {
                   </>
                 )}
               </p>
-              <Button size="sm" className="ml-auto shrink-0 rounded-full" onClick={() => resume.mutate()} disabled={resume.isPending}>
+              <Button
+                size="sm"
+                className="ml-auto shrink-0 rounded-full"
+                onClick={() => resume.mutate()}
+                disabled={resume.isPending}
+              >
                 {t("ws.resume")}
               </Button>
             </div>

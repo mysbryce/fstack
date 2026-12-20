@@ -31,7 +31,12 @@ function load(): Prefs {
   const oldTheme = localStorage.getItem("fstack-theme"); // before prefs existed
   return {
     locale: isLocale(saved.locale) ? saved.locale : navigator.language.toLowerCase().startsWith("th") ? "th" : "en",
-    theme: saved.theme && ["light", "dark", "system"].includes(saved.theme) ? saved.theme : oldTheme === "light" ? "light" : "dark",
+    theme:
+      saved.theme && ["light", "dark", "system"].includes(saved.theme)
+        ? saved.theme
+        : oldTheme === "light"
+          ? "light"
+          : "dark",
     textSize: saved.textSize && TEXT_SIZES.includes(saved.textSize) ? saved.textSize : "m",
     notify: saved.notify === true,
     workspace: saved.workspace && typeof saved.workspace === "object" ? saved.workspace : {},

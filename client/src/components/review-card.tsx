@@ -22,19 +22,29 @@ export function ReviewCard({ workspaceId, review }: { workspaceId: string; revie
         <header className="flex items-start gap-2.5">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
           <div>
-            <h2 id="review-title" className="text-sm font-semibold">{t("review.title")}</h2>
+            <h2 id="review-title" className="text-sm font-semibold">
+              {t("review.title")}
+            </h2>
             <p className="text-xs text-muted-foreground">{t("review.desc")}</p>
           </div>
         </header>
         {review.dispatches.map((d, i) => (
           <article key={i} className="grid gap-1.5 rounded-xl border bg-background p-3">
             <p className="flex flex-wrap items-center gap-1.5 text-xs">
-              {AGENTS.includes(d.effective.agent as AgentKind) && <AgentMark agent={d.effective.agent as AgentKind} className="size-3.5" />}
+              {AGENTS.includes(d.effective.agent as AgentKind) && (
+                <AgentMark agent={d.effective.agent as AgentKind} className="size-3.5" />
+              )}
               <span className="font-medium">{t("review.to", { name: d.to })}</span>
               <span className="font-mono text-muted-foreground">
-                {[d.effective.agent, d.effective.model || t("usage.defaultModel"), d.effective.effort || t("usage.defaultEffort")].join(" · ")}
+                {[
+                  d.effective.agent,
+                  d.effective.model || t("usage.defaultModel"),
+                  d.effective.effort || t("usage.defaultEffort"),
+                ].join(" · ")}
               </span>
-              {d.effective.isNew && <span className="rounded-full border px-1.5 text-[0.6875rem]">{t("review.new")}</span>}
+              {d.effective.isNew && (
+                <span className="rounded-full border px-1.5 text-[0.6875rem]">{t("review.new")}</span>
+              )}
               <span className="rounded-full border px-1.5 text-[0.6875rem] text-muted-foreground">
                 {t(d.effective.shared ? "review.sees" : "review.noShared")}
               </span>
@@ -71,7 +81,13 @@ export function ReviewCard({ workspaceId, review }: { workspaceId: string; revie
           className="min-h-0 resize-none bg-background text-sm"
         />
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" size="sm" className="rounded-full" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            disabled={decide.isPending}
+            onClick={() => decide.mutate(false)}
+          >
             {t("review.reject")}
           </Button>
           <Button size="sm" className="rounded-full" disabled={decide.isPending} onClick={() => decide.mutate(true)}>

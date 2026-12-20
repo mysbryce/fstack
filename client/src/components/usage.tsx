@@ -11,11 +11,18 @@ const tokens = (s: TurnStat) => s.input + s.output;
 export function useTurnText() {
   const t = useT();
   const { count } = useFormat();
-  const secs = (ms: number) => (ms < 60_000 ? t("usage.secs", { n: Math.round(ms / 1000) }) : t("usage.mins", { m: Math.floor(ms / 60_000), s: Math.round((ms % 60_000) / 1000) }));
+  const secs = (ms: number) =>
+    ms < 60_000
+      ? t("usage.secs", { n: Math.round(ms / 1000) })
+      : t("usage.mins", { m: Math.floor(ms / 60_000), s: Math.round((ms % 60_000) / 1000) });
   return {
     tokens: (s: TurnStat) => t("usage.tokens", { n: count.format(tokens(s)) }),
     detail: (s: TurnStat) =>
-      t("usage.detail", { input: count.format(s.input), cached: count.format(s.cached), output: count.format(s.output) }),
+      t("usage.detail", {
+        input: count.format(s.input),
+        cached: count.format(s.cached),
+        output: count.format(s.output),
+      }),
     time: (s: TurnStat) => secs(s.ms),
     config: (s: TurnStat) => `${s.model || t("usage.defaultModel")} · ${s.effort || t("usage.defaultEffort")}`,
     outcome: (s: TurnStat) => t(`usage.outcome.${s.outcome}` as MessageKey),
@@ -35,15 +42,29 @@ export function TurnMeta({ stat }: { stat: TurnStat }) {
 type Sort = "tokens" | "ms" | "at";
 
 /** Every recorded turn, most expensive first by default. */
-export function UsageDialog({ turns, open, onOpenChange }: { turns: TurnStat[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function UsageDialog({
+  turns,
+  open,
+  onOpenChange,
+}: {
+  turns: TurnStat[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
   const { time } = useFormat();
   const f = useTurnText();
   const [sort, setSort] = useState<Sort>("tokens");
-  const rows = [...turns].sort((a, b) => (sort === "tokens" ? tokens(b) - tokens(a) : sort === "ms" ? b.ms - a.ms : b.at - a.at));
+  const rows = [...turns].sort((a, b) =>
+    sort === "tokens" ? tokens(b) - tokens(a) : sort === "ms" ? b.ms - a.ms : b.at - a.at,
+  );
   const head = (key: Sort, label: string) => (
     <th scope="col" aria-sort={sort === key ? "descending" : "none"} className="px-2 py-2 text-right font-medium">
-      <button type="button" onClick={() => setSort(key)} className={cn("hover:text-foreground", sort === key && "text-foreground underline underline-offset-4")}>
+      <button
+        type="button"
+        onClick={() => setSort(key)}
+        className={cn("hover:text-foreground", sort === key && "text-foreground underline underline-offset-4")}
+      >
         {label}
       </button>
     </th>
@@ -62,11 +83,17 @@ export function UsageDialog({ turns, open, onOpenChange }: { turns: TurnStat[]; 
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-background text-xs text-muted-foreground">
                 <tr className="border-b">
-                  <th scope="col" className="px-2 py-2 text-left font-medium">{t("usage.session")}</th>
-                  <th scope="col" className="px-2 py-2 text-left font-medium">{t("usage.config")}</th>
+                  <th scope="col" className="px-2 py-2 text-left font-medium">
+                    {t("usage.session")}
+                  </th>
+                  <th scope="col" className="px-2 py-2 text-left font-medium">
+                    {t("usage.config")}
+                  </th>
                   {head("tokens", t("usage.colTokens"))}
                   {head("ms", t("usage.colTime"))}
-                  <th scope="col" className="px-2 py-2 text-left font-medium">{t("usage.colOutcome")}</th>
+                  <th scope="col" className="px-2 py-2 text-left font-medium">
+                    {t("usage.colOutcome")}
+                  </th>
                   {head("at", t("usage.colAt"))}
                 </tr>
               </thead>
@@ -84,7 +111,11 @@ export function UsageDialog({ turns, open, onOpenChange }: { turns: TurnStat[]; 
                       {f.tokens(s)}
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">{f.time(s)}</td>
-                    <td className={cn("px-2 py-2", ["error", "failed", "blocked"].includes(s.outcome) && "font-semibold")}>{f.outcome(s)}</td>
+                    <td
+                      className={cn("px-2 py-2", ["error", "failed", "blocked"].includes(s.outcome) && "font-semibold")}
+                    >
+                      {f.outcome(s)}
+                    </td>
                     <td className="px-2 py-2 text-right text-muted-foreground tabular-nums">{time.format(s.at)}</td>
                   </tr>
                 ))}

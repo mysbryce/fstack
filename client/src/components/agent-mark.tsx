@@ -28,7 +28,15 @@ export function AgentMark({ agent, className }: { agent: AgentKind | "user" | "a
 }
 
 /** The orchestrator's avatar carries a ring so it stands out from its workers. */
-export function AgentAvatar({ agent, ringed, className }: { agent: AgentKind | "user" | "app"; ringed?: boolean; className?: string }) {
+export function AgentAvatar({
+  agent,
+  ringed,
+  className,
+}: {
+  agent: AgentKind | "user" | "app";
+  ringed?: boolean;
+  className?: string;
+}) {
   return (
     <span
       className={cn(

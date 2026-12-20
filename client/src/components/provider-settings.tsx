@@ -2,7 +2,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/workspace-fields";
@@ -19,7 +26,8 @@ const effortJson = (name: string) => JSON.stringify({ reasoning_effort: name });
 function useRefresh() {
   const qc = useQueryClient();
   // The workspace form's model lists come from the catalog, which now holds these models.
-  return () => Promise.all([qc.invalidateQueries({ queryKey: ["providers"] }), qc.invalidateQueries({ queryKey: ["catalog"] })]);
+  return () =>
+    Promise.all([qc.invalidateQueries({ queryKey: ["providers"] }), qc.invalidateQueries({ queryKey: ["catalog"] })]);
 }
 
 function ProviderDialog({ provider, onClose }: { provider: Provider | null; onClose: () => void }) {
@@ -29,9 +37,10 @@ function ProviderDialog({ provider, onClose }: { provider: Provider | null; onCl
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
   const [models, setModels] = useState<ModelDraft[]>(
-    provider?.models.map((m) => ({ ...m, efforts: m.efforts.map((e) => ({ name: e.name, params: JSON.stringify(e.params) })) })) ?? [
-      { id: "", label: "", efforts: [] },
-    ],
+    provider?.models.map((m) => ({
+      ...m,
+      efforts: m.efforts.map((e) => ({ name: e.name, params: JSON.stringify(e.params) })),
+    })) ?? [{ id: "", label: "", efforts: [] }],
   );
   const [badJson, setBadJson] = useState("");
   const save = useMutation({
@@ -41,7 +50,8 @@ function ProviderDialog({ provider, onClose }: { provider: Provider | null; onCl
       onClose();
     },
   });
-  const setModel = (i: number, patch: Partial<ModelDraft>) => setModels(models.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+  const setModel = (i: number, patch: Partial<ModelDraft>) =>
+    setModels(models.map((m, j) => (j === i ? { ...m, ...patch } : m)));
   const setEffort = (i: number, k: number, patch: Partial<EffortDraft>) =>
     setModel(i, { efforts: models[i].efforts.map((e, j) => (j === k ? { ...e, ...patch } : e)) });
 
@@ -85,7 +95,13 @@ function ProviderDialog({ provider, onClose }: { provider: Provider | null; onCl
           }}
         >
           <Field label={t("prov.name")} htmlFor="prov-name">
-            <Input id="prov-name" required value={name} placeholder={t("prov.namePh")} onChange={(e) => setName(e.target.value)} />
+            <Input
+              id="prov-name"
+              required
+              value={name}
+              placeholder={t("prov.namePh")}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
           <Field label={t("prov.baseUrl")} htmlFor="prov-url" hint={t("prov.baseUrlHint")}>
             <Input

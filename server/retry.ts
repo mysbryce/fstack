@@ -29,10 +29,14 @@ export function resetTime(error: string, now: number): number | null {
   const after = /retry[- ]after:?\s*(\d+)\s*(?:s|sec|seconds?)?\b/i.exec(error);
   if (after) return now + Number(after[1]) * 1000;
 
-  const span = /(?:try again|retry|resets?|available|wait)\s+(?:in|after)\s+((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*(?:and\s+)?)+)/i.exec(error);
+  const span =
+    /(?:try again|retry|resets?|available|wait)\s+(?:in|after)\s+((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*(?:and\s+)?)+)/i.exec(
+      error,
+    );
   if (span) {
     let ms = 0;
-    for (const [, n, unit] of span[1].matchAll(/(\d+)\s*([a-z]+)/gi)) ms += Number(n) * (UNIT_MS[unit[0].toLowerCase()] ?? 0);
+    for (const [, n, unit] of span[1].matchAll(/(\d+)\s*([a-z]+)/gi))
+      ms += Number(n) * (UNIT_MS[unit[0].toLowerCase()] ?? 0);
     if (ms > 0) return now + ms;
   }
 

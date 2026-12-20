@@ -34,7 +34,8 @@ export function listFolders(dir: string): FolderList | null {
     return null;
   }
   const parent = path.dirname(full);
-  const roots = process.platform === "win32" ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((d) => `${d}:\\`).filter(isDir) : ["/"];
+  const roots =
+    process.platform === "win32" ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((d) => `${d}:\\`).filter(isDir) : ["/"];
   return {
     path: full,
     parent: parent === full ? null : parent,

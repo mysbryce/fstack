@@ -37,7 +37,12 @@ function mention(agent: AgentKind, c: CliCommand): string {
   return c.kind === "plugin" ? `[@${c.name}](plugin://${c.id ?? c.name})` : `$${c.name}`;
 }
 
-export function useMenuItems(workspaceId: string, cwd: string, agent: AgentKind | undefined, trigger: ReturnType<typeof triggerAt>): MenuItem[] {
+export function useMenuItems(
+  workspaceId: string,
+  cwd: string,
+  agent: AgentKind | undefined,
+  trigger: ReturnType<typeof triggerAt>,
+): MenuItem[] {
   const t = useT();
   const { data: cli = [] } = useQuery({
     // Per folder: another folder has other project commands and skills.
@@ -53,7 +58,14 @@ export function useMenuItems(workspaceId: string, cwd: string, agent: AgentKind 
   const items: MenuItem[] = [];
   if (trigger.char === "/") {
     for (const c of APP_COMMANDS) {
-      if (match(c)) items.push({ key: `app:${c}`, label: `/${c}`, description: t(`cmd.${c}` as MessageKey), insert: `/${c} `, group: t("cmd.groupApp") });
+      if (match(c))
+        items.push({
+          key: `app:${c}`,
+          label: `/${c}`,
+          description: t(`cmd.${c}` as MessageKey),
+          insert: `/${c} `,
+          group: t("cmd.groupApp"),
+        });
     }
     if (agent !== "codex") {
       for (const c of cli) {
@@ -105,7 +117,9 @@ export function CommandMenu({
         {items.map((item, i) => (
           <li key={item.key}>
             {(i === 0 || items[i - 1].group !== item.group) && (
-              <p className="px-2.5 pt-2 pb-1 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">{item.group}</p>
+              <p className="px-2.5 pt-2 pb-1 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">
+                {item.group}
+              </p>
             )}
             <button
               type="button"
@@ -119,7 +133,9 @@ export function CommandMenu({
               className={cn("grid w-full gap-0.5 rounded-lg px-2.5 py-1.5 text-left", i === active && "bg-accent")}
             >
               <span className="truncate font-mono text-[0.8125rem]">{item.label}</span>
-              {item.description && <span className="line-clamp-1 text-xs text-muted-foreground">{item.description}</span>}
+              {item.description && (
+                <span className="line-clamp-1 text-xs text-muted-foreground">{item.description}</span>
+              )}
             </button>
           </li>
         ))}

@@ -31,7 +31,11 @@ export function str(v: unknown, field: string, max = 20_000): string {
 
 export function agentConfig(v: any, field: string): AgentConfig {
   if (!AGENTS.includes(v?.agent)) throw new HttpError(400, "err.agent", { field });
-  return { agent: v.agent, model: str(v.model ?? "", `${field}.model`, 200).trim(), effort: str(v.effort ?? "", `${field}.effort`, 40).trim() };
+  return {
+    agent: v.agent,
+    model: str(v.model ?? "", `${field}.model`, 200).trim(),
+    effort: str(v.effort ?? "", `${field}.effort`, 40).trim(),
+  };
 }
 
 export function parseConfig(body: any): WorkspaceConfig {
@@ -50,11 +54,17 @@ export function parseConfig(body: any): WorkspaceConfig {
     if (!["", "on", "off"].includes(shared)) throw new HttpError(400, "err.shared", { field: `roster[${i}].shared` });
     return { name: rname, ...agentConfig(r, `roster[${i}]`), shared };
   });
-  if (new Set(roster.map((r: { name: string }) => r.name)).size !== roster.length) throw new HttpError(400, "err.dupNick");
+  if (new Set(roster.map((r: { name: string }) => r.name)).size !== roster.length)
+    throw new HttpError(400, "err.dupNick");
   const orchestrator = agentConfig(body.orchestrator, "orchestrator");
-  const fallbacks = (Array.isArray(body.fallbacks) ? body.fallbacks : []).map((f: unknown, i: number) => agentConfig(f, `fallbacks[${i}]`));
+  const fallbacks = (Array.isArray(body.fallbacks) ? body.fallbacks : []).map((f: unknown, i: number) =>
+    agentConfig(f, `fallbacks[${i}]`),
+  );
   // Older clients send no list: every CLI, as before.
-  const agents: AgentKind[] = body.agents === undefined ? [...AGENTS] : AGENTS.filter((a) => Array.isArray(body.agents) && body.agents.includes(a));
+  const agents: AgentKind[] =
+    body.agents === undefined
+      ? [...AGENTS]
+      : AGENTS.filter((a) => Array.isArray(body.agents) && body.agents.includes(a));
   for (const a of [orchestrator, ...fallbacks, ...roster].map((c: AgentConfig) => c.agent))
     if (!agents.includes(a)) throw new HttpError(400, "err.agentOff", { agent: a });
   return {
@@ -108,18 +118,24 @@ export function parseProvider(b: any): ProviderInput {
   const models = b.models.map((m: any, i: number) => {
     const id = str(m?.id, `models[${i}].id`, 200).trim();
     if (!id || /\s/.test(id)) throw new HttpError(400, "err.modelId", { field: `models[${i}].id` });
-    if (!Array.isArray(m.efforts) || m.efforts.length > 20) throw new HttpError(400, "err.list", { field: `models[${i}].efforts` });
+    if (!Array.isArray(m.efforts) || m.efforts.length > 20)
+      throw new HttpError(400, "err.list", { field: `models[${i}].efforts` });
     const efforts = m.efforts.map((e: any, j: number) => {
       const effort = str(e?.name, `models[${i}].efforts[${j}].name`, 32).trim();
       if (!EFFORT_RE.test(effort)) throw new HttpError(400, "err.effortName", { name: effort });
-      if (!e.params || typeof e.params !== "object" || Array.isArray(e.params)) throw new HttpError(400, "err.effortParams", { name: effort });
+      if (!e.params || typeof e.params !== "object" || Array.isArray(e.params))
+        throw new HttpError(400, "err.effortParams", { name: effort });
       return { name: effort, params: e.params };
     });
-    const dup = efforts.find((e: { name: string }, j: number) => efforts.findIndex((x: { name: string }) => x.name === e.name) !== j);
+    const dup = efforts.find(
+      (e: { name: string }, j: number) => efforts.findIndex((x: { name: string }) => x.name === e.name) !== j,
+    );
     if (dup) throw new HttpError(400, "err.duplicate", { name: dup.name });
     return { id, label: str(m.label ?? "", `models[${i}].label`, 120).trim(), efforts };
   });
-  const dup = models.find((m: { id: string }, i: number) => models.findIndex((x: { id: string }) => x.id === m.id) !== i);
+  const dup = models.find(
+    (m: { id: string }, i: number) => models.findIndex((x: { id: string }) => x.id === m.id) !== i,
+  );
   if (dup) throw new HttpError(400, "err.duplicate", { name: dup.id });
   return { name, baseUrl, ...(apiKey === undefined ? {} : { apiKey }), models };
 }
@@ -139,7 +155,8 @@ export function parseBoardEdit(b: any): BoardEdit {
     const title = str(b.title, "title", 300).trim();
     if (!title) throw new HttpError(400, "err.emptyMessage");
     const owner = str(b.owner ?? "", "owner", 32).toLowerCase();
-    if (owner && (!NAME_RE.test(owner) || owner === "user" || owner === "app")) throw new HttpError(400, "err.nick", { name: owner });
+    if (owner && (!NAME_RE.test(owner) || owner === "user" || owner === "app"))
+      throw new HttpError(400, "err.nick", { name: owner });
     return { op: "add", title, owner };
   }
   throw new HttpError(400, "err.text", { field: "op" });

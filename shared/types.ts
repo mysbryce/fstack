@@ -61,7 +61,13 @@ export interface ReviewDispatch {
   shared?: "on" | "off";
   body: string;
   /** What would run, roster values applied. */
-  effective: { agent: string; model: string; effort: string; isNew: boolean; /** Whether the worker would get the shared context. */ shared: boolean };
+  effective: {
+    agent: string;
+    model: string;
+    effort: string;
+    isNew: boolean;
+    /** Whether the worker would get the shared context. */ shared: boolean;
+  };
 }
 
 export interface FileChange {
@@ -257,7 +263,10 @@ export interface Health {
 }
 
 /** What a new workspace starts with, as the user set it on the settings page. */
-export type WorkspaceDefaults = Pick<WorkspaceConfig, "orchestrator" | "agents" | "permission" | "budget" | "maxWorkers" | "review">;
+export type WorkspaceDefaults = Pick<
+  WorkspaceConfig,
+  "orchestrator" | "agents" | "permission" | "budget" | "maxWorkers" | "review"
+>;
 
 export interface Usage {
   /** All input tokens, cached ones included. */

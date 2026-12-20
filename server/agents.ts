@@ -52,15 +52,20 @@ export function buildCommand(spec: TurnSpec, writePromptFile: (text: string) => 
         bin: "claude",
         args: [
           "-p",
-          "--output-format", "stream-json",
+          "--output-format",
+          "stream-json",
           "--verbose",
           // Streams text and thinking as it is generated instead of one block per message.
           "--include-partial-messages",
           ...(model ? ["--model", model] : []),
           ...(effort ? ["--effort", effort] : []),
-          ...{ read: [], edit: ["--permission-mode", "acceptEdits"], full: ["--dangerously-skip-permissions"] }[permission],
+          ...{ read: [], edit: ["--permission-mode", "acceptEdits"], full: ["--dangerously-skip-permissions"] }[
+            permission
+          ],
           // claude runs commands with Bash, or PowerShell on Windows: each has its own rules.
-          ...(allowed.length ? ["--allowedTools", ...allowed.flatMap((p) => [`Bash(${p}:*)`, `PowerShell(${p}:*)`])] : []),
+          ...(allowed.length
+            ? ["--allowedTools", ...allowed.flatMap((p) => [`Bash(${p}:*)`, `PowerShell(${p}:*)`])]
+            : []),
           ...(resumeId ? ["--resume", resumeId] : ["--session-id", randomUUID()]),
         ],
         stdin: prompt,
@@ -69,7 +74,8 @@ export function buildCommand(spec: TurnSpec, writePromptFile: (text: string) => 
       const flags = [
         "--json",
         "--skip-git-repo-check",
-        "-c", "approval_policy=never",
+        "-c",
+        "approval_policy=never",
         ...(model ? ["-m", model] : []),
         ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []),
         ...{
@@ -92,12 +98,17 @@ export function buildCommand(spec: TurnSpec, writePromptFile: (text: string) => 
       return {
         bin: "agy",
         args: [
-          "--output-format", "stream-json",
+          "--output-format",
+          "stream-json",
           ...(model ? ["--model", model] : []),
           ...(effort ? ["--effort", effort] : []),
-          ...{ read: ["--mode", "plan"], edit: ["--mode", "accept-edits"], full: ["--dangerously-skip-permissions"] }[permission],
+          ...{ read: ["--mode", "plan"], edit: ["--mode", "accept-edits"], full: ["--dangerously-skip-permissions"] }[
+            permission
+          ],
           // For this session only, never saved to agy's settings.
-          ...(allowed.length ? ["--settings", JSON.stringify({ permissions: { allow: allowed.map((p) => `command(${p})`) } })] : []),
+          ...(allowed.length
+            ? ["--settings", JSON.stringify({ permissions: { allow: allowed.map((p) => `command(${p})`) } })]
+            : []),
           ...(resumeId ? ["--conversation", resumeId] : []),
           `--print=${text}`,
         ],
@@ -105,7 +116,11 @@ export function buildCommand(spec: TurnSpec, writePromptFile: (text: string) => 
       };
     }
     case "api":
-      return { bin: process.execPath, args: [API_MAIN], stdin: JSON.stringify({ model, effort, permission, allow: allowed, resumeId, prompt }) };
+      return {
+        bin: process.execPath,
+        args: [API_MAIN],
+        stdin: JSON.stringify({ model, effort, permission, allow: allowed, resumeId, prompt }),
+      };
   }
 }
 
@@ -143,7 +158,11 @@ export function createParser(agent: AgentKind, h: TurnHandlers): (event: any) =>
         } else if (e.type === "result") {
           const u = e.usage ?? {};
           const cached = u.cache_read_input_tokens ?? 0;
-          h.usage({ input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + cached, cached, output: u.output_tokens ?? 0 });
+          h.usage({
+            input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + cached,
+            cached,
+            output: u.output_tokens ?? 0,
+          });
           h.done(e.result ?? "", e.is_error ? e.result || e.subtype || "error" : undefined);
         }
       };
@@ -168,8 +187,7 @@ export function createParser(agent: AgentKind, h: TurnHandlers): (event: any) =>
           const u = e.usage ?? {};
           h.usage({ input: u.input_tokens ?? 0, cached: u.cached_input_tokens ?? 0, output: u.output_tokens ?? 0 });
           h.done(last);
-        }
-        else if (e.type === "turn.failed") h.done(last, e.error?.message ?? "turn failed");
+        } else if (e.type === "turn.failed") h.done(last, e.error?.message ?? "turn failed");
         else if (e.type === "error") h.activity(`error ${e.message}`);
       };
     }
@@ -212,7 +230,9 @@ async function codexCatalog() {
   try {
     const raw = JSON.parse(await readFile(path.join(os.homedir(), ".codex", "models_cache.json"), "utf8"));
     const list: any[] = (raw.models ?? []).filter((m: any) => m.visibility === "list");
-    const efforts = [...new Set(list.flatMap((m) => (m.supported_reasoning_levels ?? []).map((l: any) => l.effort ?? l)))];
+    const efforts = [
+      ...new Set(list.flatMap((m) => (m.supported_reasoning_levels ?? []).map((l: any) => l.effort ?? l))),
+    ];
     const levels = (m: any): string[] => (m.supported_reasoning_levels ?? []).map((l: any) => l.effort ?? l);
     return { models: list.map((m) => ({ id: m.slug, label: m.display_name ?? m.slug, efforts: levels(m) })), efforts };
   } catch (err) {
@@ -235,7 +255,12 @@ export function agyModels(stdout: string): Catalog["agy"] {
     const base = effort ? id.slice(0, -effort.length - 1) : id;
     const known = models.find((m) => m.id === base);
     if (known) known.efforts!.push(...(effort ? [effort] : []));
-    else models.push({ id: base, label: effort ? label.replace(/\s*\([^)]*\)$/, "") : label, efforts: effort ? [effort] : [] });
+    else
+      models.push({
+        id: base,
+        label: effort ? label.replace(/\s*\([^)]*\)$/, "") : label,
+        efforts: effort ? [effort] : [],
+      });
   }
   for (const m of models) m.efforts!.sort((a, b) => AGY_EFFORTS.indexOf(a) - AGY_EFFORTS.indexOf(b));
   const used = AGY_EFFORTS.filter((e) => models.some((m) => m.efforts!.includes(e)));
@@ -245,9 +270,15 @@ export function agyModels(stdout: string): Catalog["agy"] {
 async function agyCatalog(): Promise<Catalog["agy"]> {
   let out = "";
   try {
-    const child = Bun.spawn(["agy", "models"], { stdin: "ignore", stderr: "ignore", timeout: 30_000, windowsHide: true });
+    const child = Bun.spawn(["agy", "models"], {
+      stdin: "ignore",
+      stderr: "ignore",
+      timeout: 30_000,
+      windowsHide: true,
+    });
     [out] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-    if (child.exitCode !== 0) console.warn(`agy model list unavailable: agy models ended with ${child.signalCode ?? child.exitCode}`);
+    if (child.exitCode !== 0)
+      console.warn(`agy model list unavailable: agy models ended with ${child.signalCode ?? child.exitCode}`);
   } catch (err) {
     console.warn("agy model list unavailable:", (err as Error).message);
   }
@@ -263,18 +294,20 @@ export const catalogNow = (): Catalog | null => loaded && { ...loaded, api: apiC
 
 /** The CLIs' lists load once; the API agent's follow Settings. */
 export async function getCatalog(): Promise<Catalog> {
-  catalog ??= Promise.all([codexCatalog(), agyCatalog()]).then(([codex, agy]) => ({
-    claude: {
-      models: [
-        { id: "fable", label: "Fable (latest)" },
-        { id: "opus", label: "Opus (latest)" },
-        { id: "sonnet", label: "Sonnet (latest)" },
-        { id: "haiku", label: "Haiku (latest)" },
-      ],
-      efforts: CLAUDE_EFFORTS,
-    },
-    codex,
-    agy,
-  })).then((c) => (loaded = c));
+  catalog ??= Promise.all([codexCatalog(), agyCatalog()])
+    .then(([codex, agy]) => ({
+      claude: {
+        models: [
+          { id: "fable", label: "Fable (latest)" },
+          { id: "opus", label: "Opus (latest)" },
+          { id: "sonnet", label: "Sonnet (latest)" },
+          { id: "haiku", label: "Haiku (latest)" },
+        ],
+        efforts: CLAUDE_EFFORTS,
+      },
+      codex,
+      agy,
+    }))
+    .then((c) => (loaded = c));
   return { ...(await catalog), api: apiCatalog() };
 }

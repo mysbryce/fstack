@@ -10,7 +10,13 @@ import { useFormat, useT } from "@/lib/prefs";
 import type { FileChange, FileEntry } from "@shared/types";
 import { cn } from "@/lib/utils";
 
-const LETTER: Record<FileChange["kind"], string> = { modified: "M", added: "A", deleted: "D", renamed: "R", untracked: "U" };
+const LETTER: Record<FileChange["kind"], string> = {
+  modified: "M",
+  added: "A",
+  deleted: "D",
+  renamed: "R",
+  untracked: "U",
+};
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
 
 interface Ctx {
@@ -109,15 +115,34 @@ function Dir({ ctx, rel, depth }: { ctx: Ctx; rel: string; depth: number }) {
     placeholderData: (prev, q) => (q?.queryKey[2] === ctx.cwd && q?.queryKey[3] === rel ? prev : undefined),
   });
   const pad = { paddingLeft: `${depth * 0.75 + 0.25}rem` };
-  if (isPending) return <p style={pad} className="py-1 font-sans text-muted-foreground">{t("files.loading")}</p>;
-  if (error) return <p style={pad} className="py-1 font-sans">{error.message}</p>;
-  if (!data.entries.length) return <p style={pad} className="py-1 font-sans text-muted-foreground">{t("tree.empty")}</p>;
+  if (isPending)
+    return (
+      <p style={pad} className="py-1 font-sans text-muted-foreground">
+        {t("files.loading")}
+      </p>
+    );
+  if (error)
+    return (
+      <p style={pad} className="py-1 font-sans">
+        {error.message}
+      </p>
+    );
+  if (!data.entries.length)
+    return (
+      <p style={pad} className="py-1 font-sans text-muted-foreground">
+        {t("tree.empty")}
+      </p>
+    );
   return (
     <ul>
       {data.entries.map((e) => (
         <Row key={e.name} ctx={ctx} e={e} rel={join(rel, e.name)} depth={depth} />
       ))}
-      {data.truncated && <li style={pad} className="py-1 font-sans text-muted-foreground">{t("tree.truncated")}</li>}
+      {data.truncated && (
+        <li style={pad} className="py-1 font-sans text-muted-foreground">
+          {t("tree.truncated")}
+        </li>
+      )}
     </ul>
   );
 }
@@ -146,15 +171,24 @@ function Row({ ctx, e, rel, depth }: { ctx: Ctx; e: FileEntry; rel: string; dept
             e.ignored && "text-muted-foreground/70",
           )}
         >
-          <ChevronRight className={cn("size-3 shrink-0 text-muted-foreground", !e.dir && "invisible", isOpen && "rotate-90")} />
+          <ChevronRight
+            className={cn("size-3 shrink-0 text-muted-foreground", !e.dir && "invisible", isOpen && "rotate-90")}
+          />
           <Icon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className={cn("min-w-0 flex-1 truncate", e.link && "italic")}>{e.name}</span>
           {change ? (
-            <span className="shrink-0 font-semibold" aria-label={t(`files.kind.${change.kind}`)} title={t(`files.kind.${change.kind}`)}>
+            <span
+              className="shrink-0 font-semibold"
+              aria-label={t(`files.kind.${change.kind}`)}
+              title={t(`files.kind.${change.kind}`)}
+            >
               {LETTER[change.kind]}
             </span>
           ) : (
-            e.dir && ctx.dirty.has(rel) && <span className="size-1.5 shrink-0 rounded-full bg-foreground" aria-label={t("tree.hasChanges")} />
+            e.dir &&
+            ctx.dirty.has(rel) && (
+              <span className="size-1.5 shrink-0 rounded-full bg-foreground" aria-label={t("tree.hasChanges")} />
+            )
           )}
         </button>
       </PathMenu>
@@ -192,14 +226,20 @@ function FilePreview({
       >
         <DialogHeader>
           <DialogTitle className="truncate font-mono text-sm">{file}</DialogTitle>
-          <DialogDescription>{data ? t("tree.size", { size: count.format(data.size) }) : t("files.loading")}</DialogDescription>
+          <DialogDescription>
+            {data ? t("tree.size", { size: count.format(data.size) }) : t("files.loading")}
+          </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 overflow-auto rounded-lg border bg-background">
           {isPending && <p className="p-3 text-xs text-muted-foreground">{t("files.loading")}</p>}
           {error && <p className="p-3 text-xs">{error.message}</p>}
           {data?.binary && <p className="p-3 text-xs text-muted-foreground">{t("files.binary")}</p>}
           {data?.image && (
-            <img src={api.rawUrl(workspaceId, file, at)} alt={file} className="mx-auto max-h-[60dvh] max-w-full object-contain p-3" />
+            <img
+              src={api.rawUrl(workspaceId, file, at)}
+              alt={file}
+              className="mx-auto max-h-[60dvh] max-w-full object-contain p-3"
+            />
           )}
           {data?.text !== undefined && (
             <pre className="py-2 font-mono text-[0.6875rem] leading-relaxed">

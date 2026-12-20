@@ -138,7 +138,10 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
     ...target.params,
     model: target.model,
     messages,
-    tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } })),
+    tools: tools.map((t) => ({
+      type: "function",
+      function: { name: t.name, description: t.description, parameters: t.parameters },
+    })),
     stream: true,
   };
   // An effort's JSON can drop a field fstack sends by setting it to null.
@@ -147,7 +150,10 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
   try {
     res = await fetch(`${target.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...(target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}) },
+      headers: {
+        "content-type": "application/json",
+        ...(target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}),
+      },
       body: JSON.stringify(body),
     });
   } catch (err) {
@@ -171,7 +177,8 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
   const calls: Call[] = [];
   let usage: any = null;
   const take = (ev: any) => {
-    if (ev.error) throw new Error(typeof ev.error === "string" ? ev.error : (ev.error.message ?? JSON.stringify(ev.error)));
+    if (ev.error)
+      throw new Error(typeof ev.error === "string" ? ev.error : (ev.error.message ?? JSON.stringify(ev.error)));
     if (ev.usage) usage = ev.usage;
     const choice = ev.choices?.[0];
     const d = choice?.delta ?? choice?.message ?? {};
@@ -207,7 +214,12 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
   }
   if (usage) {
     const input = usage.prompt_tokens ?? 0;
-    emit({ type: "usage", input, cached: usage.prompt_tokens_details?.cached_tokens ?? 0, output: usage.completion_tokens ?? 0 });
+    emit({
+      type: "usage",
+      input,
+      cached: usage.prompt_tokens_details?.cached_tokens ?? 0,
+      output: usage.completion_tokens ?? 0,
+    });
   }
   const list = calls.filter(Boolean);
   return { content, calls: list };
@@ -251,7 +263,11 @@ export async function runAgent(
       if (content) emit({ type: "text", text: "\n\n" });
       last = content;
       calls.forEach((c, i) => (c.id ||= `call_${round}_${i}`));
-      messages.push(calls.length ? { role: "assistant", content: content || null, tool_calls: calls } : { role: "assistant", content });
+      messages.push(
+        calls.length
+          ? { role: "assistant", content: content || null, tool_calls: calls }
+          : { role: "assistant", content },
+      );
       saveHistory(file, messages);
       if (!calls.length) return emit({ type: "done", text: content });
       const images: Part[] = [];
@@ -259,7 +275,8 @@ export async function runAgent(
         const tool = tools.find((t) => t.name === call.function.name);
         let result: string;
         try {
-          if (!tool) throw new Error(`no tool named ${call.function.name}: use one of ${tools.map((t) => t.name).join(", ")}`);
+          if (!tool)
+            throw new Error(`no tool named ${call.function.name}: use one of ${tools.map((t) => t.name).join(", ")}`);
           let args: any;
           try {
             args = JSON.parse(call.function.arguments || "{}");

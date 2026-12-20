@@ -29,7 +29,6 @@ export async function resetBaseline(rt: Runtime) {
   save(rt);
 }
 
-
 interface Changes {
   dispatches: Dispatch[];
   shared?: string;

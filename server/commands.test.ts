@@ -3,7 +3,9 @@ import { test } from "bun:test";
 import { frontmatter, listCommands } from "./commands.ts";
 
 test("frontmatter reads plain, quoted and block values", () => {
-  const fm = frontmatter('---\nname: "theme"\ndescription: >-\n  Create themes.\n  Use for /theme.\nargument-hint: [file]\n---\nbody');
+  const fm = frontmatter(
+    '---\nname: "theme"\ndescription: >-\n  Create themes.\n  Use for /theme.\nargument-hint: [file]\n---\nbody',
+  );
   assert.deepEqual(fm, { name: "theme", description: "Create themes. Use for /theme.", "argument-hint": "[file]" });
 });
 

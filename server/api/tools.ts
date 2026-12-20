@@ -6,7 +6,13 @@ const MAX_LINES = 2000;
 const MAX_CHARS = 50_000;
 const MAX_FILE = 2_000_000;
 const MAX_IMAGE = 5_000_000;
-const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+};
 
 /** A tool's answer: text, or text with an image the model is shown after the tool results. */
 export type ToolResult = string | { text: string; image: string };
@@ -99,7 +105,10 @@ export const fromClixml = (text: string) =>
     [...body.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)]
       .map((m) => m[1].replace(/_x([0-9A-F]{4})_/g, (_x, hex: string) => String.fromCharCode(parseInt(hex, 16))))
       .join("")
-      .replace(/&lt;|&gt;|&quot;|&apos;|&amp;/g, (e) => ({ "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" })[e]!),
+      .replace(
+        /&lt;|&gt;|&quot;|&apos;|&amp;/g,
+        (e) => ({ "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" })[e]!,
+      ),
   );
 
 async function runShell(cwd: string, command: string, seconds?: number): Promise<string> {
@@ -107,7 +116,13 @@ async function runShell(cwd: string, command: string, seconds?: number): Promise
   // Encoded, so quotes in the command reach PowerShell as written.
   const script = `try{[Console]::OutputEncoding=[Text.Encoding]::UTF8}catch{};$ProgressPreference='SilentlyContinue';${command}`;
   const cmd = win
-    ? ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]
+    ? [
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+        Buffer.from(script, "utf16le").toString("base64"),
+      ]
     : ["sh", "-c", command];
   let child: Bun.Subprocess<"ignore", "pipe", "pipe">;
   try {
@@ -127,7 +142,8 @@ async function runShell(cwd: string, command: string, seconds?: number): Promise
       ? setTimeout(() => {
           timedOut = true;
           // PowerShell's own children die with it only through taskkill's tree kill.
-          if (win) Bun.spawn(["taskkill", "/pid", String(child.pid), "/T", "/F"], { stdout: "ignore", windowsHide: true });
+          if (win)
+            Bun.spawn(["taskkill", "/pid", String(child.pid), "/T", "/F"], { stdout: "ignore", windowsHide: true });
           else child.kill("SIGKILL");
         }, seconds * 1000)
       : null;
@@ -171,20 +187,29 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
       const mime = IMAGE_TYPES[path.extname(file).toLowerCase()];
       if (mime) {
         const size = statSync(file).size;
-        if (size > MAX_IMAGE) throw new Error(`${a.path} is ${(size / 1e6).toFixed(1)} MB: images over ${MAX_IMAGE / 1e6} MB need a smaller copy first`);
-        return { text: `${a.path}: image, ${Math.ceil(size / 1000)} KB, shown below`, image: `data:${mime};base64,${readFileSync(file).toString("base64")}` };
+        if (size > MAX_IMAGE)
+          throw new Error(
+            `${a.path} is ${(size / 1e6).toFixed(1)} MB: images over ${MAX_IMAGE / 1e6} MB need a smaller copy first`,
+          );
+        return {
+          text: `${a.path}: image, ${Math.ceil(size / 1000)} KB, shown below`,
+          image: `data:${mime};base64,${readFileSync(file).toString("base64")}`,
+        };
       }
       const buf = readFileSync(file);
       if (isBinary(buf)) return `${a.path} is a binary file of ${buf.length} bytes`;
       const lines = buf.toString("utf8").split(/\r?\n/);
       const start = Math.max(1, Number(a.offset) || 1) - 1;
-      if (start >= lines.length) throw new Error(`offset ${a.offset} is past the end: the file has ${lines.length} lines`);
+      if (start >= lines.length)
+        throw new Error(`offset ${a.offset} is past the end: the file has ${lines.length} lines`);
       const max = Math.min(lines.length, start + Math.max(1, Number(a.limit) || MAX_LINES));
       let end = start;
       let size = 0;
       while (end < max && (end === start || size + lines[end].length + 1 <= MAX_CHARS)) size += lines[end++].length + 1;
       const text = lines.slice(start, end).join("\n").slice(0, MAX_CHARS);
-      return end < lines.length ? `${text}\n\n[lines ${start + 1}-${end} of ${lines.length}; offset=${end + 1} reads on]` : text;
+      return end < lines.length
+        ? `${text}\n\n[lines ${start + 1}-${end} of ${lines.length}; offset=${end + 1} reads on]`
+        : text;
     },
   };
 
@@ -213,7 +238,8 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
   const find: Tool = {
     name: "find",
     summary: "Find files by glob pattern (respects .gitignore)",
-    description: 'Find files by glob. A pattern without "/" matches file names at any depth ("*.ts"); one with "/" matches paths ("src/**/*.ts").',
+    description:
+      'Find files by glob. A pattern without "/" matches file names at any depth ("*.ts"); one with "/" matches paths ("src/**/*.ts").',
     parameters: {
       type: "object",
       properties: {
@@ -238,7 +264,8 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
   const grep: Tool = {
     name: "grep",
     summary: "Search file contents for patterns (respects .gitignore)",
-    description: "Search file contents with a regular expression, or plain text when literal is true. Prints path:line: text.",
+    description:
+      "Search file contents with a regular expression, or plain text when literal is true. Prints path:line: text.",
     parameters: {
       type: "object",
       properties: {
@@ -255,7 +282,10 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
     describe: (a) => `grep ${a?.pattern ?? ""}`,
     run(a) {
       const pattern = str(a.pattern, "pattern");
-      const re = new RegExp(a.literal ? pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : pattern, a.ignoreCase ? "i" : "");
+      const re = new RegExp(
+        a.literal ? pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : pattern,
+        a.ignoreCase ? "i" : "",
+      );
       const target = at(a.path || ".");
       const one = statSync(target).isFile();
       const dir = one ? path.dirname(target) : target;
@@ -338,7 +368,8 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
       // Matched on \n endings, so a model that writes \n still edits a CRLF file, which keeps CRLF.
       const crlf = raw.includes("\r\n");
       const text = crlf ? raw.replace(/\r\n/g, "\n") : raw;
-      if (!Array.isArray(a.edits) || !a.edits.length) throw new Error("edits must list at least one {oldText, newText}");
+      if (!Array.isArray(a.edits) || !a.edits.length)
+        throw new Error("edits must list at least one {oldText, newText}");
       const spans = a.edits
         .map((e: any, i: number) => {
           const old = str(e?.oldText, `edits[${i}].oldText`).replace(/\r\n/g, "\n");
@@ -346,7 +377,8 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
           if (!old) throw new Error(`edits[${i}].oldText is empty`);
           const from = text.indexOf(old);
           if (from < 0) throw new Error(`edits[${i}].oldText is not in ${a.path}`);
-          if (text.indexOf(old, from + 1) >= 0) throw new Error(`edits[${i}].oldText occurs more than once in ${a.path}: add lines around it`);
+          if (text.indexOf(old, from + 1) >= 0)
+            throw new Error(`edits[${i}].oldText occurs more than once in ${a.path}: add lines around it`);
           return { from, to: from + old.length, neu };
         })
         .sort((x: { from: number }, y: { from: number }) => x.from - y.from);
@@ -369,10 +401,14 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
   const shell: Tool = {
     name: "shell",
     summary:
-      permission === "full" ? `Run ${shellName} commands` : `Run ${shellName} commands that start with: ${allow.join(", ")}`,
+      permission === "full"
+        ? `Run ${shellName} commands`
+        : `Run ${shellName} commands that start with: ${allow.join(", ")}`,
     description:
       `Run a ${shellName} command in the working directory and get its combined output and exit code.` +
-      (permission === "full" ? "" : ` Only commands that start with one of these run, with no ; & | < > $ ( ): ${allow.join(", ")}`),
+      (permission === "full"
+        ? ""
+        : ` Only commands that start with one of these run, with no ; & | < > $ ( ): ${allow.join(", ")}`),
     parameters: {
       type: "object",
       properties: {

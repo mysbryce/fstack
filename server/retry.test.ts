@@ -9,9 +9,22 @@ test("sorts failures into what retrying can and cannot fix", () => {
   assert.equal(classifyFailure("RESOURCE_EXHAUSTED: quota exceeded"), "quota");
   assert.equal(classifyFailure('unknown model "gpt-9"'), "fatal");
   // What claude, codex and agy print for a model that does not exist.
-  assert.equal(classifyFailure("There's an issue with the selected model (claude-bogus-9). It may not exist or you may not have access to it."), "fatal");
-  assert.equal(classifyFailure("The 'gpt-bogus-9' model is not supported when using Codex with a ChatGPT account."), "fatal");
-  assert.equal(classifyFailure('invalid model selection (--model "bogus-9" --effort ""): model bogus-9 is not recognized as a known model'), "fatal");
+  assert.equal(
+    classifyFailure(
+      "There's an issue with the selected model (claude-bogus-9). It may not exist or you may not have access to it.",
+    ),
+    "fatal",
+  );
+  assert.equal(
+    classifyFailure("The 'gpt-bogus-9' model is not supported when using Codex with a ChatGPT account."),
+    "fatal",
+  );
+  assert.equal(
+    classifyFailure(
+      'invalid model selection (--model "bogus-9" --effort ""): model bogus-9 is not recognized as a known model',
+    ),
+    "fatal",
+  );
   assert.equal(classifyFailure("Invalid API key · Please run /login"), "fatal");
   assert.equal(classifyFailure("could not start agy: spawn agy ENOENT"), "fatal");
   assert.equal(classifyFailure("API Error: 529 Overloaded"), "transient");

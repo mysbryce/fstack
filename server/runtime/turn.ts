@@ -411,7 +411,10 @@ function finishTurn(
   const parsed = !stopped && text && !handoff ? parseDispatches(text) : undefined;
   if (parsed) {
     const { dispatches, shared, plan, report, errors } = parsed;
-    errors.push(...checkMembers(rt, s, parsed.members, dispatches), ...checkDispatches(rt, s, dispatches, parsed.members));
+    errors.push(
+      ...checkMembers(rt, s, parsed.members, dispatches),
+      ...checkDispatches(rt, s, dispatches, parsed.members),
+    );
     if (shared !== undefined && s.role !== "orchestrator") {
       errors.push("only the orchestrator can change the shared context: send the change you want to the orchestrator");
     }
@@ -555,7 +558,11 @@ function finishTurn(
 export function killTree(child: Subprocess) {
   if (process.platform !== "win32") return child.kill("SIGTERM");
   try {
-    Bun.spawn(["taskkill", "/pid", String(child.pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore", windowsHide: true });
+    Bun.spawn(["taskkill", "/pid", String(child.pid), "/T", "/F"], {
+      stdout: "ignore",
+      stderr: "ignore",
+      windowsHide: true,
+    });
   } catch (err) {
     console.warn("taskkill failed:", (err as Error).message);
   }

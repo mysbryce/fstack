@@ -2,7 +2,14 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { useFormat, useT } from "@/lib/prefs";
@@ -26,7 +33,11 @@ export function SharedPanel({ workspaceId, shared }: { workspaceId: string; shar
         </h2>
         {shared.rev > 0 && (
           <span className="min-w-0 truncate text-xs text-muted-foreground">
-            {t("shared.meta", { rev: shared.rev, by: shared.by === "user" ? t("common.you") : shared.by, time: time.format(shared.at) })}
+            {t("shared.meta", {
+              rev: shared.rev,
+              by: shared.by === "user" ? t("common.you") : shared.by,
+              time: time.format(shared.at),
+            })}
           </span>
         )}
         <Button

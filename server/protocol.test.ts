@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { parseTaskLine, reportText } from "../shared/types.ts";
-import { boardBlock, formatMessages, orchestratorPreamble, parseDispatches, sharedBlock, teamBlock, transcript } from "./protocol.ts";
+import {
+  boardBlock,
+  formatMessages,
+  orchestratorPreamble,
+  parseDispatches,
+  sharedBlock,
+  teamBlock,
+  transcript,
+} from "./protocol.ts";
 
 test("pulls dispatch blocks out and keeps the text for the user", () => {
   const reply = [
@@ -378,11 +386,40 @@ test("the team block shows each worker's settings, state and current task", () =
   const usage = { input: 0, cached: 0, output: 0 };
   const base = { role: "worker" as const, cliSessionId: null, queued: 0, shared: true, fallback: 0, usage };
   const workers = [
-    { ...base, name: "api", agent: "codex" as const, model: "gpt-x", effort: "high", status: "running" as const, queued: 2 },
-    { ...base, name: "ui", agent: "agy" as const, model: "", effort: "", status: "error" as const, error: "usage\nlimit", shared: false },
-    { ...base, name: "qa", agent: "claude" as const, model: "", effort: "", status: "idle" as const, retry: { at: 1, attempt: 1, kind: "transient" as const } },
+    {
+      ...base,
+      name: "api",
+      agent: "codex" as const,
+      model: "gpt-x",
+      effort: "high",
+      status: "running" as const,
+      queued: 2,
+    },
+    {
+      ...base,
+      name: "ui",
+      agent: "agy" as const,
+      model: "",
+      effort: "",
+      status: "error" as const,
+      error: "usage\nlimit",
+      shared: false,
+    },
+    {
+      ...base,
+      name: "qa",
+      agent: "claude" as const,
+      model: "",
+      effort: "",
+      status: "idle" as const,
+      retry: { at: 1, attempt: 1, kind: "transient" as const },
+    },
   ];
-  const board = { rev: 1, goal: "", tasks: [{ id: 1, title: "POST /login", owner: "api", status: "doing" as const, at: 0 }] };
+  const board = {
+    rev: 1,
+    goal: "",
+    tasks: [{ id: 1, title: "POST /login", owner: "api", status: "doing" as const, at: 0 }],
+  };
   const lines = teamBlock(workers, board).split("\n");
   assert.equal(lines[1], "- api: codex, model gpt-x, effort high; busy; 2 queued; task: POST /login");
   assert.equal(lines[2], "- ui: agy, model default, effort default; failed: usage limit; shared context hidden");
@@ -390,7 +427,9 @@ test("the team block shows each worker's settings, state and current task", () =
 });
 
 test("reads member tags and refuses malformed ones", () => {
-  const ok = parseDispatches('Done.\n<member to="api" action="reset" agent="codex"/>\n<member to="ui" action="remove" />');
+  const ok = parseDispatches(
+    'Done.\n<member to="api" action="reset" agent="codex"/>\n<member to="ui" action="remove" />',
+  );
   assert.deepEqual(ok.members, [
     { to: "api", action: "reset", agent: "codex" },
     { to: "ui", action: "remove" },
@@ -411,7 +450,22 @@ test("reads member tags and refuses malformed ones", () => {
 });
 
 test("the preamble lists only the allowed CLIs and which of them make images", () => {
-  const ws = { id: "w", createdAt: 0, name: "w", cwd: "C:/w", permission: "edit" as const, allow: [], instructions: "", orchestrator: { agent: "claude" as const, model: "", effort: "" }, fallbacks: [], roster: [], agents: ["claude" as const, "codex" as const], budget: 0, maxWorkers: 0, review: false };
+  const ws = {
+    id: "w",
+    createdAt: 0,
+    name: "w",
+    cwd: "C:/w",
+    permission: "edit" as const,
+    allow: [],
+    instructions: "",
+    orchestrator: { agent: "claude" as const, model: "", effort: "" },
+    fallbacks: [],
+    roster: [],
+    agents: ["claude" as const, "codex" as const],
+    budget: 0,
+    maxWorkers: 0,
+    review: false,
+  };
   const one = { models: [{ id: "m1", label: "M1" }], efforts: ["low"] };
   const none = { models: [], efforts: [] };
   const text = orchestratorPreamble(ws, { claude: one, codex: one, agy: one, api: none }, "");
@@ -419,9 +473,16 @@ test("the preamble lists only the allowed CLIs and which of them make images", (
   assert.match(text, /^- codex: models m1; efforts low; can generate images$/m);
   assert.doesNotMatch(text, /^- agy:/m);
   assert.match(text, /^Images: codex workers can generate images/m);
-  assert.doesNotMatch(orchestratorPreamble({ ...ws, agents: ["claude"] }, { claude: one, codex: one, agy: one, api: none }, ""), /^Images:/m);
+  assert.doesNotMatch(
+    orchestratorPreamble({ ...ws, agents: ["claude"] }, { claude: one, codex: one, agy: one, api: none }, ""),
+    /^Images:/m,
+  );
   // The API agent with no provider set up is listed as one that cannot run.
-  const api = orchestratorPreamble({ ...ws, agents: ["claude", "api"] }, { claude: one, codex: one, agy: one, api: none }, "");
+  const api = orchestratorPreamble(
+    { ...ws, agents: ["claude", "api"] },
+    { claude: one, codex: one, agy: one, api: none },
+    "",
+  );
   assert.match(api, /^- api: no provider is set up in Settings, so it cannot run$/m);
   // A model that takes fewer efforts than its CLI, or none, says so.
   const agy = {
@@ -432,6 +493,13 @@ test("the preamble lists only the allowed CLIs and which of them make images", (
     ],
     efforts: ["low", "high"],
   };
-  const mixed = orchestratorPreamble({ ...ws, agents: ["claude", "agy"] }, { claude: one, codex: one, agy, api: none }, "");
-  assert.match(mixed, /^- agy: models neon, carbon \(efforts low\), orch \(no effort\); efforts low, high; can generate images$/m);
+  const mixed = orchestratorPreamble(
+    { ...ws, agents: ["claude", "agy"] },
+    { claude: one, codex: one, agy, api: none },
+    "",
+  );
+  assert.match(
+    mixed,
+    /^- agy: models neon, carbon \(efforts low\), orch \(no effort\); efforts low, high; can generate images$/m,
+  );
 });

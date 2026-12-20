@@ -85,7 +85,17 @@ export interface FileActions {
   pending: boolean;
 }
 
-function Row({ workspaceId, f, at, actions }: { workspaceId: string; f: FileChange; at: number; actions?: FileActions }) {
+function Row({
+  workspaceId,
+  f,
+  at,
+  actions,
+}: {
+  workspaceId: string;
+  f: FileChange;
+  at: number;
+  actions?: FileActions;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const name = f.path.split("/").at(-1);
@@ -118,7 +128,13 @@ function Row({ workspaceId, f, at, actions }: { workspaceId: string; f: FileChan
           <span className="shrink-0 text-[0.6875rem] text-muted-foreground">
             {[
               f.by?.join(", "),
-              f.kind === "untracked" ? "" : f.staged && f.unstaged ? t("files.both") : f.staged ? t("files.staged") : "",
+              f.kind === "untracked"
+                ? ""
+                : f.staged && f.unstaged
+                  ? t("files.both")
+                  : f.staged
+                    ? t("files.staged")
+                    : "",
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -127,30 +143,30 @@ function Row({ workspaceId, f, at, actions }: { workspaceId: string; f: FileChan
         {actions && (
           <span className="flex shrink-0 pr-1">
             {canStage && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-6"
-              title={t("git.stage")}
-              aria-label={`${t("git.stage")} ${f.path}`}
-              disabled={actions.pending}
-              onClick={() => actions.act({ op: "stage", paths: [f.path] })}
-            >
-              <Plus className="size-3.5" />
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-6"
+                title={t("git.stage")}
+                aria-label={`${t("git.stage")} ${f.path}`}
+                disabled={actions.pending}
+                onClick={() => actions.act({ op: "stage", paths: [f.path] })}
+              >
+                <Plus className="size-3.5" />
+              </Button>
             )}
             {f.staged && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-6"
-              title={t("git.unstage")}
-              aria-label={`${t("git.unstage")} ${f.path}`}
-              disabled={actions.pending}
-              onClick={() => actions.act({ op: "unstage", paths: [f.path] })}
-            >
-              <Minus className="size-3.5" />
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-6"
+                title={t("git.unstage")}
+                aria-label={`${t("git.unstage")} ${f.path}`}
+                disabled={actions.pending}
+                onClick={() => actions.act({ op: "unstage", paths: [f.path] })}
+              >
+                <Minus className="size-3.5" />
+              </Button>
             )}
             <Button
               variant="ghost"
