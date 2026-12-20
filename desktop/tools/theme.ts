@@ -258,9 +258,38 @@ export function generate(css: string): string {
     colors: colors(t, mode === "dark"),
   });
 
+  // The tokens the app's own controls paint with, as the page names them (the shadcn variables and the tones).
+  const NAMES = [
+    "background",
+    "foreground",
+    "card",
+    "card-foreground",
+    "popover",
+    "popover-foreground",
+    "primary",
+    "primary-foreground",
+    "secondary",
+    "secondary-foreground",
+    "muted",
+    "muted-foreground",
+    "accent",
+    "accent-foreground",
+    "destructive",
+    "border",
+    "input",
+    "ring",
+    "surface",
+    "ok",
+    "warn",
+    "bad",
+    "info",
+  ];
+  const pick = (t: Record<string, string>) => Object.fromEntries(NAMES.map((n) => [n, t[n]]));
+
   const out = {
     name: "fstack",
     radii: radii(css, radius),
+    tokens: { light: pick(light), dark: pick(dark) },
     themes: [theme("fstack Light", "light", light), theme("fstack Dark", "dark", dark)],
   };
   return JSON.stringify(out, null, 2) + "\n";
