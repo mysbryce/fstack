@@ -16,5 +16,5 @@
     "types": ["bun"],
     "paths": { "@/*": ["./client/src/*"], "@shared/*": ["./shared/*"] }
   },
-  "include": ["client/src", "server", "shared"]
+  "include": ["client/src", "server", "shared", "desktop/tools"]
 }

@@ -1,0 +1,16 @@
+[package]
+name = "fstack-snapshot"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "snapshot"
+path = "src/main.rs"
+
+[dependencies]
+fstack-app.workspace = true
+fstack-core.workspace = true
+# test-support is what gives a window `render_to_image`: GPUI's D3D11 renderer draws to a texture and reads it back.
+gpui-kit = { workspace = true, features = ["test-support"] }
+image.workspace = true
