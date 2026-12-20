@@ -30,6 +30,10 @@ Each session keeps its CLI conversation id and resumes it every turn (`--resume`
 
 The orchestrator's instructions require a brief at the start of each new task: Goal, Scope (the files the worker may change; everything else is read-only to it), Out of scope, Done when (the check that proves it) and Report (extra facts to send back beyond the standard report). Two workers never get overlapping scopes at the same time, owners are recorded in the shared context, and each dispatch carries one task. Workers are told to stay inside their Scope and to report a change they need outside it instead of making it.
 
+The Done when check is the whole bar: a worker adds no checks or review rounds of its own on top. Without one, it leaves the code no worse than it found it, with its own tests passing. A worker makes the choices that can be undone itself (a name, a file layout, which helper to use) and lists each in a `note` line, so the orchestrator checks choices instead of answering questions. A problem that was there before the change also goes in a `note` line and does not make the task blocked or failed.
+
+To review or judge work, the orchestrator uses a worker that did not do it, on another CLI where the workspace allows more than one, with the shared context hidden: models from one vendor share blind spots, and the author shares its own.
+
 ### Reports
 
 Text between agents is paid for twice: the sender writes it and the receiver reads it. So a worker that was messaged by a session ends its turn with one report block, and only that block goes back:
@@ -41,7 +45,7 @@ check: npm test 24/24 pass
 </report>
 ```
 
-- `status` is one of `done` (its Done-when check passed), `partial`, `blocked` (it needs a decision or a change outside its Scope) or `failed`.
+- `status` is one of `done` (its Done-when check passed), `partial`, `blocked` (it needs a change outside its Scope, or a go-ahead for a step that cannot be undone, such as pushing, deploying or deleting data) or `failed`.
 - The body uses only the lines that apply: `changed`, `check`, `left`, `need`, `why`, `note`. Facts the sender asked for go in as plain lines.
 - Reports and dispatches are terse English, even when the user writes Thai, which costs more tokens. Paths, commands, numbers and errors stay exact.
 - The app shows each report to the user as a card with the status and line names in the UI language, so the orchestrator does not repeat reports. It tells the user the overall state, decisions and what it needs, in the user's language.
@@ -199,6 +203,18 @@ The same tab manages the repository without a terminal:
 
 Ops that rewrite files (discard, switch, merge, pull, stash, revert) are refused while a session is running, so they cannot pull files out from under a CLI. Paths must be ones `git status` lists and are passed as literal pathspecs; branch names go through `git check-ref-format`. Git's own error is shown when an op fails.
 
+### Interrogate
+
+`/interrogate` has the team try to break the change and keeps only the failures a run proves. It reports them and fixes nothing. The idea comes from the interrogate skill in [pstack](https://github.com/cursor/plugins/tree/main/pstack).
+
+1. The orchestrator gets the scope: what you type after the command (say, `/interrogate the login flow`), else the files `git status` lists (up to 40 paths, then how many more), else the branch's commits since its base branch. It writes the change's intent in two or three lines.
+2. It starts two or three adversaries: new workers, each on a different allowed CLI (different models when the workspace allows one CLI), with the shared context hidden. Each one's Scope is `.fstack/interrogate/<nickname>/`, for its repro scripts and tests; the app makes that folder with a `.gitignore` of `*`, so nothing in it shows in Git.
+3. Each adversary reports one line per finding: what breaks, the exact command, and the output line that shows it. A suspicion that no run shows is not a finding.
+4. The orchestrator reruns each command itself, keeps a finding only when the output shows the failure and the failure breaks the intent, merges findings that share a root cause, and removes the adversaries.
+5. It tells you the intent, each kept finding with its command, output, effect and who found it, and how many findings it dropped from each adversary and why. "No verified findings" is a normal result.
+
+Findings are proved by running commands, so `/interrogate` is refused at Read only. At Edit files, list the test commands under allowed commands, or the adversaries cannot run them. Each adversary is a full worker turn or more, so a run costs about as much as two or three tasks.
+
 ### Explorer
 
 The Files tab shows the workspace folder as a tree, read one folder at a time, each entry with an icon colored by its kind. `.git` is hidden, ignored entries are dimmed, and changed files carry their git letter in git's colors (an amber dot marks a folder that holds changes). Click a file to open it in a tab.
@@ -264,7 +280,7 @@ When something needs you while the tab is in the background (the team finished, 
 
 Type `/` at the start of a message for commands:
 
-- fstack's own: `/stop` (this session), `/stop-all`, `/resume`, `/goal text`, `/task @owner title`, `/learn-my-flow [focus]` (see [Learned skills](#learned-skills)). These run in the app and send nothing to a CLI as you typed it.
+- fstack's own: `/stop` (this session), `/stop-all`, `/resume`, `/goal text`, `/task @owner title`, `/learn-my-flow [focus]` (see [Learned skills](#learned-skills)), `/interrogate [scope]` (see [Interrogate](#interrogate)). These run in the app and send nothing to a CLI as you typed it.
 - The target session's CLI: for `claude`, its project, user and plugin commands and skills, plus the built-in commands it reported on its last turn in that folder; for `agy`, its skills. A message that starts with `/name` goes to `claude` or `agy` exactly as typed, so the CLI expands it, also as the first message of a session (the role instructions then go with the next message). `codex exec` does not run slash commands, so codex gets none here. agy takes a slash command only inline, so one over 24,000 characters is refused when you send it, and nothing runs.
 
 A CLI command with the same name as one of fstack's (a project `/task`, say) is listed under the CLI too: picking it from the menu, or pressing Enter while it is highlighted, sends that message to the CLI. Typed by hand and sent without the menu, the name runs fstack's command. A slash command is for the CLI the menu showed: if the session switched CLI before you sent it, the send is refused, and if it switches before the turn starts (a fallback ending), the command is dropped with a note instead of reaching the other CLI as text.

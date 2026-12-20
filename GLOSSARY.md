@@ -147,6 +147,10 @@ A usage limit set by a CLI's vendor.
 Holding the orchestrator's blocks for the user to approve before any of them goes out.
 _Avoid_: approval queue
 
+**Adversary**:
+A worker that /interrogate starts to break a change it did not write. Only a failure it shows with a run counts as a finding.
+_Avoid_: reviewer
+
 **Hang watch**:
 fstack's look at a CLI that has gone silent, which names it quiet, working in background, waiting for input or may be stuck.
 
