@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronRight, Eye, RefreshCw } from "lucide-react";
+import { ChevronRight, Eye, Network, RefreshCw } from "lucide-react";
 import { FileIcon } from "@/components/common/file-icon";
 import { LETTER, TONE } from "@/components/rail/changes-panel";
 import { PathMenu } from "@/components/rail/path-menu";
@@ -74,6 +74,16 @@ export function FileExplorer({
     <div className="grid grid-cols-1 gap-2 px-3 pb-4">
       <div className="flex items-center gap-1 px-1 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">{t("tree.hint")}</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0 rounded-full"
+          aria-label={t("graph.open")}
+          title={t("graph.open")}
+          onClick={() => void navigate({ to: "/w/$id", params: { id: workspaceId }, search: { graph: true } })}
+        >
+          <Network className="size-3.5" />
+        </Button>
         <Button
           variant="ghost"
           size="icon"

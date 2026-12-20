@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquarePlus, Save } from "lucide-react";
 import { FileIcon } from "@/components/common/file-icon";
@@ -15,12 +15,15 @@ export function FileView({
   workspaceId,
   cwd,
   file,
+  line,
   at,
   onInsert,
 }: {
   workspaceId: string;
   cwd: string;
   file: string;
+  /** A line to bring into view, such as one a code graph node starts at. */
+  line?: number;
   at: number;
   onInsert: (s: string) => void;
 }) {
@@ -30,6 +33,7 @@ export function FileView({
   const tab = { ws: workspaceId, file };
   const draft = useDraft(tab);
   const [lines, setLines] = useState<[number, number] | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const { data, error, isPending } = useQuery({
     queryKey: ["file", workspaceId, file, at],
     queryFn: () => api.file(workspaceId, file),
@@ -41,6 +45,14 @@ export function FileView({
   const value = draft?.text ?? base ?? "";
   const eol = data?.text?.includes("\r\n") ? "\r\n" : "\n";
   const readOnly = !!data?.truncated || !!base?.includes("\uFFFD");
+  const loaded = base !== undefined;
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !loaded || !line) return;
+    // Lines are 1.25rem tall; the line lands a few lines below the top.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    el.scrollTop = Math.max(0, (line - 4) * 1.25 * rem);
+  }, [line, loaded]);
 
   const save = useMutation({
     mutationFn: ({ text, over }: { text: string; over?: boolean }) =>
@@ -52,6 +64,7 @@ export function FileView({
       queryClient.setQueryData(["file", workspaceId, file, at], view);
       void queryClient.invalidateQueries({ queryKey: ["changes", workspaceId] });
       void queryClient.invalidateQueries({ queryKey: ["tree", workspaceId] });
+      void queryClient.invalidateQueries({ queryKey: ["graph", workspaceId] });
     },
   });
   const conflict =
@@ -122,6 +135,7 @@ export function FileView({
       )}
       <PathMenu cwd={cwd} path={file} lines={lines} onInsert={onInsert}>
         <div
+          ref={scroller}
           className="min-h-0 flex-1 overflow-auto"
           onContextMenu={(e) => {
             const el = e.target;

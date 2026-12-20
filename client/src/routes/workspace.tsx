@@ -12,6 +12,7 @@ import { WorkspaceDialog } from "@/components/settings/workspace-form";
 import { UsageDialog } from "@/components/feed/usage";
 import { ReviewCard } from "@/components/feed/review-card";
 import { FileView } from "@/components/tabs/file-view";
+import { GraphView } from "@/components/tabs/graph-view";
 import { TabStrip } from "@/components/tabs/tab-strip";
 import { useAttention } from "@/hooks/use-attention";
 import { useWorkspaceStream } from "@/hooks/use-workspace-stream";
@@ -21,7 +22,7 @@ import { openTab } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 import { NotFound, useTitle } from "@/components/common/page";
 
-export function WorkspaceView({ id, file }: { id: string; file?: string }) {
+export function WorkspaceView({ id, file, line, graph }: { id: string; file?: string; line?: number; graph?: true }) {
   const t = useT();
   const { count } = useFormat();
   const { state, connected } = useWorkspaceStream(id);
@@ -36,7 +37,7 @@ export function WorkspaceView({ id, file }: { id: string; file?: string }) {
   const usePrimary = useMutation({ mutationFn: () => api.usePrimary(id) });
   const remove = useMutation({ mutationFn: (name: string) => api.removeWorker(id, name) });
   const navigate = useNavigate();
-  useEffect(() => openTab({ ws: id, file }), [id, file]);
+  useEffect(() => openTab(graph ? { ws: id, graph } : { ws: id, file }), [id, file, graph]);
 
   const unseen = useAttention(state);
   useTitle(state?.workspace.name, unseen);
@@ -58,19 +59,19 @@ export function WorkspaceView({ id, file }: { id: string; file?: string }) {
   );
   const used = usage.input + usage.output;
   const lastTurn = state.turns.at(-1)?.at ?? 0;
-  // A path goes into the message box on the workspace's own tab, which a file tab covers.
+  // A path goes into the message box on the workspace's own tab, which a file or graph tab covers.
   const insert = (s: string) =>
-    file
+    file || graph
       ? void navigate({ to: "/w/$id", params: { id } }).then(() => composer.current?.insert(s))
       : composer.current?.insert(s);
 
   return (
     <div className="grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_24rem] 2xl:grid-cols-[1fr_28rem]">
       <main className="flex min-h-0 min-w-0 flex-col">
-        <TabStrip active={{ ws: id, file }} />
+        <TabStrip active={{ ws: id, file, graph }} />
         <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Hidden, not unmounted, so the feed keeps its place and the message box its text. */}
-          <div className={cn("flex min-h-0 flex-1 flex-col", file && "invisible")}>
+          <div className={cn("flex min-h-0 flex-1 flex-col", (file || graph) && "invisible")}>
             <header className="flex h-16 shrink-0 items-center gap-3 border-b px-6">
               <div className="min-w-0">
                 <h1 className="truncate text-base leading-tight font-semibold">{workspace.name}</h1>
@@ -187,8 +188,17 @@ export function WorkspaceView({ id, file }: { id: string; file?: string }) {
             />
           </div>
           {file && (
-            <FileView key={file} workspaceId={id} cwd={workspace.cwd} file={file} at={lastTurn} onInsert={insert} />
+            <FileView
+              key={file}
+              workspaceId={id}
+              cwd={workspace.cwd}
+              file={file}
+              line={line}
+              at={lastTurn}
+              onInsert={insert}
+            />
           )}
+          {graph && <GraphView workspaceId={id} at={lastTurn} />}
         </div>
       </main>
       <SessionRail

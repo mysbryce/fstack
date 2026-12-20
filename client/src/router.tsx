@@ -120,16 +120,21 @@ const rootRoute = createRootRoute({
   errorComponent: PageError,
 });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
+type Search = { file?: string; line?: number; graph?: true };
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/w/$id",
-  // The file open in a tab, or none for the workspace's own tab.
-  validateSearch: (s: { file?: unknown }): { file?: string } =>
-    typeof s.file === "string" && s.file ? { file: s.file } : {},
+  // The file or code graph open in a tab, or neither for the workspace's own tab. `line`: where to show the file.
+  validateSearch: (s: { file?: unknown; line?: unknown; graph?: unknown }): Search =>
+    typeof s.file === "string" && s.file
+      ? { file: s.file, ...(typeof s.line === "number" && Number.isInteger(s.line) && s.line > 0 && { line: s.line }) }
+      : s.graph === true
+        ? { graph: true }
+        : {},
   component: function WorkspaceRoute() {
     const { id } = workspaceRoute.useParams();
-    const { file } = workspaceRoute.useSearch();
-    return <WorkspaceView key={id} id={id} file={file} />;
+    const { file, line, graph } = workspaceRoute.useSearch();
+    return <WorkspaceView key={id} id={id} file={file} line={line} graph={graph} />;
   },
 });
 

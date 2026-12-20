@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 
-/** A tab in the middle of the page: a workspace, or one of its files. */
+/** A tab in the middle of the page: a workspace, one of its files, or its code graph. */
 export interface Tab {
   ws: string;
   file?: string;
+  graph?: true;
 }
 
 const KEY = "fstack-tabs";
@@ -14,7 +15,9 @@ function load(): Tab[] {
     if (!Array.isArray(saved)) return [];
     return saved.filter(
       (t: Partial<Tab> | null) =>
-        typeof t?.ws === "string" && (t.file === undefined || (typeof t.file === "string" && t.file !== "")),
+        typeof t?.ws === "string" &&
+        (t.file === undefined || (typeof t.file === "string" && t.file !== "")) &&
+        (t.graph === undefined || (t.graph === true && t.file === undefined)),
     ) as Tab[];
   } catch {
     // A hand-edited or corrupt value starts with no tabs.
@@ -31,7 +34,7 @@ function save(next: Tab[]) {
   for (const fn of listeners) fn();
 }
 
-export const sameTab = (a: Tab, b: Tab) => a.ws === b.ws && a.file === b.file;
+export const sameTab = (a: Tab, b: Tab) => a.ws === b.ws && a.file === b.file && !!a.graph === !!b.graph;
 
 export function openTab(tab: Tab) {
   if (!tabs.some((t) => sameTab(t, tab))) save([...tabs, tab]);
