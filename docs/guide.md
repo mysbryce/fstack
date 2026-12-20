@@ -201,7 +201,7 @@ Ops that rewrite files (discard, switch, merge, pull, stash, revert) are refused
 
 ### Explorer
 
-The Files tab shows the workspace folder as a tree, read one folder at a time. `.git` is hidden, ignored entries are dimmed, and changed files carry their git letter (a dot marks a folder that holds changes). Click a file to preview it: text with line numbers, images, or a note for binary files.
+The Files tab shows the workspace folder as a tree, read one folder at a time. `.git` is hidden, ignored entries are dimmed, and changed files carry their git letter in git's colors (an amber dot marks a folder that holds changes). Click a file to preview it: text with line numbers, highlighted by its extension, images, or a note for binary files.
 
 Right-click a file or folder (or press the menu key) to put its path in the message, in backticks and relative to the workspace folder, so you can point the team at it. The same menu copies the relative or the full path. Changed files in the Git tab have the same menu. Reads stay inside the workspace folder: a path that leaves it, through `..` or a link, is refused.
 
