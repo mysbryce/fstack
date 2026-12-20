@@ -14,6 +14,7 @@ import type {
   Provider,
   ProviderInput,
   SkillInfo,
+  Suggestions,
   Workspace,
   WorkspaceChanges,
   WorkspaceConfig,
@@ -77,6 +78,9 @@ export const api = {
   saveFile: (id: string, path: string, text: string, mtime?: number) =>
     request<FileView>("PUT", `/workspaces/${id}/file`, { path, text, mtime }),
   graph: (id: string) => request<GraphNode[]>("GET", `/workspaces/${id}/graph`),
+  /** Null when no language server answers for this kind of file. */
+  complete: (id: string, body: { path: string; text: string; line: number; character: number }) =>
+    request<Suggestions | null>("POST", `/workspaces/${id}/complete`, body),
   /** An image's own URL, for <img>. */
   rawUrl: (id: string, path: string, at: number) =>
     `/api/workspaces/${id}/raw?path=${encodeURIComponent(path)}&at=${at}`,

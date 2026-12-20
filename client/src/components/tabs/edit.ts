@@ -1,3 +1,5 @@
+import type { Suggestion } from "@shared/types";
+
 /** Where the line holding position `i` starts. */
 export const lineStart = (text: string, i: number) => i && text.lastIndexOf("\n", i - 1) + 1;
 
@@ -37,4 +39,15 @@ export function complete(words: Iterable<string>, prefix: string): string[] {
     .filter((w) => w !== prefix && w.toLowerCase().startsWith(low))
     .sort((a, b) => other(a) - other(b) || a.length - b.length || a.localeCompare(b))
     .slice(0, 8);
+}
+
+/** A server's suggestions for a word, cut down as the word grows: those in its case first, the server's order kept. */
+export function narrow(items: Suggestion[], prefix: string): Suggestion[] {
+  const low = prefix.toLowerCase();
+  const key = (s: Suggestion) => s.label.replace(/^[^\w$]+/, "");
+  const other = (s: Suggestion) => Number(!key(s).startsWith(prefix));
+  const kept = items.filter((s) => key(s).toLowerCase().startsWith(low));
+  // The word typed out in full needs no menu.
+  if (kept.length === 1 && kept[0].insert === prefix) return [];
+  return kept.sort((a, b) => other(a) - other(b));
 }
