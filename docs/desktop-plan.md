@@ -1,0 +1,74 @@
+# The Rust desktop app
+
+fstack moves to one native desktop app written only in Rust: the runtime, the agents, the folder tools and the UI (GPUI). It replaces the Bun server and the React page once it does everything [guide.md](guide.md) describes. Until then both live in this repository and the Bun app stays the one people use.
+
+This file is the plan and its progress. Whoever finishes a phase ticks it here in the same change.
+
+## Decisions
+
+- **All Rust.** No webview, no JavaScript at run time. The UI is GPUI through [GPUI Kit](https://github.com/longbridge/gpui-kit) (`gpui-kit` on crates.io: GPUI, GPUI Base, GPUI Component and assets). Its code editor (tree-sitter, LSP completion), markdown view, virtual lists and dock take the place of the page's custom parts.
+- **Same behaviour.** `docs/guide.md` stays the spec for both apps. A behaviour change goes into the guide and into whichever app has the feature.
+- **Same data.** The app reads and writes the JSON files the Bun app keeps in `data/` (workspaces, providers, history), field for field, so a user can switch with their workspaces intact. Its data folder is the OS one (`%APPDATA%\fstack` on Windows); `FSTACK_DATA` points it at a clone's `data/` instead. Never run both apps on one data folder at once: neither locks it.
+- **Same rules.** Everything in AGENTS.md's Rules holds: local only, each CLI run as installed through its non-interactive mode, no Claude API or Artifacts, the `api` agent the only direct model call.
+- **The runtime does not know the UI.** The crates below `app` are what `server/` is today, and `app` is what `client/` is. They talk the way the page and server do now: `app` calls runtime functions where the page calls `client/src/lib/api.ts`, and subscribes to the same `StreamEvent`s the page reads from `/api/.../stream`. That keeps the port mechanical, and keeps the runtime testable without a window.
+- **Updates come from GitHub Releases** of `mysbryce/fstack`, for both apps. A release carries the source (for the Bun app's git update) and, once the desktop app ships, a Windows build with its SHA-256.
+- **Windows first**, as the machine this is built on. macOS and Linux builds come after parity.
+
+## Layout
+
+```
+desktop/
+  Cargo.toml        the workspace, with versions pinned
+  rustfmt.toml      max_width = 120
+  crates/
+    core/           types (the JSON of shared/types.ts), locales, data folder, saving and loading
+    agents/         protocol.ts (preambles, reply blocks), cli.ts, commands.ts, skills.ts, learn.ts
+    api/            the api agent: providers, the request loop, its tools
+    folder/         files, git, changes and baseline, the code graph and fgraph, language servers
+    runtime/        workspaces, sessions, routing, turns, board, review, team, checks, failures, the hang watch
+    updater/        the GitHub Releases check and self-update
+    app/            the `fstack` binary: every window, pane and dialog
+  fixtures/         JSON both apps must read the same way, and golden outputs of the TypeScript functions
+  tools/            Bun scripts that write fixtures from the TypeScript code (they go when the Bun app goes)
+```
+
+The `fstack` binary also answers the subcommands that the Bun app runs as separate scripts: `fstack fgraph ...` (the command sessions run) and `fstack api-turn ...` (one `api` agent turn as its own process, so stop, the hang watch, retries and usage work as for a CLI).
+
+The async runtime is tokio, on its own threads; GPUI's executors run the UI. Processes go through `tokio::process`, with the whole tree killed (`taskkill /T /F` on Windows), as `killTree` does.
+
+## How parity is checked
+
+1. **Golden tests.** For every pure TypeScript function that is ported (block parsing, preambles, the team block, classify, retry delays, command lines, CLI output parsers, failure kinds), a script in `desktop/tools/` runs the TypeScript on a set of inputs and writes the outputs to `desktop/fixtures/`. The Rust tests read the same inputs and must give the same outputs, byte for byte where it is text.
+2. **Ported tests.** Each `*.test.ts` beside a ported file becomes Rust tests beside the Rust code.
+3. **Stand-in CLIs.** Runtime tests run real turns with a stand-in program in place of `claude`, `codex` or `agy`, printing recorded output, as `server/runtime` was checked for stuck workers.
+4. **Looking at it.** UI phases are checked by running the app and taking a window screenshot (PowerShell `CopyFromScreen` into a PNG), in both themes and both languages. GPUI's test contexts cover view logic.
+5. **The guide.** The last phase walks `guide.md` section by section in the desktop app.
+
+The check for desktop work is `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`, run in `desktop/`. `bun run check` must stay green too.
+
+## Phases
+
+Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional Commits such as `feat(desktop): ...`. It is done when its "done when" holds and both checks pass.
+
+- [ ] **0. Scaffold.** The cargo workspace and crates above. The `fstack` binary opens a GPUI Kit window in the black-and-white theme and lists the workspaces it finds in its data folder by name. AGENTS.md gains `desktop/` in Layout and the desktop checks in Checks. _Done when_ the window shows the names from a copy of a real `data/workspaces/*.json`, on Windows.
+- [ ] **1. Core.** Every type that is saved to disk or crosses the server-page line, with serde matching the TypeScript names and optional fields. Locales: a tool writes `shared/locales/*.ts` to JSON that `core` embeds, so the TypeScript files stay the one source until the Bun app goes. The data folder, atomic saves, the debounced save. _Done when_ every file in `data/` round-trips unchanged (same JSON after load and save), and every locale key resolves in both languages.
+- [ ] **2. Protocol.** `server/agents/protocol.ts` and its tests: preambles, the team, shared and board blocks, reply block parsing, block format checks, reports, the messages to the orchestrator. _Done when_ golden outputs match for every exported function.
+- [ ] **3. Agents.** `cli.ts` (command lines for each CLI and permission level, reading each CLI's streamed output, model lists), `commands.ts`, `skills.ts` (fstack's skills ship with the app), `learn.ts`. _Done when_ command lines and parsed outputs match goldens recorded from real runs of all three CLIs.
+- [ ] **4. Folder.** Files and paths (with the same refusals of paths that lead out), git, changes and the baseline, the code graph and `fstack fgraph`, the language-server client. _Done when_ the ported tests pass and `fstack fgraph` answers as the Bun one does on this repository.
+- [ ] **5. Runtime.** Workspaces, sessions, inboxes and routing, turns, the board, review, team changes, the token budget, block checks, retries, fallbacks and rests, the hang watch (CPU per process tree via `sysinfo`), handoff notes, and the `StreamEvent` stream. _Done when_ stand-in-CLI tests cover a dispatch round trip, review, a retry and a fallback, a stop, a stuck worker, and a restart that reloads a workspace mid-queue.
+- [ ] **6. The api agent.** Providers in `providers.json`, the OpenAI-compatible streaming loop, effort levels, its tools, `fstack api-turn`. _Done when_ a turn against a local stand-in OpenAI-compatible server runs tool calls and streams the reply, and the ported tests pass.
+- [ ] **7. App shell.** The frame, workspace list, create, edit and delete, Settings (workspace form, providers, Display: theme, text size, language, alerts), switching language at run time. _Done when_ each screen matches the page in screenshots, both themes, both languages.
+- [ ] **8. Feed and composer.** Feed entries, report cards, the review card, markdown, the usage table, shared context. The composer with the `/` and `$` menus, attachments, fstack's own commands. _Done when_ a real workspace's history shows as it does on the page, and every composer command works.
+- [ ] **9. Right rail.** Sessions and the team, the task board, the file explorer, changes, git with its dialogs. _Done when_ every action in the guide's rail sections works.
+- [ ] **10. Tabs.** The tab strip, file view, the code editor with LSP completion and the line-range menu, the graph view. _Done when_ editing, saving and completing a TypeScript and a Rust file works with their language servers.
+- [ ] **11. Alerts.** The attention count in the window title and taskbar, native notifications with the same rules and the same off-by-default. _Done when_ each alert in the guide fires once and clears when seen.
+- [ ] **12. Updates.** The desktop updater (check, download, SHA-256, swap the binary, restart), the update notice, and a local release script that builds the Windows zip and publishes it with `gh release`. _Done when_ an update from one local test release to the next works end to end.
+- [ ] **13. Parity and switch-over.** Walk the guide in the desktop app and close every gap. Then the README and AGENTS.md describe the desktop app, and the Bun app and `desktop/tools/` are removed. _Done when_ the guide holds in the desktop app; the removal waits for the user's go-ahead.
+
+## Working rules for each phase
+
+- Read AGENTS.md, GLOSSARY.md and the guide sections the phase covers, then the TypeScript you port. Port behaviour, not line by line: idiomatic Rust, but the same names from the glossary.
+- Comments say why, in one line, as in the TypeScript.
+- Every UI string is a locale key; the UI keeps the black-and-white theme, with color for meaning only.
+- Pin crate versions in the workspace `Cargo.toml`. Add a crate only where it replaces real work.
+- Leave the Bun app working. A fix found while porting goes to both apps, or to the Bun app with a note here.
