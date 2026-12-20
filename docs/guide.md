@@ -158,7 +158,9 @@ A busy worker is stopped first and reset or removed once its turn has ended. The
 
 **AI the team may use** on the create form lists the CLIs the workspace allows. The main AI's CLI is always allowed. The orchestrator's preamble lists only allowed CLIs, and a reply that starts or moves a worker onto another CLI is refused with a note naming the allowed ones; a worker already on a CLI that was unchecked later must be reset onto an allowed one or removed. Fallbacks and the team list must use allowed CLIs too. Workspaces made before this setting allow every CLI.
 
-codex and agy can generate images, claude cannot. The preamble says so when one of them is allowed, so the orchestrator gives image work to them and names in the brief where to save the files.
+The api agent counts as a CLI here: it can be the main AI, a fallback or a worker, and checking it allows it like any other.
+
+codex and agy can generate images, claude and api cannot. The preamble says so when one of them is allowed, so the orchestrator gives image work to them and names in the brief where to save the files.
 
 ### Review before dispatch
 
@@ -222,9 +224,22 @@ The paperclip attaches files; pasting or dropping files works too. Each file is 
 
 Limit: the codex plugin mention syntax comes from the codex binary and is untested.
 
+## API agent
+
+`api` is fstack's own small agent. It runs a model from a provider the user adds under Settings > Providers, so a workspace can use any service with an OpenAI-compatible `/chat/completions` endpoint (a local server or a hosted one) beside the three CLIs. It is the one place fstack calls a model API itself; the Claude API is never one of them.
+
+- **A provider** has a name, a base URL (the part before `/chat/completions`, usually ending in `/v1`) and an optional API key, sent as `Authorization: Bearer`. The key is stored on the server in `data/providers.json` as plain text and never sent back to the page; leaving the field blank when editing keeps it.
+- **Models**: a provider lists its models by the ID the provider expects, each with an optional display name. Model fields show them as `Provider · Model` and store them as `<provider id>/<model id>`; an empty model means the first model of the first provider.
+- **Efforts** are named per model, each with a JSON object merged into every request at that effort, such as `{"reasoning_effort":"high"}` or `{"temperature":0.2,"max_tokens":8000}`. A new effort starts as `{"reasoning_effort":"<name>"}`. A key set to `null` is left out of the request. A model with no efforts sends only what the provider defaults to.
+- **A turn** runs as its own process (`server/api/main.ts`), so stop, the hang watch, retries, fallbacks and usage work as they do for a CLI. It streams the reply, runs the tool calls the model asks for, and loops until the model answers without one. The system prompt is short: the tools, a few guidelines, the workspace's `AGENTS.md`, its skills in `.agents/skills/`, the date and the folder.
+- **Tools** follow the permission: read only gets `read`, `grep`, `find` and `ls`; edit files adds `write` and `edit`, and `shell` when the workspace lists allowed commands, which it then runs only if a command starts with a listed one and has no `;`, `&`, `|`, `<`, `>`, backtick, `$`, parentheses or braces; full adds `shell` for any command and lets paths leave the workspace folder. Otherwise a path outside the folder, through a link or not, is refused. `shell` runs PowerShell on Windows and `sh` elsewhere, with a time limit.
+- **History** for each conversation is kept in `data/api-sessions/<id>.json`; the session's ID is that file's name, so later turns continue it and rotation starts a new one.
+
+api has no slash commands and takes no images. When no provider is set up, the orchestrator's preamble says api cannot run and a dispatch to it is refused.
+
 ## Skills
 
-`skills/` holds skills that ship with fstack. Open a workspace's settings to install one: it is copied into the workspace folder where each CLI looks for project skills (`.claude/skills/` for claude, `.agents/skills/` for codex and agy).
+`skills/` holds skills that ship with fstack. Open a workspace's settings to install one: it is copied into the workspace folder where each CLI looks for project skills (`.claude/skills/` for claude, `.agents/skills/` for codex, agy and api).
 
 - `cost-saver` cuts the tokens and tool calls a coding task needs without lowering the bar for done.
 
@@ -234,19 +249,20 @@ The Settings button at the bottom of the sidebar opens a page of its own (`/sett
 
 - **General**: language and desktop alerts.
 - **Appearance**: theme and text size.
+- **Providers**: the model providers the api agent can use (see API agent). These are stored on the server.
 - **New workspaces**: what a new workspace starts with: the main AI, the allowed CLIs, permission level, token budget, most workers and review. The create form starts from these and can still change them; existing workspaces stay as they are.
 
-These are stored in the browser.
+The other tabs are stored in the browser.
 
 All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.ts` picks one. To add a language, copy `locales/en.ts` and translate it, then in `i18n.ts` add its code to `LOCALES`, a name to `LOCALE_NAMES`, a tag to `LOCALE_TAGS`, and the dictionary to `messages`. Each dictionary is typed by the keys of `th.ts`: the type check fails until every key is translated. The server stores system notices as keys, so old history shows in whatever language is selected.
 
 ## Permissions
 
-| Level | claude | codex | agy |
-|---|---|---|---|
-| Read only | default mode | `sandbox_mode=read-only` | `--mode plan` |
-| Edit files | `--permission-mode acceptEdits` | `sandbox_mode=workspace-write` | `--mode accept-edits` |
-| Full | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` |
+| Level | claude | codex | agy | api |
+|---|---|---|---|---|
+| Read only | default mode | `sandbox_mode=read-only` | `--mode plan` | read, grep, find, ls |
+| Edit files | `--permission-mode acceptEdits` | `sandbox_mode=workspace-write` | `--mode accept-edits` | adds write, edit, and shell for allowed commands |
+| Full | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` | adds shell; paths may leave the folder |
 
 Codex always runs with `approval_policy=never`, because nobody is there to approve a prompt. In Edit files mode, nobody can approve a shell command: `agy` refuses all of them and `claude` refuses any that need approval, such as running tests.
 
@@ -260,4 +276,4 @@ Each line is a plain command and its arguments: brackets, `*`, `;`, `&`, `|`, `<
 
 ## Data
 
-Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`.
+Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`. `data/providers.json` holds the providers with their API keys, and `data/api-sessions/` the api agent's conversations.
