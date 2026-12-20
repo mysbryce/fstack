@@ -5,12 +5,13 @@
 //! draws the frame to a texture, which is read back (`Window::render_to_image`, behind GPUI's `test-support` feature).
 //!
 //!     snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WxH] [--text-size s|m|l|xl]
-//!                                 [--data folder] [--home folder]
+//!                                 [--data folder] [--home folder] [--scroll id=px]
 //!     snapshot compare <page.png> <app.png> <out.png>      page | app | difference, and the share of pixels that differ
 //!     snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]
 //!
 //! The PNG is the window's client area at the display's scale, so it has no title bar. Preferences are in memory: a
-//! screen starts from the options, and nothing is written to the data folder.
+//! screen starts from the options. The runtime runs on the data folder (an empty one when there is no `--data`) with no CLI
+//! to find, so the model lists are the same every time; it writes only the `bin` and `offline` folders there.
 
 mod compare;
 mod measure;
@@ -29,7 +30,8 @@ struct Args {
     out: PathBuf,
     prefs: Prefs,
     size: Size<Pixels>,
-    env: Env,
+    data: PathBuf,
+    home: PathBuf,
     /// Scroll areas to start part of the way down: (id, px).
     scrolls: Vec<(String, f32)>,
 }
@@ -46,6 +48,13 @@ fn parse_size(text: &str) -> Option<Size<Pixels>> {
     Some(size(px(width.parse().ok()?), px(height.parse().ok()?)))
 }
 
+/// A new empty folder to read and write.
+fn scratch() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("fstack-snapshot-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the temp folder can be made");
+    dir
+}
+
 fn parse() -> Result<Args, String> {
     let mut positional = Vec::new();
     let mut prefs = Prefs {
@@ -55,9 +64,8 @@ fn parse() -> Result<Args, String> {
     };
     let mut window_size = size(px(1280.), px(800.));
     let mut scrolls = Vec::new();
-    let mut env = Env::new(fstack_core::data_dir());
-    // The catalog asks `agy` over the network: a snapshot must give the same answer every time.
-    env.run_agy = false;
+    let mut data = None;
+    let mut home = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs a value"));
@@ -79,8 +87,8 @@ fn parse() -> Result<Args, String> {
                     .ok_or(format!("--text-size is s, m, l or xl, not {id}"))?;
             }
             "--size" => window_size = parse_size(&value()?).ok_or("--size is WIDTHxHEIGHT, in px")?,
-            "--data" => env.data = PathBuf::from(value()?),
-            "--home" => env.home = PathBuf::from(value()?),
+            "--data" => data = Some(PathBuf::from(value()?)),
+            "--home" => home = Some(PathBuf::from(value()?)),
             "--scroll" => {
                 let spec = value()?;
                 let (id, px) = spec.split_once('=').ok_or("--scroll is ID=PX")?;
@@ -102,7 +110,9 @@ fn parse() -> Result<Args, String> {
         out: PathBuf::from(out),
         prefs,
         size: window_size,
-        env,
+        // shortcut: the folder is left behind when there is no `--data`; temp folders are cleaned by the OS.
+        data: data.unwrap_or_else(scratch),
+        home: home.unwrap_or_else(scratch),
         scrolls,
     })
 }
@@ -128,9 +138,14 @@ fn render(args: Args) -> ExitCode {
                 out,
                 prefs,
                 size: want,
-                env,
+                data,
+                home,
                 scrolls,
             } = args;
+            let env = Env::offline(data, home).expect("the runtime starts");
+            // Before the screen is built, so it never draws without the model lists.
+            let catalog = cx.foreground_executor().block_on(fstack_app::backend::catalog(&env));
+            fstack_app::set_catalog(catalog, cx);
             fstack_app::prefs::init(prefs, None, cx);
             for (id, px) in &scrolls {
                 fstack_app::scroll_to(id, *px, cx);

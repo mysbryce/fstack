@@ -1,6 +1,6 @@
 //! `components/settings/provider-settings.tsx`: the OpenAI-compatible providers the API agent can run on.
 
-use crate::backend;
+use crate::backend::{self, Env};
 use crate::prefs;
 use crate::settings::Settings;
 use crate::ui::{
@@ -35,7 +35,7 @@ struct ModelDraft {
 }
 
 pub struct ProviderForm {
-    data: std::path::PathBuf,
+    env: Env,
     existing: Option<Provider>,
     name: Entity<InputState>,
     base_url: Entity<InputState>,
@@ -65,12 +65,7 @@ fn text(
 }
 
 impl ProviderForm {
-    pub fn new(
-        data: std::path::PathBuf,
-        existing: Option<Provider>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(env: Env, existing: Option<Provider>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let locale = prefs::get(cx).locale;
         let t = |key: &str| SharedString::from(fstack_core::translate(locale, key, None));
         let name = text(window, cx, t("prov.namePh"), existing.as_ref().map_or("", |p| &p.name));
@@ -90,7 +85,7 @@ impl ProviderForm {
                 }))
         });
         let mut form = ProviderForm {
-            data,
+            env,
             name,
             base_url,
             api_key,
@@ -220,7 +215,7 @@ impl ProviderForm {
                 return cx.notify();
             }
         };
-        match backend::save_provider(&self.data, self.existing.as_ref().map(|p| p.id.as_str()), &body) {
+        match backend::save_provider(&self.env, self.existing.as_ref().map(|p| p.id.as_str()), &body) {
             Ok(_) => cx.emit(ProviderEvent::Saved),
             Err(err) => {
                 self.error = Some(err.text(locale));
@@ -555,4 +550,91 @@ pub fn confirm_delete(ui: &Ui, provider: &Provider, cx: &mut Context<Settings>) 
                         .child(ui.t("prov.delete")),
                 ),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{ProviderForm, effort_json};
+    use crate::backend::{self, Env};
+    use crate::prefs::{self, Prefs};
+    use fstack_core::Provider;
+    use gpui_kit::{AppContext as _, Context, Entity, IntoElement, Render, TestAppContext, Window, WindowHandle, div};
+
+    struct Host;
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    #[test]
+    fn a_new_effort_starts_as_its_names_json() {
+        assert_eq!(effort_json("low"), r#"{"reasoning_effort":"low"}"#);
+    }
+
+    fn open(
+        cx: &mut TestAppContext,
+        existing: Option<Provider>,
+    ) -> (WindowHandle<Host>, Entity<ProviderForm>, Env, tempfile::TempDir) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|_, _| Host);
+        let form_env = env.clone();
+        let form = window
+            .update(cx, |_, window, cx| {
+                cx.new(|cx| ProviderForm::new(form_env, existing, window, cx))
+            })
+            .unwrap();
+        (window, form, env, data)
+    }
+
+    #[gpui_kit::test]
+    fn a_provider_is_saved_through_the_runtime_and_a_blank_key_keeps_the_old_one(cx: &mut TestAppContext) {
+        let (window, form, env, _data) = open(cx, None);
+        window
+            .update(cx, |_, window, cx| {
+                form.update(cx, |form, cx| {
+                    form.name.update(cx, |s, cx| s.set_value("Local LLM", window, cx));
+                    form.base_url
+                        .update(cx, |s, cx| s.set_value("http://127.0.0.1:11434/v1", window, cx));
+                    form.api_key.update(cx, |s, cx| s.set_value("secret", window, cx));
+                    form.save(cx);
+                });
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let saved = backend::providers(&env).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].name, "Local LLM");
+        assert!(form.read_with(cx, |form, _| form.error.is_none()));
+
+        // Editing it with the key field left blank sends no key: the server keeps the one it has.
+        let (window, edit, env2, _d) = open(cx, Some(saved[0].clone()));
+        let body = window
+            .update(cx, |_, _, cx| edit.read(cx).body(cx, fstack_core::Locale::En))
+            .unwrap()
+            .unwrap();
+        assert!(body.get("apiKey").is_none());
+        drop(env2);
+    }
+
+    #[gpui_kit::test]
+    fn a_refused_provider_shows_why(cx: &mut TestAppContext) {
+        let (window, form, env, _data) = open(cx, None);
+        window
+            .update(cx, |_, _, cx| form.update(cx, |form, cx| form.save(cx)))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(
+            form.read_with(cx, |form, _| form.error.is_some()),
+            "a provider with no name is refused"
+        );
+        assert!(backend::providers(&env).unwrap().is_empty());
+    }
 }

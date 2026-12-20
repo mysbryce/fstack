@@ -60,7 +60,7 @@ impl Settings {
         let limits_locale = prefs::get(cx).locale;
         Settings {
             shell,
-            providers: backend::providers(&env.data),
+            providers: backend::providers(&env),
             env,
             tab,
             confirm: None,
@@ -83,8 +83,8 @@ impl Settings {
     }
 
     pub fn edit_provider(&mut self, provider: Option<Provider>, window: &mut Window, cx: &mut Context<Self>) {
-        let data = self.env.data.clone();
-        let form = cx.new(|cx| ProviderForm::new(data, provider, window, cx));
+        let env = self.env.clone();
+        let form = cx.new(|cx| ProviderForm::new(env, provider, window, cx));
         cx.subscribe(&form, |this, _, event: &ProviderEvent, cx| {
             if matches!(event, ProviderEvent::Saved) {
                 this.reload_providers(cx);
@@ -104,7 +104,7 @@ impl Settings {
 
     pub fn remove_provider(&mut self, id: &str, cx: &mut Context<Self>) {
         self.confirm = None;
-        if let Err(err) = backend::remove_provider(&self.env.data, id) {
+        if let Err(err) = backend::remove_provider(&self.env, id) {
             self.providers = Err(err);
             return cx.notify();
         }
@@ -118,7 +118,7 @@ impl Settings {
 
     /// Reads the providers file again, after one was added, changed or removed.
     pub fn reload_providers(&mut self, cx: &mut Context<Self>) {
-        self.providers = backend::providers(&self.env.data);
+        self.providers = backend::providers(&self.env);
         // The workspace form's model lists come from the catalog, which now holds these models.
         crate::shell::reload_catalog(&self.env, cx);
         cx.notify();

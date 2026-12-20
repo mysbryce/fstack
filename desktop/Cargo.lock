@@ -2023,10 +2023,12 @@ dependencies = [
 name = "fstack-app"
 version = "0.1.0"
 dependencies = [
+ "dirs 7.0.0",
  "fstack-agents",
  "fstack-api",
  "fstack-core",
  "fstack-folder",
+ "fstack-runtime",
  "fstack-updater",
  "gpui-kit",
  "icu_segmenter",

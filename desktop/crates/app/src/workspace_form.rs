@@ -310,6 +310,12 @@ impl WorkspaceForm {
         config
     }
 
+    /// The message key of the refusal the form shows, for the tests.
+    #[cfg(test)]
+    pub(crate) fn error_key(&self) -> Option<&str> {
+        self.error.as_ref().map(|e| e.key.as_str())
+    }
+
     pub(crate) fn set_texts(&mut self, name: &str, cwd: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.name.update(cx, |s, cx| s.set_value(name.to_owned(), window, cx));
         self.cwd.update(cx, |s, cx| s.set_value(cwd.to_owned(), window, cx));
@@ -318,8 +324,8 @@ impl WorkspaceForm {
     pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
         let config = self.collect(cx);
         let result = match &self.existing {
-            Some(w) => backend::update(&self.env.data, &w.id, &config),
-            None => backend::create(&self.env.data, &config),
+            Some(w) => backend::update(&self.env, &w.id, &config),
+            None => backend::create(&self.env, &config),
         };
         match result {
             Ok(workspace) => cx.emit(FormEvent::Saved {
@@ -339,7 +345,7 @@ impl WorkspaceForm {
             self.confirm_delete = true;
             return cx.notify();
         }
-        match backend::delete(&self.env.data, &w.id) {
+        match backend::delete(&self.env, &w.id) {
             Ok(()) => cx.emit(FormEvent::Deleted),
             Err(err) => {
                 self.error = Some(err);
@@ -350,7 +356,8 @@ impl WorkspaceForm {
 
     fn browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let start = self.cwd.read(cx).value().to_string();
-        let picker = cx.new(|cx| FolderPicker::new(&start, window, cx));
+        let env = self.env.clone();
+        let picker = cx.new(|cx| FolderPicker::new(env, &start, window, cx));
         cx.subscribe_in(&picker, window, |this, _, event: &Picked, window, cx| {
             if let Picked::Folder(path) = event {
                 this.cwd.update(cx, |s, cx| s.set_value(path.clone(), window, cx));

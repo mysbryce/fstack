@@ -16,7 +16,9 @@ fstack-agents = { path = "../agents" }
 fstack-api.workspace = true
 fstack-core.workspace = true
 fstack-folder.workspace = true
+fstack-runtime = { path = "../runtime" }
 fstack-updater.workspace = true
+dirs.workspace = true
 gpui-kit.workspace = true
 icu_segmenter.workspace = true
 serde.workspace = true

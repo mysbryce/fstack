@@ -1,7 +1,7 @@
 //! `components/settings/folder-picker.tsx`: a folder browser on this computer, for people who would rather click than
 //! paste a path.
 
-use crate::backend::{self, Failure};
+use crate::backend::{self, Env, Failure};
 use crate::ui::{
     BtnSize, Button, Dialog, ScrollY, Select, SelectOption, Size, TextField, Tw, Ui, Variant, dialog_footer,
     dialog_header, icon,
@@ -19,6 +19,7 @@ pub enum Picked {
 impl EventEmitter<Picked> for FolderPicker {}
 
 pub struct FolderPicker {
+    env: Env,
     list: Option<FolderList>,
     /// The last path that did not open, with why: the list on screen stays.
     failed: Option<Failure>,
@@ -46,7 +47,7 @@ pub fn unquote(path: &str) -> String {
 
 impl FolderPicker {
     /// Opens at `start`; a start that no longer opens (a typo, a deleted folder) falls back to the home folder.
-    pub fn new(start: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(env: Env, start: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let path = cx.new(|cx| InputState::new(window, cx));
         cx.subscribe_in(&path, window, |this, state, event: &InputEvent, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
@@ -56,6 +57,7 @@ impl FolderPicker {
         })
         .detach();
         let mut picker = FolderPicker {
+            env,
             list: None,
             failed: None,
             path,
@@ -68,7 +70,7 @@ impl FolderPicker {
 
     /// Shows `dir`'s folders, or keeps what is on screen and says why not.
     fn open(&mut self, dir: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        match backend::folders(dir) {
+        match backend::folders(&self.env, dir) {
             Ok(list) => {
                 self.path.update(cx, |s, cx| s.set_value(list.path.clone(), window, cx));
                 self.list = Some(list);

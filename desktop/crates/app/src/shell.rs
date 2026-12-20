@@ -5,7 +5,7 @@ use crate::fields::Models;
 use crate::settings::{Settings, Tab};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
-use fstack_core::{AgentKind, Workspace};
+use fstack_core::{AgentKind, Catalog, Workspace};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -25,26 +25,26 @@ pub struct Shell {
     settings: Entity<Settings>,
 }
 
-/// Reads each CLI's model list again: `agy models` asks the network, so it runs apart and fills in when it is back.
+/// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
 pub fn reload_catalog(env: &Env, cx: &mut App) {
-    let known = cx.try_global::<Models>().map(|m| m.0.clone());
-    let mut catalog = backend::catalog(env, "");
-    if let Some(agy) = known.and_then(|c| c.get(&AgentKind::Agy).cloned()) {
-        catalog.insert(AgentKind::Agy, agy);
+    if cx.try_global::<Models>().is_none() {
+        cx.set_global(Models(Catalog::default()));
     }
-    cx.set_global(Models(catalog));
-    if env.run_agy {
+    // The runtime's threads wake this task, which GPUI's test scheduler refuses as not deterministic.
+    #[cfg(not(test))]
+    {
+        let env = env.clone();
         cx.spawn(async move |cx| {
-            let listed = cx.background_spawn(async { backend::agy_models() }).await;
+            let catalog = backend::catalog(&env).await;
             cx.update(|cx| {
-                let mut catalog = cx.global::<Models>().0.clone();
-                catalog.insert(AgentKind::Agy, fstack_agents::cli::agy_models(&listed));
                 cx.set_global(Models(catalog));
                 cx.refresh_windows();
             });
         })
         .detach();
     }
+    #[cfg(test)]
+    let _ = env;
 }
 
 impl Shell {
@@ -57,7 +57,7 @@ impl Shell {
         reload_catalog(&env, cx);
         let settings = cx.new(|cx| Settings::new(shell, env.clone(), tab, window, cx));
         Shell {
-            workspaces: backend::workspaces(&env.data),
+            workspaces: backend::workspaces(&env),
             env,
             route,
             form: None,
@@ -108,7 +108,7 @@ impl Shell {
                 FormEvent::Deleted => this.route = Route::Home,
                 FormEvent::Closed => {}
             }
-            this.workspaces = backend::workspaces(&this.env.data);
+            this.workspaces = backend::workspaces(&this.env);
             this.form = None;
             cx.notify();
         })
@@ -498,5 +498,165 @@ impl Render for Shell {
                     .child(page),
             )
             .children(self.form.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{AgentKind, Env, Route, Shell, Tab, Ui, backend};
+    use crate::prefs::{self, Prefs};
+    use fstack_core::Locale;
+    use gpui_kit::{TestAppContext, WindowHandle};
+
+    /// A shell over an empty data folder, with a real folder to make workspaces in.
+    struct Rig {
+        window: WindowHandle<Shell>,
+        env: Env,
+        folder: tempfile::TempDir,
+        _data: tempfile::TempDir,
+    }
+
+    fn rig(cx: &mut TestAppContext, route: impl FnOnce(&Env) -> Route) -> Rig {
+        let data = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(Prefs::default(), None, cx);
+        });
+        let route = route(&env);
+        let shell_env = env.clone();
+        let window = cx.add_window(|window, cx| Shell::new(shell_env, route, window, cx));
+        Rig {
+            window,
+            env,
+            folder,
+            _data: data,
+        }
+    }
+
+    fn folder(rig: &Rig) -> String {
+        rig.folder.path().to_string_lossy().into_owned()
+    }
+
+    #[gpui_kit::test]
+    fn a_new_workspace_is_listed_and_opened(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Home);
+        let cwd = folder(&rig);
+        rig.window
+            .update(cx, |shell, window, cx| {
+                shell.open_workspace_form(None, window, cx);
+                shell.fill_form("Demo", &cwd, window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let made = backend::workspaces(&rig.env);
+        assert_eq!(made.len(), 1);
+        rig.window
+            .read_with(cx, |shell, _| {
+                assert_eq!(shell.workspaces, made);
+                assert_eq!(shell.route, Route::Workspace(made[0].id.clone()));
+                assert!(shell.form.is_none(), "the form closes once the workspace is made");
+            })
+            .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn a_refused_form_stays_open_with_the_servers_reason(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Home);
+        rig.window
+            .update(cx, |shell, window, cx| {
+                shell.open_workspace_form(None, window, cx);
+                shell.fill_form("Demo", "Z:\\no\\such\\folder", window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        rig.window
+            .read_with(cx, |shell, cx| {
+                let form = shell.form.as_ref().expect("the form stays open");
+                assert_eq!(form.read(cx).error_key(), Some("err.folder"));
+                assert!(shell.workspaces.is_empty());
+            })
+            .unwrap();
+        assert!(backend::workspaces(&rig.env).is_empty());
+    }
+
+    #[gpui_kit::test]
+    fn deleting_asks_twice_then_goes_home(cx: &mut TestAppContext) {
+        let data_env = std::cell::RefCell::new(None);
+        let folder_dir = tempfile::tempdir().unwrap();
+        let cwd = folder_dir.path().to_string_lossy().into_owned();
+        let rig = rig(cx, |env| {
+            let config = fstack_core::WorkspaceConfig {
+                name: "Shop".into(),
+                cwd: cwd.clone(),
+                permission: fstack_core::Permission::Edit,
+                allow: Vec::new(),
+                instructions: String::new(),
+                orchestrator: fstack_core::AgentConfig {
+                    agent: AgentKind::Claude,
+                    model: String::new(),
+                    effort: String::new(),
+                },
+                fallbacks: Vec::new(),
+                roster: Vec::new(),
+                agents: vec![AgentKind::Claude],
+                budget: 0,
+                max_workers: 6,
+                review: false,
+            };
+            let made = backend::create(env, &config).unwrap();
+            data_env.replace(Some(made.clone()));
+            Route::Workspace(made.id)
+        });
+        let existing = data_env.take().unwrap();
+        rig.window
+            .update(cx, |shell, window, cx| {
+                shell.open_workspace_form(Some(existing), window, cx);
+                shell.ask_delete(cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert_eq!(backend::workspaces(&rig.env).len(), 1, "the first press only asks");
+        rig.window.update(cx, |shell, _, cx| shell.ask_delete(cx)).unwrap();
+        cx.run_until_parked();
+        assert!(backend::workspaces(&rig.env).is_empty());
+        rig.window
+            .read_with(cx, |shell, _| {
+                assert_eq!(shell.route, Route::Home);
+                assert!(shell.workspaces.is_empty());
+            })
+            .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn switching_the_language_changes_the_text_at_once(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Home);
+        let say = |cx: &mut TestAppContext| {
+            rig.window
+                .update(cx, |_, window, cx| Ui::new(window, cx).t("prefs.title").to_string())
+                .unwrap()
+        };
+        let english = say(cx);
+        cx.update(|cx| prefs::update(cx, |p| p.locale = Locale::Th));
+        let thai = say(cx);
+        assert_ne!(english, thai);
+        cx.update(|cx| prefs::update(cx, |p| p.locale = Locale::En));
+        assert_eq!(say(cx), english);
+    }
+
+    #[gpui_kit::test]
+    fn settings_tabs_open_and_back_returns_home(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Settings(Tab::General));
+        rig.window
+            .update(cx, |shell, _, cx| shell.go(Route::Settings(Tab::Providers), cx))
+            .unwrap();
+        rig.window
+            .read_with(cx, |shell, cx| {
+                assert_eq!(shell.route, Route::Settings(Tab::Providers));
+                assert!(shell.settings.read(cx).providers.is_ok());
+            })
+            .unwrap();
     }
 }

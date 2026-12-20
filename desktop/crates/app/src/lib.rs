@@ -56,16 +56,21 @@ pub fn scroll_to(id: &str, px: f32, cx: &mut App) {
     cx.global_mut::<ui::ScrollPresets>().0.insert(id.to_owned(), px);
 }
 
+/// Sets the model lists before a screen is built, so a snapshot never draws without them.
+pub fn set_catalog(catalog: fstack_core::Catalog, cx: &mut App) {
+    cx.set_global(fields::Models(catalog));
+}
+
 /// A screen by name, in the state a person would see it: with `env` for what it reads.
 pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let route = match name {
         "home" => Route::Home,
         "workspace" | "form-edit" | "form-delete" => {
-            let first = backend::workspaces(&env.data).into_iter().next()?;
+            let first = backend::workspaces(&env).into_iter().next()?;
             Route::Workspace(first.id)
         }
         // The fixtures' second workspace has fallbacks, a team and an allow list.
-        "form-edit-team" => Route::Workspace(backend::workspaces(&env.data).into_iter().nth(1)?.id),
+        "form-edit-team" => Route::Workspace(backend::workspaces(&env).into_iter().nth(1)?.id),
         "form-new" | "form-new-error" => Route::Home,
         "settings-general" => Route::Settings(Tab::General),
         "settings-appearance" => Route::Settings(Tab::Appearance),
@@ -81,7 +86,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
             shell.fill_form("Demo workspace", "Z:\\no\\such\\folder", window, cx);
         }
         "form-edit" | "form-edit-team" | "form-delete" => {
-            let open = backend::workspaces(&env.data)
+            let open = backend::workspaces(&env)
                 .into_iter()
                 .nth(usize::from(name == "form-edit-team"));
             shell.open_workspace_form(open, window, cx);
@@ -91,11 +96,11 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         }
         "provider-form" => shell.settings().update(cx, |s, cx| s.edit_provider(None, window, cx)),
         "provider-form-edit" => {
-            let first = backend::providers(&env.data).ok().and_then(|p| p.into_iter().next());
+            let first = backend::providers(&env).ok().and_then(|p| p.into_iter().next());
             shell.settings().update(cx, |s, cx| s.edit_provider(first, window, cx));
         }
         "provider-delete" => {
-            let first = backend::providers(&env.data).ok().and_then(|p| p.into_iter().next());
+            let first = backend::providers(&env).ok().and_then(|p| p.into_iter().next());
             shell.settings().update(cx, |s, cx| {
                 s.confirm = first;
                 cx.notify();
@@ -108,12 +113,27 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
 
 pub fn run() {
     let data = data_dir();
+    let env = match Env::start(data.clone()) {
+        Ok(env) => env,
+        Err(err) => {
+            eprintln!("fstack could not start: {err}");
+            return;
+        }
+    };
     gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
         init(cx);
         prefs::init(prefs::Prefs::load(&data), Some(data.clone()), cx);
-        cx.on_window_closed(|cx, _| {
+        let mut runtime = Some(env.runtime.clone());
+        cx.on_window_closed(move |cx, _| {
             if cx.windows().is_empty() {
-                cx.quit();
+                // After the window's views are dropped, so that nothing else still holds the runtime.
+                let runtime = runtime.take();
+                cx.defer(move |cx| {
+                    if let Some(runtime) = runtime {
+                        backend::shutdown(runtime);
+                    }
+                    cx.quit();
+                });
             }
         })
         .detach();
@@ -132,9 +152,47 @@ pub fn run() {
         gpui_kit::open_window(options, cx, move |window, cx| {
             // The system's light or dark follows the window as it changes, for the `system` theme.
             window.observe_window_appearance(|_, cx| cx.refresh_windows()).detach();
-            let env = Env::new(data);
             cx.new(|cx| Shell::new(env, Route::Home, window, cx))
         })
         .detach_and_log_err(cx);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use fstack_core::{Locale, translate};
+
+    /// Every UI string is a locale key: one a view names but the locale files lack would show as the bare key.
+    #[test]
+    fn every_key_a_view_names_is_in_both_languages() {
+        let sources = [
+            include_str!("shell.rs"),
+            include_str!("settings.rs"),
+            include_str!("workspace_form.rs"),
+            include_str!("providers.rs"),
+            include_str!("folder_picker.rs"),
+            include_str!("fields.rs"),
+            include_str!("ui/dialog.rs"),
+            include_str!("ui/form.rs"),
+            include_str!("ui/select.rs"),
+        ];
+        let mut checked = 0;
+        for source in sources {
+            for call in ["ui.t(\"", "ui.tp(\""] {
+                for part in source.split(call).skip(1) {
+                    let key = part.split('"').next().unwrap();
+                    for locale in Locale::ALL {
+                        assert_ne!(
+                            translate(locale, key, None),
+                            key,
+                            "{key} has no text in {}",
+                            locale.name()
+                        );
+                    }
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 50, "the scan found only {checked} keys");
+    }
 }
