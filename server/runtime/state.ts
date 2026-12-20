@@ -153,6 +153,42 @@ export interface Runtime extends Saved {
 
 export const runtimes = new Map<string, Runtime>();
 
+/** The text of a workspace's file: compact, with its keys in this order. */
+export function serialize(rt: Saved): string {
+  const {
+    workspace,
+    sessions,
+    log,
+    paused,
+    autoTurns,
+    shared,
+    board,
+    turns,
+    review,
+    baseline,
+    owners,
+    grace,
+    budgetWarned,
+    retired,
+  } = rt;
+  return JSON.stringify({
+    workspace,
+    sessions,
+    log,
+    paused,
+    autoTurns,
+    shared,
+    board,
+    turns,
+    review,
+    baseline,
+    owners,
+    grace,
+    budgetWarned,
+    retired,
+  } satisfies Saved);
+}
+
 export function hydrate(saved: Saved): Runtime {
   // Files written before fallbacks and the shared context existed.
   saved.shared ??= { text: "", rev: 0, by: "", at: 0 };
@@ -203,41 +239,7 @@ export function save(rt: Runtime, now = false) {
   const write = () => {
     rt.saveTimer = null;
     const file = path.join(WS_DIR, `${rt.workspace.id}.json`);
-    const {
-      workspace,
-      sessions,
-      log,
-      paused,
-      autoTurns,
-      shared,
-      board,
-      turns,
-      review,
-      baseline,
-      owners,
-      grace,
-      budgetWarned,
-      retired,
-    } = rt;
-    writeFileSync(
-      `${file}.tmp`,
-      JSON.stringify({
-        workspace,
-        sessions,
-        log,
-        paused,
-        autoTurns,
-        shared,
-        board,
-        turns,
-        review,
-        baseline,
-        owners,
-        grace,
-        budgetWarned,
-        retired,
-      } satisfies Saved),
-    );
+    writeFileSync(`${file}.tmp`, serialize(rt));
     renameSync(`${file}.tmp`, file);
   };
   if (now) {
