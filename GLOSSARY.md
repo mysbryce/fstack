@@ -151,6 +151,14 @@ _Avoid_: approval queue
 A worker that /interrogate starts to break a change it did not write. Only a failure it shows with a run counts as a finding.
 _Avoid_: reviewer
 
+**Release**:
+A version of fstack published on GitHub, tagged vX.Y.Z. The update check looks for the newest one.
+_Avoid_: build, version (for the published thing; `version` is the number in package.json)
+
+**Update**:
+Moving this clone of fstack to the newest release and restarting the server, from the notice in the page.
+_Avoid_: upgrade
+
 **Hang watch**:
 fstack's look at a CLI that has gone silent, which names it quiet, working in background, waiting for input or may be stuck.
 

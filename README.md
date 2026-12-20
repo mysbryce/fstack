@@ -19,6 +19,8 @@ bun start
 
 Open http://localhost:4317. The server listens on 127.0.0.1 only; `PORT` changes the port. `bun run dev` serves the source with hot reload.
 
+When a newer release is out on GitHub, the page shows a notice with an Update button that updates the clone and restarts the server (see Updates in the guide). The check asks `api.github.com` and sends nothing about you; turn it off in Settings.
+
 ## Docs
 
 - [docs/guide.md](docs/guide.md): how sessions talk, the task board, retries, permissions, settings.

@@ -7,6 +7,7 @@ A local web app that runs the claude, codex and agy CLIs as one team. Use the te
 
 - Everything runs on the user's machine. The server listens on 127.0.0.1 and refuses a non-GET request unless it is JSON from the app's own origin.
 - fstack runs each CLI as installed, through its own non-interactive mode (`claude -p`, `codex exec`, `agy --print`). An agent feature goes in through CLI flags, config overrides or prompt text: fstack patches no harness. The one place fstack calls a model API itself is the `api` agent (`server/agents/api/`), on an OpenAI-compatible provider the user adds in Settings.
+- Besides the CLIs and the `api` agent, the one network call fstack makes itself is the update check to `api.github.com` (`server/update/`), which the user can turn off in Settings.
 - Build only on local tools: Claude Artifacts and the Claude API stay out of this project.
 
 ## Layout
@@ -31,6 +32,7 @@ server/            Bun: `bun server/main.ts` runs the TypeScript as it is
     api/           the api agent and its providers
   folder/          reading the workspace folder: files, git, changes, the code graph and its fgraph command, language servers
   runtime/         workspaces and their sessions
+  update/          the update check on GitHub Releases, moving this clone to a release, restarting the server
 shared/            types and UI text that both the page and the server import
   locales/         one file per language
 skills/            skills fstack installs for a workspace's CLIs; each one's vendor/ holds git submodules
@@ -50,6 +52,7 @@ The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server im
   - `retry.ts` and `watch.ts` hold the pure parts of retries and the hang watch.
 - `server/agents/`: `cli.ts` builds each agent's command line and reads its output and model list. `protocol.ts` writes the preambles and parses reply blocks. `skills.ts` installs fstack's and learned skills into a workspace or the user's home; `learn.ts` gathers past chats for /learn-my-flow; `commands.ts` lists each CLI's / commands and skills.
 - `server/agents/api/` is the `api` agent: `main.ts` runs one turn as its own process, `agent.ts` the request loop and history, `tools.ts` its tools. `providers.ts` keeps the providers in `data/providers.json`.
+- `server/update/`: `rules.ts` holds the pure parts (version compare, release parsing, when an update is refused) and `rules.test.ts` tests them; `index.ts` asks GitHub, runs the git and `bun install` steps and restarts the server.
 
 ## Conventions
 
