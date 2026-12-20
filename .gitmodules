@@ -1,3 +1,4 @@
 [submodule "skills/audier/vendor/faster-whisper"]
 	path = skills/audier/vendor/faster-whisper
 	url = https://github.com/SYSTRAN/faster-whisper
+	ignore = untracked

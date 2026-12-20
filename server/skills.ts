@@ -14,8 +14,8 @@ export const SKILL_PATHS: Record<AgentKind, string> = {
   api: ".agents/skills",
 };
 
-/** Left out of a copy: git metadata, and the tests, benchmarks and docker files of a project bundled under vendor/. */
-const SKIP = /(^|[\\/])\.git$|[\\/]vendor[\\/][^\\/]+[\\/](tests|benchmark|docker)$/;
+/** Left out of a copy: git metadata, and a project bundled under vendor/'s tests, benchmarks, docker files and builds. */
+const SKIP = /(^|[\\/])\.git$|[\\/]vendor[\\/][^\\/]+[\\/](tests|benchmark|docker|build|[^\\/]+\.egg-info)$/;
 
 const frontmatter = (file: string) => parseFrontmatter(readFileSync(file, "utf8"));
 
