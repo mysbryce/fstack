@@ -33,6 +33,10 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -280,77 +284,92 @@
   tab-size: 2;
 }
 
-/* Syntax colors stay inside the black/white theme: weight, slant and four grey steps tell tokens apart. */
+/* Color only where it carries meaning: code tokens, and ok / warn / bad / info for diffs, git status and outcomes. */
 :root {
-  --code-text: #2b2b2b;
-  --code-string: #707070;
-  --code-dim: #9a9a9a;
-  --code-add: rgb(0 0 0 / .06);
+  --code-text: #1f2328;
+  --code-keyword: #cf222e;
+  --code-title: #8250df;
+  --code-string: #0a3069;
+  --code-number: #0550ae;
+  --code-type: #953800;
+  --code-tag: #116329;
+  --code-comment: #6e7781;
+  --warn: #9a6700;
+  --ok: #1a7f37;
+  --bad: #cf222e;
+  --info: #0969da;
 }
 .dark {
-  --code-text: #d6d6d6;
-  --code-string: #9e9e9e;
-  --code-dim: #6f6f6f;
-  --code-add: rgb(255 255 255 / .08);
+  --code-text: #e6edf3;
+  --code-keyword: #ff7b72;
+  --code-title: #d2a8ff;
+  --code-string: #a5d6ff;
+  --code-number: #79c0ff;
+  --code-type: #ffa657;
+  --code-tag: #7ee787;
+  --code-comment: #8b949e;
+  --warn: #d29922;
+  --ok: #3fb950;
+  --bad: #f85149;
+  --info: #58a6ff;
 }
 .hljs {
   color: var(--code-text);
 }
 .hljs-keyword,
 .hljs-selector-tag,
-.hljs-built_in,
-.hljs-type,
 .hljs-literal,
 .hljs-doctag,
-.hljs-section {
-  color: var(--foreground);
-  font-weight: 650;
+.hljs-meta .hljs-keyword {
+  color: var(--code-keyword);
 }
 .hljs-title,
 .hljs-title.function_,
 .hljs-title.class_,
-.hljs-name,
+.hljs-section,
 .hljs-selector-id,
 .hljs-selector-class {
-  color: var(--foreground);
-  font-weight: 500;
+  color: var(--code-title);
 }
 .hljs-string,
 .hljs-regexp,
 .hljs-char.escape_,
 .hljs-template-tag,
 .hljs-link,
-.hljs-addition .hljs-string {
+.hljs-meta .hljs-string {
   color: var(--code-string);
 }
 .hljs-number,
 .hljs-symbol,
 .hljs-bullet,
-.hljs-variable.constant_ {
-  color: var(--foreground);
-}
-.hljs-comment,
-.hljs-quote {
-  color: var(--code-dim);
-  font-style: italic;
-}
-.hljs-meta,
-.hljs-meta .hljs-keyword,
-.hljs-punctuation,
-.hljs-operator {
-  color: var(--code-dim);
-  font-weight: 400;
-}
 .hljs-attr,
 .hljs-attribute,
 .hljs-property,
+.hljs-variable.constant_,
+.hljs-meta {
+  color: var(--code-number);
+}
+.hljs-type,
+.hljs-built_in,
 .hljs-params,
 .hljs-variable,
-.hljs-template-variable {
-  color: var(--code-text);
+.hljs-template-variable,
+.hljs-title.class_.inherited__ {
+  color: var(--code-type);
 }
-.hljs-tag {
-  color: var(--code-dim);
+.hljs-name,
+.hljs-tag,
+.hljs-selector-pseudo {
+  color: var(--code-tag);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-punctuation,
+.hljs-operator {
+  color: var(--code-text);
 }
 .hljs-emphasis {
   font-style: italic;
@@ -359,13 +378,16 @@
   font-weight: 650;
 }
 .hljs-addition {
-  background: var(--code-add);
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
   display: inline-block;
   width: 100%;
 }
 .hljs-deletion {
-  color: var(--code-dim);
-  text-decoration: line-through;
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+  display: inline-block;
+  width: 100%;
 }
 
 /* Thin rounded scrollbars. Chromium styles them through ::-webkit-scrollbar; other engines get the standard properties. */

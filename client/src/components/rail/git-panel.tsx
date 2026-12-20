@@ -148,7 +148,12 @@ export function GitPanel({
       )}
 
       {o.merging && (
-        <div className="mx-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
+        <div
+          className={cn(
+            "mx-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
+            conflicts ? "border-bad/40 bg-bad/10 text-bad" : "border-warn/40 bg-warn/10 text-warn",
+          )}
+        >
           <GitMerge className="size-4 shrink-0" />
           <span className="flex-1">{conflicts ? t("git.mergingConflicts", { n: conflicts }) : t("git.merging")}</span>
           <Button

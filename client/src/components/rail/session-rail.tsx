@@ -8,7 +8,7 @@ import { GitPanel } from "@/components/rail/git-panel";
 import { Button } from "@/components/ui/button";
 import { useFormat, useT, type T } from "@/lib/prefs";
 import type { Board, Health, RosterEntry, Session } from "@shared/types";
-import { cn } from "@/lib/utils";
+import { cn, OUTCOME_TONE } from "@/lib/utils";
 
 function statusText(s: Session, t: T) {
   if (s.status === "running") return s.queued ? t("rail.runningQueued", { n: s.queued }) : t("rail.running");
@@ -124,15 +124,11 @@ export function SessionRail({
               aria-hidden
               className={cn(
                 "size-2 rounded-full",
-                running
-                  ? "bg-foreground"
-                  : s.status === "error"
-                    ? "border border-foreground"
-                    : "bg-muted-foreground/40",
+                running ? "bg-foreground" : s.status === "error" ? "bg-bad" : "bg-muted-foreground/40",
               )}
             />
             {statusText(s, t)}
-            {alarm && <span className="font-semibold">, {t(`health.${alarm}`)}</span>}
+            {alarm && <span className="font-semibold text-warn">, {t(`health.${alarm}`)}</span>}
             {s.usage.input + s.usage.output > 0 && (
               <span
                 className="ml-auto text-muted-foreground tabular-nums"
@@ -151,7 +147,7 @@ export function SessionRail({
               className="flex items-center gap-1.5 text-xs text-muted-foreground"
               title={t("rail.current", { title: current.title })}
             >
-              <CurrentIcon className="size-3.5 shrink-0" />
+              <CurrentIcon className={cn("size-3.5 shrink-0", OUTCOME_TONE[current.status])} />
               <span className="truncate">{current.title}</span>
             </span>
           )}
@@ -161,12 +157,12 @@ export function SessionRail({
             </span>
           )}
           {retryAt !== null && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5 text-xs text-warn">
               <RotateCw className="size-3.5" /> {t("rail.retryAt", { time: time.format(retryAt) })}
             </span>
           )}
           {s.status === "error" && s.error && (
-            <span className="line-clamp-2 rounded-lg bg-muted px-2 py-1.5 text-xs" title={s.error}>
+            <span className="line-clamp-2 rounded-lg bg-bad/10 px-2 py-1.5 text-xs text-bad" title={s.error}>
               {s.error}
             </span>
           )}

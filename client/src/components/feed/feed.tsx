@@ -4,6 +4,7 @@ import { AgentAvatar, AgentMark } from "@/components/common/agent-mark";
 import { TurnMeta } from "@/components/feed/usage";
 import { Md } from "@/components/common/markdown";
 import { useFormat, useT, type T } from "@/lib/prefs";
+import type { MessageKey } from "@shared/i18n";
 import {
   REPORT_FIELDS,
   reportText,
@@ -224,11 +225,13 @@ function ReportView({ report }: { report: Report }) {
       <span
         className={cn(
           "w-fit rounded-full border px-2.5 py-0.5 text-xs",
-          loud
-            ? "border-foreground font-semibold"
-            : report.status === "done"
-              ? "bg-foreground text-background"
-              : "text-muted-foreground",
+          loud && "font-semibold",
+          {
+            done: "border-ok/40 bg-ok/10 text-ok",
+            partial: "border-warn/40 bg-warn/10 text-warn",
+            blocked: "border-warn bg-warn/10 text-warn",
+            failed: "border-bad bg-bad/10 text-bad",
+          }[report.status],
         )}
       >
         {t(`report.${report.status}`)}
@@ -284,7 +287,12 @@ function ItemView({ item, lookup }: { item: Item; lookup: Lookup }) {
   switch (entry.kind) {
     case "notice":
       return (
-        <p className="mx-auto w-fit max-w-[90%] rounded-2xl bg-muted px-3.5 py-1.5 text-center text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
+        <p
+          className={cn(
+            "mx-auto w-fit max-w-[90%] rounded-2xl bg-muted px-3.5 py-1.5 text-center text-xs leading-relaxed whitespace-pre-line text-muted-foreground",
+            entry.key && NOTICE_TONE[entry.key],
+          )}
+        >
           {entry.key ? t(entry.key, entry.params) : entry.text}
           {/* A turn with no reply card (stopped, failed, retrying, dispatches only) shows its numbers here. */}
           {entry.stat && (
@@ -366,6 +374,27 @@ function ItemView({ item, lookup }: { item: Item; lookup: Lookup }) {
   }
 }
 
+/** Notices that need the user's eye: red when something failed, amber when work waits or slows down. */
+const NOTICE_TONE: Partial<Record<MessageKey, string>> = {
+  "note.failed": "bg-bad/10 text-bad",
+  "note.disabled": "bg-bad/10 text-bad",
+  "note.protocolError": "bg-bad/10 text-bad",
+  "note.retry": "bg-warn/10 text-warn",
+  "note.fallback": "bg-warn/10 text-warn",
+  "note.toFallback": "bg-warn/10 text-warn",
+  "note.limited": "bg-warn/10 text-warn",
+  "note.allLimited": "bg-warn/10 text-warn",
+  "note.budgetWarn": "bg-warn/10 text-warn",
+  "note.budgetPause": "bg-warn/10 text-warn",
+  "note.autoPause": "bg-warn/10 text-warn",
+  "note.protocolPause": "bg-warn/10 text-warn",
+  "note.waiting": "bg-warn/10 text-warn",
+  "note.stalled": "bg-warn/10 text-warn",
+  "note.reviewWaiting": "bg-info/10 text-info",
+  "note.reviewApproved": "bg-ok/10 text-ok",
+  "note.primary": "bg-ok/10 text-ok",
+};
+
 const HEALTH_ICON: Record<HealthState, typeof Cpu> = {
   quiet: Hourglass,
   busy: Cpu,
@@ -383,7 +412,7 @@ function HealthChip({ health }: { health: Health }) {
       title={t(`health.${health.state}Title`)}
       className={cn(
         "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem]",
-        loud ? "border-foreground font-semibold text-foreground" : "text-muted-foreground",
+        loud ? "border-warn bg-warn/10 font-semibold text-warn" : "text-muted-foreground",
       )}
     >
       <Icon className="size-3" /> {t(`health.${health.state}`)}

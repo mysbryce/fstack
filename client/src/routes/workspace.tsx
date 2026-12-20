@@ -78,11 +78,14 @@ export function WorkspaceView({ id }: { id: string }) {
             >
               <span className="h-1 w-16 overflow-hidden rounded-full bg-muted" aria-hidden>
                 <span
-                  className="block h-full rounded-full bg-foreground"
+                  className={cn(
+                    "block h-full rounded-full",
+                    used >= workspace.budget ? "bg-bad" : used >= workspace.budget * 0.8 ? "bg-warn" : "bg-foreground",
+                  )}
                   style={{ width: `${Math.min(100, (used / workspace.budget) * 100)}%` }}
                 />
               </span>
-              <span className={cn("hidden md:inline", used >= workspace.budget && "font-semibold text-foreground")}>
+              <span className={cn("hidden md:inline", used >= workspace.budget && "font-semibold text-bad")}>
                 {t("ws.budget", { used: count.format(used), budget: count.format(workspace.budget) })}
               </span>
             </button>

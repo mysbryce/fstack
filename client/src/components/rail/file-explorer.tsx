@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Eye, File, FileImage, Folder, FolderOpen, MessageSquarePlus, RefreshCw } from "lucide-react";
+import { LETTER, TONE } from "@/components/rail/changes-panel";
 import { keepComposerFocus, PathMenu, promptPath } from "@/components/rail/path-menu";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
@@ -10,13 +11,6 @@ import { useFormat, useT } from "@/lib/prefs";
 import type { FileChange, FileEntry } from "@shared/types";
 import { cn } from "@/lib/utils";
 
-const LETTER: Record<FileChange["kind"], string> = {
-  modified: "M",
-  added: "A",
-  deleted: "D",
-  renamed: "R",
-  untracked: "U",
-};
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
 
 interface Ctx {
@@ -178,7 +172,7 @@ function Row({ ctx, e, rel, depth }: { ctx: Ctx; e: FileEntry; rel: string; dept
           <span className={cn("min-w-0 flex-1 truncate", e.link && "italic")}>{e.name}</span>
           {change ? (
             <span
-              className="shrink-0 font-semibold"
+              className={cn("shrink-0 font-semibold", TONE[change.kind])}
               aria-label={t(`files.kind.${change.kind}`)}
               title={t(`files.kind.${change.kind}`)}
             >
@@ -187,7 +181,7 @@ function Row({ ctx, e, rel, depth }: { ctx: Ctx; e: FileEntry; rel: string; dept
           ) : (
             e.dir &&
             ctx.dirty.has(rel) && (
-              <span className="size-1.5 shrink-0 rounded-full bg-foreground" aria-label={t("tree.hasChanges")} />
+              <span className="size-1.5 shrink-0 rounded-full bg-warn" aria-label={t("tree.hasChanges")} />
             )
           )}
         </button>
