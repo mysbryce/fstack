@@ -8,6 +8,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+fstack-agents = { path = "crates/agents" }
 fstack-api = { path = "crates/api" }
 fstack-app = { path = "crates/app" }
 fstack-core = { path = "crates/core" }
@@ -27,7 +28,11 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 indexmap = { version = "=2.15.0", features = ["serde"] }
 tempfile = "=3.27.0"
-tokio = { version = "=1.55.0", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+tokio = { version = "=1.55.0", features = ["io-util", "macros", "process", "rt", "rt-multi-thread", "sync", "time"] }
+# Local time for the notes' clock and a limit's reset time; the OS time zone is read, as `Date` does.
+jiff = "=0.2.46"
+# CPU time per process, for the hang watch (PowerShell's Win32_Process query before).
+sysinfo = { version = "=0.31.4", default-features = false, features = ["system"] }
 url = "=2.5.9"
 which = "=8.0.7"
 uuid = { version = "=1.29.3", features = ["v4"] }
