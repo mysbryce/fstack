@@ -86,7 +86,8 @@ mod tests {
         assert_eq!(sans(12.), "fstack Sans 12");
         assert_eq!(sans(12.9), "fstack Sans 13");
         assert_eq!(sans(16.2), "fstack Sans 16");
-        assert_eq!(sans(40.), "fstack Sans 20");
+        assert_eq!(sans(40.), "fstack Sans 24");
+        assert_eq!(tight(17.), "fstack Sans Tight 18");
     }
 
     #[test]
