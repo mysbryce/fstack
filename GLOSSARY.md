@@ -139,3 +139,11 @@ A packaged set of instructions a CLI loads on demand. fstack ships some and inst
 
 **Composer**:
 The message box, with menus for fstack's commands and the target CLI's commands and skills.
+
+**Tab**:
+A workspace or one of its files, open in the middle of the page. Tabs stay open across reloads.
+_Avoid_: page, window (and keep apart from the right rail's Team, Tasks, Files and Git, which are its panels)
+
+**Draft**:
+Edits to a file in a tab that are not saved yet.
+_Avoid_: buffer, unsaved file

@@ -201,9 +201,19 @@ Ops that rewrite files (discard, switch, merge, pull, stash, revert) are refused
 
 ### Explorer
 
-The Files tab shows the workspace folder as a tree, read one folder at a time. `.git` is hidden, ignored entries are dimmed, and changed files carry their git letter in git's colors (an amber dot marks a folder that holds changes). Click a file to preview it: text with line numbers, highlighted by its extension, images, or a note for binary files.
+The Files tab shows the workspace folder as a tree, read one folder at a time, each entry with an icon colored by its kind. `.git` is hidden, ignored entries are dimmed, and changed files carry their git letter in git's colors (an amber dot marks a folder that holds changes). Click a file to open it in a tab.
 
-Right-click a file or folder (or press the menu key) to put its path in the message, in backticks and relative to the workspace folder, so you can point the team at it. The same menu copies the relative or the full path. Changed files in the Git tab have the same menu. Reads stay inside the workspace folder: a path that leaves it, through `..` or a link, is refused.
+Right-click a file or folder (or press the menu key) to put its path in the message, in backticks and relative to the workspace folder, so you can point the team at it. The same menu copies the relative or the full path. Changed files in the Git tab have the same menu. Reads and saves stay inside the workspace folder: a path that leaves it, through `..` or a link, is refused, and `.git` is never written.
+
+### Tabs and the editor
+
+The middle of the page holds tabs, as in a code editor: one for each workspace you open and one for each file you open from it. They stay open across reloads. The cross or a middle click closes a tab; a dot in place of the cross marks a file with unsaved edits, and closing it asks first, as does leaving the page.
+
+A file tab shows images as they are and binary files as a note. A text file opens in fstack's own editor: line numbers, highlighting by extension, Tab and Shift+Tab to indent or outdent the lines a selection touches (in the file's own indent), a new line keeping the indent of the one above, and completion from the words already in the file (arrows to move, Enter or Tab to take one, Escape to close). Ctrl+S or Save writes the file. Lines keep the file's line endings. Escape then Tab moves focus out of the editor.
+
+A save goes through only if the file is as it was when the edits began. If an agent or another program changed it since, the tab says so and offers to save over it or to drop the edits. Files over 300 KB, or not UTF-8 text, open read only.
+
+Right-click in the editor for the same menu as the file tree. With text selected it also puts just those lines in the message, as `path:10-20`, so an agent reads them without going through the whole file.
 
 ### Alerts
 
