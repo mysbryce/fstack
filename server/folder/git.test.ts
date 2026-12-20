@@ -96,7 +96,8 @@ test("git: stage, commit, branches, merge, stash, revert, and what is refused", 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+  // Some 60 git runs: past the 5 s default when the machine is busy.
+}, 30_000);
 
 test("files: listing, ignored entries, reading, and paths that lead out", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "fstack-files-"));
