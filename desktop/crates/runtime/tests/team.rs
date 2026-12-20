@@ -216,8 +216,10 @@ fn a_worker_the_user_stops_is_reported_to_the_orchestrator() {
         { "for": "claude", "match": ["The user stopped alpha"], "reply": "Noted." },
     ])));
     let ws = start_hanging(&mut lab);
+    assert!(lab.rt().busy(), "alpha's turn is running");
     lab.rt().stop(&ws.id, Some("alpha")).unwrap();
     let s = lab.settle(&ws.id);
+    assert!(!lab.rt().busy());
     assert_eq!(notes(&s, "note.stopped").len(), 1, "{}", common::show(&s));
     assert!(
         s.turns
