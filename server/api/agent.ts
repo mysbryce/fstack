@@ -37,8 +37,9 @@ interface Call {
   function: { name: string; arguments: string };
 }
 
+type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 type Message =
-  | { role: "system" | "user"; content: string }
+  | { role: "system" | "user"; content: string | Part[] }
   | { role: "assistant"; content: string | null; tool_calls?: Call[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
@@ -107,6 +108,24 @@ export function systemPrompt(cwd: string, tools: Tool[]): string {
   return parts.join("\n\n");
 }
 
+const hasImages = (messages: Message[]) => messages.some((m) => Array.isArray(m.content));
+const NO_IMAGES = "(image left out: this model does not take images)";
+
+/** Swaps every image for a note, for a model that refused them. */
+function dropImages(messages: Message[]) {
+  for (const m of messages) {
+    if (Array.isArray(m.content)) {
+      m.content = m.content.map((p) => (p.type === "image_url" ? NO_IMAGES : p.text)).join("\n");
+    }
+  }
+}
+
+/** A refusal that may be about the images: a client error other than auth, rate or missing-model ones. */
+const refusesImages = (err: unknown) => {
+  const status = (err as { status?: number }).status ?? 0;
+  return status >= 400 && status < 500 && ![401, 403, 404, 408, 409, 429].includes(status);
+};
+
 const causeOf = (err: unknown) => {
   const e = err as { message?: string; cause?: { code?: string; message?: string } };
   return [e.message, e.cause?.code ?? e.cause?.message].filter(Boolean).join(": ");
@@ -142,7 +161,8 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
       msg = j.error?.message ?? (typeof j.error === "string" ? j.error : j.message) ?? raw;
     } catch {}
     const after = res.headers.get("retry-after");
-    throw new Error(`HTTP ${res.status} ${res.statusText}: ${String(msg).slice(0, 2000)}${after ? ` (retry-after: ${after})` : ""}`);
+    const text = `HTTP ${res.status} ${res.statusText}: ${String(msg).slice(0, 2000)}${after ? ` (retry-after: ${after})` : ""}`;
+    throw Object.assign(new Error(text), { status: res.status });
   }
 
   let content = "";
@@ -212,14 +232,27 @@ export async function runAgent(
     saveHistory(file, messages);
     const tools = toolSet(cwd, turn.permission, turn.allow);
     const system: Message = { role: "system", content: systemPrompt(cwd, tools) };
+    let blind = false;
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const { content, calls } = await complete(target, [system, ...messages], tools, emit);
+      let reply: Awaited<ReturnType<typeof complete>>;
+      try {
+        reply = await complete(target, [system, ...messages], tools, emit);
+      } catch (err) {
+        if (!hasImages(messages) || !refusesImages(err)) throw err;
+        // Asked again once without images: a model that cannot see them gets notes in their place.
+        blind = true;
+        dropImages(messages);
+        saveHistory(file, messages);
+        reply = await complete(target, [system, ...messages], tools, emit);
+      }
+      const { content, calls } = reply;
       if (content) emit({ type: "text", text: "\n\n" });
       last = content;
       calls.forEach((c, i) => (c.id ||= `call_${round}_${i}`));
       messages.push(calls.length ? { role: "assistant", content: content || null, tool_calls: calls } : { role: "assistant", content });
       saveHistory(file, messages);
       if (!calls.length) return emit({ type: "done", text: content });
+      const images: Part[] = [];
       for (const call of calls) {
         const tool = tools.find((t) => t.name === call.function.name);
         let result: string;
@@ -232,12 +265,20 @@ export async function runAgent(
             throw new Error("the arguments are not valid JSON");
           }
           emit({ type: "tool", text: tool.describe(args).slice(0, 200) });
-          result = await tool.run(args ?? {});
+          const out = await tool.run(args ?? {});
+          if (typeof out === "string") result = out;
+          else if (blind) result = `${out.text.replace(/, shown below$/, "")} ${NO_IMAGES}`;
+          else {
+            result = out.text;
+            images.push({ type: "text", text: out.text }, { type: "image_url", image_url: { url: out.image } });
+          }
         } catch (err) {
           result = `error: ${(err as Error).message}`;
         }
         messages.push({ role: "tool", tool_call_id: call.id, content: result });
       }
+      // Tool results carry text only, so images follow as one user message.
+      if (images.length) messages.push({ role: "user", content: images });
       saveHistory(file, messages);
     }
     emit({ type: "done", text: last, error: `stopped after ${MAX_ROUNDS} rounds of tool calls` });
