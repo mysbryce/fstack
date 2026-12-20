@@ -6,5 +6,9 @@ publish.workspace = true
 
 [dependencies]
 dirs.workspace = true
+indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
