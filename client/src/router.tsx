@@ -12,6 +12,7 @@ import {
 import { Plus, Settings } from "lucide-react";
 import { AgentAvatar, AgentMark } from "@/components/common/agent-mark";
 import { NotFound, PageError, useTitle } from "@/components/common/page";
+import { UpdateNotice } from "@/components/common/update-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/settings/workspace-form";
 import { TabStrip } from "@/components/tabs/tab-strip";
@@ -26,61 +27,71 @@ function Shell() {
   const [creating, setCreating] = useState(false);
   // Settings is a page of its own, with its own sidebar.
   const settings = useRouterState({ select: (s) => s.location.pathname.startsWith("/settings") });
-  if (settings) return <Outlet />;
+  // The update notice sits above the sidebar and the page, and above Settings too.
   return (
-    <div className="grid h-dvh grid-cols-[15rem_1fr] grid-rows-[minmax(0,1fr)]">
-      <nav aria-label={t("nav.label")} className="flex min-h-0 flex-col border-r bg-surface">
-        <Link
-          to="/"
-          className="flex h-16 shrink-0 items-center gap-2.5 px-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex gap-1.5" aria-hidden>
-            <AgentMark agent="claude" className="size-3.5" />
-            <AgentMark agent="codex" className="size-3.5" />
-            <AgentMark agent="agy" className="size-3.5" />
-          </span>
-          <span className="text-[0.9375rem] font-semibold tracking-tight">fstack</span>
-        </Link>
-        <div className="px-3 pb-3">
-          <Button
-            variant="outline"
-            className="w-full justify-start rounded-full bg-background"
-            onClick={() => setCreating(true)}
-          >
-            <Plus /> {t("nav.new")}
-          </Button>
-        </div>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3">
-          {workspaces?.length === 0 && <li className="px-3 py-2 text-xs text-muted-foreground">{t("nav.empty")}</li>}
-          {workspaces?.map((w) => (
-            <li key={w.id}>
-              <Link
-                to="/w/$id"
-                params={{ id: w.id }}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[status=active]:bg-background data-[status=active]:font-medium data-[status=active]:text-foreground data-[status=active]:shadow-sm data-[status=active]:ring-1 data-[status=active]:ring-border"
+    <div className="flex h-dvh flex-col">
+      <UpdateNotice />
+      {settings ? (
+        <Outlet />
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-[15rem_1fr] grid-rows-[minmax(0,1fr)]">
+          <nav aria-label={t("nav.label")} className="flex min-h-0 flex-col border-r bg-surface">
+            <Link
+              to="/"
+              className="flex h-16 shrink-0 items-center gap-2.5 px-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="flex gap-1.5" aria-hidden>
+                <AgentMark agent="claude" className="size-3.5" />
+                <AgentMark agent="codex" className="size-3.5" />
+                <AgentMark agent="agy" className="size-3.5" />
+              </span>
+              <span className="text-[0.9375rem] font-semibold tracking-tight">fstack</span>
+            </Link>
+            <div className="px-3 pb-3">
+              <Button
+                variant="outline"
+                className="w-full justify-start rounded-full bg-background"
+                onClick={() => setCreating(true)}
               >
-                <AgentMark agent={w.orchestrator.agent} className="size-4" />
-                <span className="truncate">{w.name}</span>
+                <Plus /> {t("nav.new")}
+              </Button>
+            </div>
+            <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3">
+              {workspaces?.length === 0 && (
+                <li className="px-3 py-2 text-xs text-muted-foreground">{t("nav.empty")}</li>
+              )}
+              {workspaces?.map((w) => (
+                <li key={w.id}>
+                  <Link
+                    to="/w/$id"
+                    params={{ id: w.id }}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[status=active]:bg-background data-[status=active]:font-medium data-[status=active]:text-foreground data-[status=active]:shadow-sm data-[status=active]:ring-1 data-[status=active]:ring-border"
+                  >
+                    <AgentMark agent={w.orchestrator.agent} className="size-4" />
+                    <span className="truncate">{w.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="p-3">
+              <Link
+                to="/settings/$tab"
+                params={{ tab: "general" }}
+                className={buttonVariants({
+                  variant: "ghost",
+                  size: "sm",
+                  className:
+                    "w-full justify-start rounded-full text-muted-foreground data-[status=active]:text-foreground",
+                })}
+              >
+                <Settings /> {t("nav.prefs")}
               </Link>
-            </li>
-          ))}
-        </ul>
-        <div className="p-3">
-          <Link
-            to="/settings/$tab"
-            params={{ tab: "general" }}
-            className={buttonVariants({
-              variant: "ghost",
-              size: "sm",
-              className: "w-full justify-start rounded-full text-muted-foreground data-[status=active]:text-foreground",
-            })}
-          >
-            <Settings /> {t("nav.prefs")}
-          </Link>
+            </div>
+          </nav>
+          <Outlet />
+          {creating && <WorkspaceDialog open onOpenChange={setCreating} />}
         </div>
-      </nav>
-      <Outlet />
-      {creating && <WorkspaceDialog open onOpenChange={setCreating} />}
+      )}
     </div>
   );
 }

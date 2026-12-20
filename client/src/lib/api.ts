@@ -15,6 +15,7 @@ import type {
   ProviderInput,
   SkillInfo,
   Suggestions,
+  UpdateInfo,
   Workspace,
   WorkspaceChanges,
   WorkspaceConfig,
@@ -37,6 +38,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   catalog: () => request<Catalog>("GET", "/catalog"),
+  checkUpdate: () => request<UpdateInfo>("GET", "/update"),
+  /** Returns once the new version is in place and the restart is set; the server then goes away for a moment. */
+  applyUpdate: () => request<{ version: string }>("POST", "/update", {}),
   providers: () => request<Provider[]>("GET", "/providers"),
   addProvider: (p: ProviderInput) => request<Provider>("POST", "/providers", p),
   updateProvider: (id: string, p: ProviderInput) => request<Provider>("PUT", `/providers/${id}`, p),

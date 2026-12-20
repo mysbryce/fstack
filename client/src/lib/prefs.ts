@@ -14,6 +14,10 @@ export interface Prefs {
   textSize: TextSize;
   /** Desktop notifications when the team needs the user. Only set after the browser granted permission. */
   notify: boolean;
+  /** Ask the server for the newest fstack release: when the page opens, then every 24 hours. */
+  updates: boolean;
+  /** The release whose notice the user closed; a newer one shows again. */
+  dismissedUpdate: string;
   /** What a new workspace starts with. The server checks every value when the workspace is created. */
   workspace: Partial<WorkspaceDefaults>;
 }
@@ -39,6 +43,8 @@ function load(): Prefs {
           : "dark",
     textSize: saved.textSize && TEXT_SIZES.includes(saved.textSize) ? saved.textSize : "m",
     notify: saved.notify === true,
+    updates: saved.updates !== false,
+    dismissedUpdate: typeof saved.dismissedUpdate === "string" ? saved.dismissedUpdate : "",
     workspace: saved.workspace && typeof saved.workspace === "object" ? saved.workspace : {},
   };
 }
