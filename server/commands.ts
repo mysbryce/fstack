@@ -114,7 +114,9 @@ function codex(cwd: string): CliCommand[] {
   let config = "";
   try {
     config = readFileSync(path.join(HOME, ".codex/config.toml"), "utf8");
-  } catch {}
+  } catch {
+    // No codex config: no plugins.
+  }
   for (const m of config.matchAll(/^\[plugins\."([^"@]+)@([^"]+)"\]([^[]*)/gm)) {
     const [, plugin, market, body] = m;
     if (/^\s*enabled\s*=\s*false/m.test(body)) continue;

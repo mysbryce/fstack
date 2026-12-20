@@ -53,7 +53,9 @@ function ProviderDialog({ provider, onClose }: { provider: Provider | null; onCl
         let params: unknown;
         try {
           params = JSON.parse(e.params.trim() || "{}");
-        } catch {}
+        } catch {
+          // Not JSON: the check below reports it.
+        }
         if (!params || typeof params !== "object" || Array.isArray(params)) {
           return setBadJson(t("prov.badJson", { name: `${m.id} · ${e.name}` }));
         }

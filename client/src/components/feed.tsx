@@ -80,7 +80,7 @@ function Collapsible({ children, className }: { children: ReactNode; className?:
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && !open) setTall(el.scrollHeight > el.clientHeight + 8);
-  });
+  }, [open, children]);
   return (
     <div className={className}>
       <div
@@ -200,7 +200,7 @@ function ReportView({ report }: { report: Report }) {
     .map((l) => {
       const m = /^([a-z]+)\s*:\s*(.*)$/i.exec(l);
       const key = m && REPORT_FIELDS.find((f) => f === m[1].toLowerCase());
-      return key ? { key, value: m![2] } : { key: null, value: l };
+      return key ? { key, value: m[2] } : { key: null, value: l };
     });
   return (
     <section className="grid gap-2.5" aria-label={t("report.title")}>

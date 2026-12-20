@@ -120,17 +120,17 @@ export function WorkspaceDialog({
       return workspace ? api.update(workspace.id, body) : api.create(body);
     },
     onSuccess: (ws) => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
       onOpenChange(false);
-      if (!workspace) navigate({ to: "/w/$id", params: { id: ws.id } });
+      if (!workspace) void navigate({ to: "/w/$id", params: { id: ws.id } });
     },
   });
   const remove = useMutation({
     mutationFn: () => api.remove(workspace!.id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
       onOpenChange(false);
-      navigate({ to: "/" });
+      void navigate({ to: "/" });
     },
   });
 

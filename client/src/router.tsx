@@ -110,6 +110,7 @@ const settingsIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
   beforeLoad: () => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing its redirect object.
     throw redirect({ to: "/settings/$tab", params: { tab: "general" } });
   },
 });

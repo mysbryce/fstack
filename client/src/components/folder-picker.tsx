@@ -43,7 +43,7 @@ function FolderDialog({ start, onClose, onPick }: { start: string; onClose: () =
   const { data, error, isFetching } = useQuery({
     queryKey: ["folders", dir],
     // A start path that no longer opens (a typo, a deleted folder) falls back to the home folder.
-    queryFn: () => api.folders(dir).catch((e) => (dir && dir === start ? api.folders("") : Promise.reject(e))),
+    queryFn: () => api.folders(dir).catch((e: Error) => (dir && dir === start ? api.folders("") : Promise.reject(e))),
     placeholderData: keepPreviousData,
     retry: false,
   });
