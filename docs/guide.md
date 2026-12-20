@@ -30,7 +30,7 @@ Each session keeps its CLI conversation id and resumes it every turn (`--resume`
 
 The orchestrator's instructions require a brief at the start of each new task: Goal, Scope (the files the worker may change; everything else is read-only to it), Out of scope, Done when (the check that proves it) and Report (extra facts to send back beyond the standard report). Two workers never get overlapping scopes at the same time, owners are recorded in the shared context, and each dispatch carries one task. Workers are told to stay inside their Scope and to report a change they need outside it instead of making it.
 
-The Done when check is the whole bar: a worker adds no checks or review rounds of its own on top. Without one, it leaves the code no worse than it found it, with its own tests passing. A worker makes the choices that can be undone itself (a name, a file layout, which helper to use) and lists each in a `note` line, so the orchestrator checks choices instead of answering questions. A problem that was there before the change also goes in a `note` line and does not make the task blocked or failed.
+The Done when check is the whole bar: a worker adds no checks or review rounds of its own on top. Without one, it leaves the code no worse than it found it, with its own tests passing. A worker makes the choices that can be undone itself (a name, a file layout, which helper to use) and lists each in a `note` line, so the orchestrator checks choices instead of answering questions. A problem that was there before the change also goes in a `note` line and does not make the task blocked or failed. Workers run only commands that end on their own: a dev server, a watch mode or a command that asks a question would hang the turn, since nobody can answer it, so they use a run-once flag or leave it out and say so.
 
 To review or judge work, the orchestrator uses a worker that did not do it, on another CLI where the workspace allows more than one, with the shared context hidden: models from one vendor share blind spots, and the author shares its own.
 
@@ -50,6 +50,7 @@ check: npm test 24/24 pass
 - Reports and dispatches are terse English, even when the user writes Thai, which costs more tokens. Paths, commands, numbers and errors stay exact.
 - The app shows each report to the user as a card with the status and line names in the UI language, so the orchestrator does not repeat reports. It tells the user the overall state, decisions and what it needs, in the user's language.
 - A reply without a report, or with an unknown status, is forwarded whole, as before. Nothing is lost when a model forgets the format.
+- A worker turn that ends with neither a report nor any text tells the sessions that messaged it so, and so does a stop by you (its button, `/stop`, Stop all or Remove): the report they wait for is not coming, and nothing else would wake them. A stop by the orchestrator's own `<member>` tag tells nobody, since it asked for it.
 - Only a worker reports. A reply the app refuses for its blocks (see Block format checks) settles nothing: its report sets no turn outcome, task status or alert. A report written by the orchestrator is refused too.
 
 The status is a word, not a number. Words like `done` cost one token each, the same as a digit. Models do not confuse them the way they confuse a number table, and the log stays readable.
@@ -103,7 +104,11 @@ There is no timeout: tests and builds may run for a long time. Instead, when a r
 | Waiting for input     | Its last output looks like a prompt (y/n, press Enter, sign in). Nobody can answer it in this mode |
 | May be stuck          | Silent for 4 minutes with almost no CPU                                                            |
 
-The state shows on the session's card, with the process list, CPU share and latest output. Waiting and may-be-stuck also add a note to the feed once per turn. Stopping the turn stays your call. A model that thinks for minutes without streaming can look stuck; only `codex` does that today.
+The state shows on the session's card, with the process list, CPU share and latest output. Waiting and may-be-stuck also add a note to the feed once per turn.
+
+For a worker, the orchestrator is told too, once per turn, with the worker's last three processes and latest output: nothing else wakes it while it waits for that worker's report, so the team would sit silent until you asked. It stops or resets a worker that cannot finish on its own (a prompt, a dev server or a watch mode) and gives the work again, or lets a slow one run, and tells you in one line which. You can still stop any turn yourself. A stuck orchestrator has nobody above it: the note and the alert are for you.
+
+A model that thinks for minutes without streaming can look stuck; only `codex` does that today.
 
 ### Shared context
 
@@ -131,7 +136,7 @@ review both
 </plan>
 ```
 
-A plan replaces the tasks nobody started; started ones stay. The app moves tasks itself: a dispatch with a `Goal:` line starts the worker's next task, and the worker's report sets that task's status (`done`, `partial`, `blocked`, `failed`). The Team tab groups sessions by role and shows each worker's current task.
+A plan replaces the tasks nobody started; started ones stay. The app moves tasks itself: a dispatch with a `Goal:` line starts the worker's next task, and the worker's report sets the status of the task it is doing (`done`, `partial`, `blocked`, `failed`). Stopping a worker puts the task it was doing back as not started. The Team tab groups sessions by role and shows each worker's current task.
 
 ### Team status
 
