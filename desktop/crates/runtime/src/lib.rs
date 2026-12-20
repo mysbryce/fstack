@@ -86,7 +86,7 @@ use validate::{parse_board_edit, parse_config, str};
 pub struct Runtime {
     shared: Arc<Shared>,
     // Held so the threads the async methods run on live as long as the runtime does.
-    tokio: tokio::runtime::Runtime,
+    tokio: Option<tokio::runtime::Runtime>,
 }
 
 type Reply<T> = Result<T, ApiError>;
@@ -123,7 +123,7 @@ impl Runtime {
                 }
             }
         }
-        spawn::write_shims(&data)?;
+        spawn::write_shims(&data, &std::env::current_exe()?)?;
         let watch = shared.clone();
         tokio.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(15));
@@ -138,7 +138,10 @@ impl Runtime {
         tokio.spawn(async move {
             spawn::get_catalog(&warm).await;
         });
-        Ok(Runtime { shared, tokio })
+        Ok(Runtime {
+            shared,
+            tokio: Some(tokio),
+        })
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -537,7 +540,7 @@ impl Runtime {
 
     /// Saves every workspace, stops every CLI with its processes, and ends the language servers. A session that was
     /// running starts again as idle, with a note, when the runtime next starts.
-    pub fn shutdown(self) {
+    pub fn shutdown(mut self) {
         let all: Vec<Arc<Ws>> = self
             .shared
             .workspaces
@@ -555,13 +558,23 @@ impl Runtime {
             workspaces::close(&mut rt);
             pids.extend(rt.procs.values().map(|p| p.pid));
         }
-        self.tokio.block_on(async {
+        let tokio = self.tokio.take().expect("the runtime runs until it is shut down");
+        tokio.block_on(async {
             for pid in pids {
                 spawn::kill(pid).await;
             }
             fstack_folder::lsp::stop_servers().await;
         });
-        self.tokio.shutdown_timeout(Duration::from_secs(3));
+        tokio.shutdown_timeout(Duration::from_secs(3));
+    }
+}
+
+impl Drop for Runtime {
+    // Dropped without `shutdown`: a tokio runtime waits for its tasks, and a CLI that runs never ends them.
+    fn drop(&mut self) {
+        if let Some(tokio) = self.tokio.take() {
+            tokio.shutdown_background();
+        }
     }
 }
 
