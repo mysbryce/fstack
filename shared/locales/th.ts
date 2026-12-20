@@ -96,6 +96,8 @@ export const th = {
   "err.slashTooLong": "agy รับคำสั่ง / ได้ยาวสุด {max} ตัวอักษร ให้ย่อลง หรือส่งโดยไม่ขึ้นต้นด้วย /",
   "err.attachOutside": "โฟลเดอร์ .fstack/attachments ชี้ออกไปนอกโฟลเดอร์ workspace เลยไม่บันทึกไฟล์",
   "err.learnOutside": "โฟลเดอร์ .fstack/learned ชี้ออกไปนอกโฟลเดอร์ workspace เลยไม่บันทึกประวัติแชต",
+  "err.interrogateOutside": "โฟลเดอร์ .fstack/interrogate ชี้ออกไปนอกโฟลเดอร์ workspace",
+  "err.interrogateReadOnly": "/interrogate ต้องใช้สิทธิ์ edit หรือ full เพราะ worker ต้องรันพิสูจน์ปัญหาที่เจอทุกข้อ",
   "err.learnReadOnly": "/learn-my-flow ต้องใช้สิทธิ์ edit หรือ full เพราะ session ต้องเขียน skill ลงโฟลเดอร์",
   "err.mixedCli":
     "ข้อความนี้มีคำสั่งหรือ skill ของ CLI สองตัว ข้อความหนึ่งไปได้แค่ CLI เดียว ลบของตัวใดตัวหนึ่งออกก่อน",
@@ -322,6 +324,8 @@ export const th = {
   "cmd.task": "เพิ่มงาน: /task @ชื่อ งาน",
   "cmd.taskUsage": "ใช้แบบนี้: /task @ชื่อ งานที่ต้องทำ",
   "cmd.learn-my-flow": "เรียนรู้วิธีทำงานของคุณจากแชตย้อนหลัง แล้วร่างเป็น skill: /learn-my-flow [เรื่องที่เน้น]",
+  "cmd.interrogate":
+    "ให้ worker บน CLI อื่นช่วยกันหาจุดพังของงานที่แก้ เก็บเฉพาะข้อที่รันพิสูจน์ได้: /interrogate [สิ่งที่จะตรวจ]",
   "cmd.source.project": "ของโปรเจกต์",
   "cmd.source.user": "ของผู้ใช้",
   "cmd.source.plugin": "จาก plugin",

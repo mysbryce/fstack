@@ -5,7 +5,7 @@ import { BIN_DIR, hydrate, note, type Saved, WS_DIR } from "./state.ts";
 import { settleMember } from "./team.ts";
 
 export { editBoard } from "./board.ts";
-export { changes, decideReview, diffOf, resetBaseline } from "./review.ts";
+export { changes, decideReview, diffOf, interrogate, resetBaseline } from "./review.ts";
 export { MAX_AUTO_TURNS, note, ROTATE_AT } from "./state.ts";
 export { removeWorker } from "./team.ts";
 export {

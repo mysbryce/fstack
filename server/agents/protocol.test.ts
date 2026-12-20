@@ -4,6 +4,7 @@ import { parseTaskLine, reportText } from "../../shared/types.ts";
 import {
   boardBlock,
   formatMessages,
+  interrogatePrompt,
   orchestratorPreamble,
   parseDispatches,
   sharedBlock,
@@ -502,4 +503,13 @@ test("the preamble lists only the allowed CLIs and which of them make images", (
     mixed,
     /^- agy: models neon, carbon \(efforts low\), orch \(no effort\); efforts low, high; can generate images$/m,
   );
+});
+
+test("/interrogate scopes to what the user names, else the changed files, else the branch", () => {
+  assert.match(interrogatePrompt("the login flow", ["a.ts"]), /Scope: the login flow \(named by the user\)/);
+  const files = Array.from({ length: 42 }, (_, i) => `f${i}.ts`);
+  const listed = interrogatePrompt("", files);
+  assert.match(listed, /f39\.ts and 2 more files/);
+  assert.doesNotMatch(listed, /f40\.ts/);
+  assert.match(interrogatePrompt("", []), /the branch's commits since it left its base branch/);
 });

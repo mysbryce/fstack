@@ -1,10 +1,10 @@
 import type { PlanBlock, ReviewDispatch } from "../../shared/types.ts";
-import { fileDiff, listChanges, takeBaseline } from "../folder/changes.ts";
-import { protocolErrorMessage, type Dispatch } from "../agents/protocol.ts";
+import { fileDiff, listChanges, takeBaseline, writeIgnored } from "../folder/changes.ts";
+import { INTERROGATE_DIR, interrogatePrompt, protocolErrorMessage, type Dispatch } from "../agents/protocol.ts";
 import { applyPlan } from "./board.ts";
 import { checkDispatches, nextAgent } from "./checks.ts";
 import { deliver, enqueue, pumpAll, runningNames } from "./routing.ts";
-import { emit, note, type Runtime, save, type SessionRecord } from "./state.ts";
+import { emit, note, type Runtime, save, type SessionRecord, setPaused } from "./state.ts";
 import { setShared } from "./workspaces.ts";
 
 export async function changes(rt: Runtime) {
@@ -17,6 +17,21 @@ export async function changes(rt: Runtime) {
   }));
 }
 export const diffOf = (rt: Runtime, file: string) => fileDiff(rt.workspace.cwd, file);
+
+/** /interrogate: the orchestrator has workers on other CLIs try to break the change, and keeps what a run proves. */
+export async function interrogate(rt: Runtime, focus: string): Promise<"ok" | "noSession" | "readOnly" | "outside"> {
+  const s = rt.sessions.find((x) => x.role === "orchestrator");
+  if (!s) return "noSession";
+  // Adversaries prove each finding with a run, and keep their repros in the folder.
+  if (rt.workspace.permission === "read") return "readOnly";
+  if (!writeIgnored(rt.workspace.cwd, INTERROGATE_DIR, [])) return "outside";
+  const files = focus ? [] : (await changes(rt)).files.map((f) => f.path);
+  rt.autoTurns = 0;
+  if (rt.paused) setPaused(rt, false);
+  enqueue(rt, s, "app", interrogatePrompt(focus, files));
+  pumpAll(rt);
+  return "ok";
+}
 
 /** Counts every current change as seen: from now on only newer ones show as the team's. */
 export async function resetBaseline(rt: Runtime) {

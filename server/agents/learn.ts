@@ -1,9 +1,9 @@
-import { createReadStream, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import type { LogEntry } from "../../shared/types.ts";
-import { inside } from "../folder/changes.ts";
+import { writeIgnored } from "../folder/changes.ts";
 
 const HOME = homedir();
 
@@ -234,22 +234,8 @@ export async function gatherHistory(workspaces: { name: string; cwd: string; log
 }
 
 /** Writes the history into the workspace folder, in a folder git ignores. Returns false when that folder leads outside. */
-export function writeHistory(cwd: string, history: string): boolean {
-  for (const dir of [".fstack", LEARNED_DIR]) {
-    if (!inside(cwd, dir)) return false;
-    mkdirSync(path.join(cwd, dir), { recursive: true });
-  }
-  for (const [rel, text] of [
-    [`${LEARNED_DIR}/.gitignore`, "*\n"],
-    [HISTORY_FILE, history],
-  ]) {
-    if (!inside(cwd, rel)) return false;
-    // A link left in its place is removed, not followed: "wx" writes only a new file.
-    rmSync(path.join(cwd, rel), { force: true });
-    writeFileSync(path.join(cwd, rel), text, { flag: "wx" });
-  }
-  return true;
-}
+export const writeHistory = (cwd: string, history: string) =>
+  writeIgnored(cwd, LEARNED_DIR, [[path.basename(HISTORY_FILE), history]]);
 
 /** The task /learn-my-flow gives a session. `focus`: what the user typed after the command. */
 export function learnPrompt(focus: string): string {
