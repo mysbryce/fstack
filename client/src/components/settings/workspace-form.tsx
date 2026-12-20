@@ -15,9 +15,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { AgentMark } from "@/components/agent-mark";
-import { FolderPicker } from "@/components/folder-picker";
-import { AgentFields, AiChoice, DEFAULT, Field, LimitFields, PermissionChoice } from "@/components/workspace-fields";
+import { AgentMark } from "@/components/common/agent-mark";
+import { FolderPicker } from "@/components/settings/folder-picker";
+import {
+  AgentFields,
+  AiChoice,
+  DEFAULT,
+  Field,
+  LimitFields,
+  PermissionChoice,
+} from "@/components/settings/workspace-fields";
 import { api } from "@/lib/api";
 import type { MessageKey } from "@shared/i18n";
 import { usePrefs, useT } from "@/lib/prefs";

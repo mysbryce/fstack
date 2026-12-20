@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Eye, File, FileImage, Folder, FolderOpen, MessageSquarePlus, RefreshCw } from "lucide-react";
-import { keepComposerFocus, PathMenu, promptPath } from "@/components/path-menu";
+import { keepComposerFocus, PathMenu, promptPath } from "@/components/rail/path-menu";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";

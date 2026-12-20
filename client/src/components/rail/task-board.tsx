@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Pencil, Plus, X } from "lucide-react";
-import { AgentMark } from "@/components/agent-mark";
+import { AgentMark } from "@/components/common/agent-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";

@@ -14,9 +14,9 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { ChangesPanel, useChanges } from "@/components/changes-panel";
-import { BranchesDialog, ShowDialog } from "@/components/git-dialogs";
-import { keepComposerFocus, promptPath } from "@/components/path-menu";
+import { ChangesPanel, useChanges } from "@/components/rail/changes-panel";
+import { BranchesDialog, ShowDialog } from "@/components/rail/git-dialogs";
+import { keepComposerFocus, promptPath } from "@/components/rail/path-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {

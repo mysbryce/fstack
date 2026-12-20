@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Bell, Palette, Plug, SquarePlus } from "lucide-react";
-import { useTitle } from "@/components/page";
-import { ProviderSettings } from "@/components/provider-settings";
+import { useTitle } from "@/components/common/page";
+import { ProviderSettings } from "@/components/settings/provider-settings";
 import { Button } from "@/components/ui/button";
-import { AiChoice, LimitFields, PermissionChoice } from "@/components/workspace-fields";
-import { BLANK_WORKSPACE } from "@/components/workspace-form";
+import { AiChoice, LimitFields, PermissionChoice } from "@/components/settings/workspace-fields";
+import { BLANK_WORKSPACE } from "@/components/settings/workspace-form";
 import { LOCALE_NAMES, LOCALES } from "@shared/i18n";
 import { setPrefs, TEXT_SIZES, usePrefs, useT, type Prefs, type ThemePref } from "@/lib/prefs";
 import type { WorkspaceConfig, WorkspaceDefaults } from "@shared/types";

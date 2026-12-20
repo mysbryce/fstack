@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { EyeOff, RotateCw, Square, Undo2, UserMinus } from "lucide-react";
-import { AgentAvatar } from "@/components/agent-mark";
-import { TASK_ICON, TaskBoard } from "@/components/task-board";
-import { useChanges } from "@/components/changes-panel";
-import { FileExplorer } from "@/components/file-explorer";
-import { GitPanel } from "@/components/git-panel";
+import { AgentAvatar } from "@/components/common/agent-mark";
+import { TASK_ICON, TaskBoard } from "@/components/rail/task-board";
+import { useChanges } from "@/components/rail/changes-panel";
+import { FileExplorer } from "@/components/rail/file-explorer";
+import { GitPanel } from "@/components/rail/git-panel";
 import { Button } from "@/components/ui/button";
 import { useFormat, useT, type T } from "@/lib/prefs";
 import type { Board, Health, RosterEntry, Session } from "@shared/types";

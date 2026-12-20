@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AgentMark } from "@/components/agent-mark";
+import { AgentMark } from "@/components/common/agent-mark";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFormat, useT } from "@/lib/prefs";
 import type { MessageKey } from "@shared/i18n";

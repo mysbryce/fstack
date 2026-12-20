@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Minus, Plus, RefreshCw, Undo2 } from "lucide-react";
-import { PathMenu } from "@/components/path-menu";
+import { PathMenu } from "@/components/rail/path-menu";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { api } from "@/lib/api";
