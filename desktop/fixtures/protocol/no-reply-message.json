@@ -1,0 +1,8 @@
+[
+{"input":"api","output":"api ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again."},
+{"input":"ui","output":"ui ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again."},
+{"input":"ผู้ช่วย","output":"ผู้ช่วย ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again."},
+{"input":"","output":" ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again."},
+{"input":"a b","output":"a b ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again."},
+{"input":"$1","output":"$1 ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again."}
+]

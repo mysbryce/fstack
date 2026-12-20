@@ -1,0 +1,1 @@
+{"reservedNames":["orchestrator","user","app"],"memberActions":["stop","reset","remove"],"interrogateDir":".fstack/interrogate"}

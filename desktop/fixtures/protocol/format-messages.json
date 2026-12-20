@@ -1,0 +1,6 @@
+[
+{"input":[],"output":""},
+{"input":[{"id":1,"from":"user","text":"hi"}],"output":"[from user]\nhi"},
+{"input":[{"id":1,"from":"user","text":"hi"},{"id":2,"from":"api","text":"done"}],"output":"[from user]\nhi\n\n[from api]\ndone"},
+{"input":[{"id":1,"from":"user","text":""},{"id":2,"from":"app","text":"\n"},{"id":3,"from":"ui","text":"ภาษาไทย\r\n🎉"}],"output":"[from user]\n\n\n[from app]\n\n\n\n[from ui]\nภาษาไทย\r\n🎉"}
+]

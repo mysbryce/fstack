@@ -1,0 +1,14 @@
+[
+{"input":{"text":"","rev":3,"by":"user","at":0},"output":"[shared context cleared: there is no shared context now]"},
+{"input":{"text":"   \n\t","rev":3,"by":"user","at":0},"output":"[shared context cleared: there is no shared context now]"},
+{"input":{"text":" ﻿ ","rev":3,"by":"user","at":0},"output":"[shared context cleared: there is no shared context now]"},
+{"input":{"text":"","rev":3,"by":"user","at":0},"output":"[shared context, revision 3. It replaces any earlier version.]\n\n[end of shared context]"},
+{"input":{"text":"​","rev":3,"by":"user","at":0},"output":"[shared context, revision 3. It replaces any earlier version.]\n​\n[end of shared context]"},
+{"input":{"text":"᠎","rev":3,"by":"user","at":0},"output":"[shared context, revision 3. It replaces any earlier version.]\n᠎\n[end of shared context]"},
+{"input":{"text":"Goal","rev":3,"by":"user","at":0},"output":"[shared context, revision 3. It replaces any earlier version.]\nGoal\n[end of shared context]"},
+{"input":{"text":"  Goal: ship\n  Owner: api  \n\n","rev":3,"by":"user","at":0},"output":"[shared context, revision 3. It replaces any earlier version.]\nGoal: ship\n  Owner: api\n[end of shared context]"},
+{"input":{"text":"เป้าหมาย 🎉","rev":0,"by":"user","at":0},"output":"[shared context, revision 0. It replaces any earlier version.]\nเป้าหมาย 🎉\n[end of shared context]"},
+{"input":{"text":"x","rev":12345,"by":"user","at":0},"output":"[shared context, revision 12345. It replaces any earlier version.]\nx\n[end of shared context]"},
+{"input":{"text":"a\r\nb\r\n","rev":1,"by":"user","at":0},"output":"[shared context, revision 1. It replaces any earlier version.]\na\r\nb\n[end of shared context]"},
+{"input":{"text":"﻿x﻿","rev":2,"by":"user","at":0},"output":"[shared context, revision 2. It replaces any earlier version.]\nx\n[end of shared context]"}
+]

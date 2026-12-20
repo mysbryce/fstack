@@ -1,0 +1,6 @@
+[
+{"input":[],"output":"Your last reply broke the block format, so none of its dispatch blocks were delivered and the shared context was not changed. The rest of the reply was delivered as usual.\nFix these and send all the blocks from that reply again, as plain text."},
+{"input":["one"],"output":"Your last reply broke the block format, so none of its dispatch blocks were delivered and the shared context was not changed. The rest of the reply was delivered as usual.\n- one\nFix these and send all the blocks from that reply again, as plain text."},
+{"input":["one","two"],"output":"Your last reply broke the block format, so none of its dispatch blocks were delivered and the shared context was not changed. The rest of the reply was delivered as usual.\n- one\n- two\nFix these and send all the blocks from that reply again, as plain text."},
+{"input":["Block 2 (to=\"b\"): agent must be claude, codex, agy, api","ภาษาไทย 🎉"],"output":"Your last reply broke the block format, so none of its dispatch blocks were delivered and the shared context was not changed. The rest of the reply was delivered as usual.\n- Block 2 (to=\"b\"): agent must be claude, codex, agy, api\n- ภาษาไทย 🎉\nFix these and send all the blocks from that reply again, as plain text."}
+]

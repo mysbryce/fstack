@@ -1,0 +1,8 @@
+[
+{"input":"api","output":"The user stopped api before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again."},
+{"input":"ui","output":"The user stopped ui before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again."},
+{"input":"ผู้ช่วย","output":"The user stopped ผู้ช่วย before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again."},
+{"input":"","output":"The user stopped  before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again."},
+{"input":"a b","output":"The user stopped a b before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again."},
+{"input":"$1","output":"The user stopped $1 before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again."}
+]
