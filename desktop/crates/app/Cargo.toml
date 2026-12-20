@@ -12,6 +12,7 @@ name = "fstack"
 path = "src/main.rs"
 
 [dependencies]
+fstack-api.workspace = true
 fstack-core.workspace = true
 fstack-folder.workspace = true
 gpui-kit.workspace = true
