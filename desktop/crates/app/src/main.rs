@@ -8,6 +8,8 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         // The command sessions run to read and keep the code graph.
         Some("fgraph") => fstack_folder::fgraph::main(&args[1..]),
+        // The runtime launches `fstack api-turn` for each turn of the api agent, so no window opens for it.
+        Some("api-turn") => ExitCode::from(fstack_api::run() as u8),
         _ => {
             fstack_app::run();
             ExitCode::SUCCESS

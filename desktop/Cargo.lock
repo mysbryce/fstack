@@ -1993,11 +1993,26 @@ dependencies = [
 [[package]]
 name = "fstack-api"
 version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dunce",
+ "fstack-core",
+ "globset",
+ "icu_collator",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "fstack-app"
 version = "0.1.0"
 dependencies = [
+ "fstack-api",
  "fstack-core",
  "fstack-folder",
  "gpui-kit",

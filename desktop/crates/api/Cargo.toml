@@ -3,3 +3,20 @@ name = "fstack-api"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+dunce.workspace = true
+fstack-core.workspace = true
+globset.workspace = true
+icu_collator.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net"] }
