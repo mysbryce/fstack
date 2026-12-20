@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import path from "node:path";
 import type { HealthState } from "../shared/types.ts";
 
@@ -70,7 +69,7 @@ export function cpuShare(before: Map<number, number>, after: Proc[], ms: number)
 /** Output of the PowerShell query below: Win32_Process rows as JSON, times in 100 ns units. */
 export function parseCim(json: string): Proc[] {
   const raw = JSON.parse(json || "[]");
-  return (Array.isArray(raw) ? raw : [raw]).map((r: Record<string, unknown>) => ({
+  return (Array.isArray(raw) ? raw : [raw]).map((r: Record<string, number | string | null>) => ({
     pid: Number(r.ProcessId),
     ppid: Number(r.ParentProcessId),
     name: String(r.Name ?? ""),
@@ -98,19 +97,19 @@ const CIM_SCRIPT =
   "@{n='Cmd';e={ if ($_.CommandLine) { $_.CommandLine.Substring(0, [Math]::Min(300, $_.CommandLine.Length)) } }} | ConvertTo-Json -Compress";
 
 /** Every process on the machine with its CPU time. One call covers all sessions. */
-export function listProcesses(): Promise<Proc[]> {
-  const [bin, args, parse] =
-    process.platform === "win32"
-      ? ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", CIM_SCRIPT], parseCim]
-      : ["ps", ["-A", "-o", "pid=,ppid=,time=,args="], parsePs];
-  return new Promise((resolve, reject) => {
-    execFile(bin as string, args as string[], { timeout: 20_000, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
-      if (err) return reject(err);
-      try {
-        resolve((parse as (s: string) => Proc[])(stdout));
-      } catch (e) {
-        reject(e);
-      }
-    });
+export async function listProcesses(): Promise<Proc[]> {
+  const win = process.platform === "win32";
+  const cmd = win
+    ? ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", CIM_SCRIPT]
+    : ["ps", "-A", "-o", "pid=,ppid=,time=,args="];
+  const child = Bun.spawn(cmd, {
+    stdin: "ignore",
+    stderr: "ignore",
+    timeout: 20_000,
+    maxBuffer: 32 * 1024 * 1024,
+    windowsHide: true,
   });
+  const [out] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+  if (child.exitCode !== 0) throw new Error(`${cmd[0]} ended with ${child.signalCode ?? child.exitCode}`);
+  return win ? parseCim(out) : parsePs(out);
 }
