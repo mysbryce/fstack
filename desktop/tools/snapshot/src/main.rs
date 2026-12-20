@@ -1,32 +1,45 @@
-//! Renders one of the app's views to a PNG without showing a window, for looking at UI work and comparing it with the page.
+//! Renders one of the app's screens to a PNG without showing a window, for looking at UI work and comparing it with the
+//! page.
 //!
 //! The window is created hidden and never shown, so nothing appears on the desktop or takes focus. GPUI's D3D11 renderer
 //! draws the frame to a texture, which is read back (`Window::render_to_image`, behind GPUI's `test-support` feature).
 //!
-//!     cargo run -p fstack-snapshot -- workspaces out.png --theme dark --size 960x640 --data desktop/fixtures/data
+//!     snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WxH] [--text-size s|m|l|xl]
+//!                                 [--data folder] [--home folder]
+//!     snapshot compare <page.png> <app.png> <out.png>      page | app | difference, and the share of pixels that differ
+//!     snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]
 //!
-//! The PNG is the window's client area at the display's scale, so it has no title bar.
+//! The PNG is the window's client area at the display's scale, so it has no title bar. Preferences are in memory: a
+//! screen starts from the options, and nothing is written to the data folder.
 
+mod compare;
+mod measure;
 mod specimen;
 
-use gpui_kit::component::ThemeMode;
+use fstack_app::backend::Env;
+use fstack_app::prefs::{Prefs, TextSize, ThemePref};
+use fstack_core::Locale;
 use gpui_kit::*;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
 struct Args {
-    view: String,
+    screen: String,
     out: PathBuf,
-    mode: ThemeMode,
+    prefs: Prefs,
     size: Size<Pixels>,
-    data: PathBuf,
+    env: Env,
+    /// Scroll areas to start part of the way down: (id, px).
+    scrolls: Vec<(String, f32)>,
 }
 
-/// The tool's own view: text in every font, for checking them against the browser (see specimen.html).
+/// The tool's own screen: text in every font, for checking them against the browser (see specimen.html).
 const SPECIMEN: &str = "specimen";
 
-const USAGE: &str = "usage: snapshot <view> <out.png> [--theme light|dark] [--size WIDTHxHEIGHT] [--data folder]";
+const USAGE: &str = "usage: snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WIDTHxHEIGHT] \
+[--text-size s|m|l|xl] [--data folder] [--home folder] [--scroll id=px]\n       snapshot compare <page.png> <app.png> <out.png>\n       \
+snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]";
 
 fn parse_size(text: &str) -> Option<Size<Pixels>> {
     let (width, height) = text.split_once('x')?;
@@ -35,41 +48,66 @@ fn parse_size(text: &str) -> Option<Size<Pixels>> {
 
 fn parse() -> Result<Args, String> {
     let mut positional = Vec::new();
-    let mut mode = ThemeMode::Light;
-    let mut window_size = size(px(960.), px(640.));
-    let mut data = fstack_core::data_dir();
+    let mut prefs = Prefs {
+        theme: ThemePref::Light,
+        locale: Locale::En,
+        ..Prefs::default()
+    };
+    let mut window_size = size(px(1280.), px(800.));
+    let mut scrolls = Vec::new();
+    let mut env = Env::new(fstack_core::data_dir());
+    // The catalog asks `agy` over the network: a snapshot must give the same answer every time.
+    env.run_agy = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs a value"));
         match arg.as_str() {
             "--theme" => match value()?.as_str() {
-                "light" => mode = ThemeMode::Light,
-                "dark" => mode = ThemeMode::Dark,
+                "light" => prefs.theme = ThemePref::Light,
+                "dark" => prefs.theme = ThemePref::Dark,
                 other => return Err(format!("--theme is light or dark, not {other}")),
             },
+            "--locale" => {
+                let id = value()?;
+                prefs.locale = Locale::parse(&id).ok_or(format!("--locale is en or th, not {id}"))?;
+            }
+            "--text-size" => {
+                let id = value()?;
+                prefs.text_size = TextSize::ALL
+                    .into_iter()
+                    .find(|s| s.id() == id)
+                    .ok_or(format!("--text-size is s, m, l or xl, not {id}"))?;
+            }
             "--size" => window_size = parse_size(&value()?).ok_or("--size is WIDTHxHEIGHT, in px")?,
-            "--data" => data = PathBuf::from(value()?),
+            "--data" => env.data = PathBuf::from(value()?),
+            "--home" => env.home = PathBuf::from(value()?),
+            "--scroll" => {
+                let spec = value()?;
+                let (id, px) = spec.split_once('=').ok_or("--scroll is ID=PX")?;
+                scrolls.push((id.to_owned(), px.parse().map_err(|_| "--scroll is ID=PX")?));
+            }
             flag if flag.starts_with("--") => return Err(format!("unknown option {flag}\n{USAGE}")),
             _ => positional.push(arg),
         }
     }
-    let [view, out] = <[String; 2]>::try_from(positional).map_err(|_| USAGE.to_string())?;
-    if view != SPECIMEN && !fstack_app::VIEWS.contains(&view.as_str()) {
+    let [screen, out] = <[String; 2]>::try_from(positional).map_err(|_| USAGE.to_string())?;
+    if screen != SPECIMEN && !fstack_app::SCREENS.contains(&screen.as_str()) {
         return Err(format!(
-            "no view {view}; the views are {SPECIMEN}, {}",
-            fstack_app::VIEWS.join(", ")
+            "no screen {screen}; the screens are {SPECIMEN}, {}",
+            fstack_app::SCREENS.join(", ")
         ));
     }
     Ok(Args {
-        view,
+        screen,
         out: PathBuf::from(out),
-        mode,
+        prefs,
         size: window_size,
-        data,
+        env,
+        scrolls,
     })
 }
 
-/// Shows a view that was built by name, so one window type serves every view.
+/// Shows a view that was built by name, so one window type serves every screen.
 struct Holder(AnyView);
 
 impl Render for Holder {
@@ -78,39 +116,39 @@ impl Render for Holder {
     }
 }
 
-fn main() -> ExitCode {
-    let args = match parse() {
-        Ok(args) => args,
-        Err(message) => {
-            eprintln!("{message}");
-            return ExitCode::from(2);
-        }
-    };
+fn render(args: Args) -> ExitCode {
     let failure = std::rc::Rc::new(std::cell::RefCell::new(None::<String>));
     let report = failure.clone();
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(fstack_app::assets::Assets)
         .run(move |cx| {
             fstack_app::init(cx);
-            fstack_app::theme::set_mode(args.mode, cx);
+            let Args {
+                screen,
+                out,
+                prefs,
+                size: want,
+                env,
+                scrolls,
+            } = args;
+            fstack_app::prefs::init(prefs, None, cx);
+            for (id, px) in &scrolls {
+                fstack_app::scroll_to(id, *px, cx);
+            }
             let options = WindowOptions {
                 show: false,
                 focus: false,
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(point(px(0.), px(0.)), args.size))),
+                window_bounds: Some(WindowBounds::Windowed(Bounds::new(point(px(0.), px(0.)), want))),
                 ..Default::default()
             };
-            let args_size = args.size;
-            let Args { view, out, data, .. } = args;
-            let opened = gpui_kit::open_window(options, cx, move |_, cx| {
-                cx.new(|cx| {
-                    Holder(if view == SPECIMEN {
-                        cx.new(|_| specimen::Specimen).into()
-                    } else {
-                        fstack_app::view(&view, &data, cx).expect("the view name was checked")
-                    })
-                })
+            let opened = gpui_kit::open_window(options, cx, move |window, cx| {
+                let view = if screen == SPECIMEN {
+                    cx.new(|_| specimen::Specimen).into()
+                } else {
+                    fstack_app::screen(&screen, env, window, cx).expect("the screen name was checked")
+                };
+                cx.new(|_| Holder(view))
             });
-            let want = args_size;
             cx.spawn(async move |cx| {
                 let result = async {
                     let (window, _) = opened.await.map_err(|err| err.to_string())?;
@@ -127,11 +165,18 @@ fn main() -> ExitCode {
                         }
                         cx.background_executor().timer(Duration::from_millis(20)).await;
                     }
+                    // Draw twice: what a first frame measures (a scroll area's overflow) shapes the second.
+                    for _ in 0..3 {
+                        window
+                            .update(cx, |_, window, cx| {
+                                window.refresh();
+                                window.draw(cx).clear(cx);
+                            })
+                            .map_err(|err| err.to_string())?;
+                        cx.background_executor().timer(Duration::from_millis(30)).await;
+                    }
                     window
-                        .update(cx, |_, window, cx| {
-                            // A frame has to be drawn before there is a scene to render.
-                            window.refresh();
-                            window.draw(cx).clear(cx);
+                        .update(cx, |_, window, _| {
                             let image = window.render_to_image().map_err(|err| err.to_string())?;
                             image.save(&out).map_err(|err| format!("{}: {err}", out.display()))
                         })
@@ -151,5 +196,21 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
         None => ExitCode::SUCCESS,
+    }
+}
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    match words.first().map(String::as_str) {
+        Some("compare") => compare::run(&words[1..]),
+        Some("crop") => compare::crop(&words[1..]),
+        Some("measure") => measure::run(&words[1..]),
+        _ => match parse() {
+            Ok(args) => render(args),
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::from(2)
+            }
+        },
     }
 }
