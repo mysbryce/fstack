@@ -81,6 +81,28 @@ function NotifyToggle() {
   );
 }
 
+/** Whether the page asks the server for a newer fstack release. */
+function UpdateToggle() {
+  const t = useT();
+  const { updates } = usePrefs();
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm font-medium">{t("prefs.updates")}</legend>
+      <p className="text-xs leading-relaxed text-muted-foreground">{t("prefs.updatesHint")}</p>
+      <Button
+        type="button"
+        variant={updates ? "default" : "outline"}
+        size="sm"
+        className="w-fit rounded-full"
+        aria-pressed={updates}
+        onClick={() => setPrefs({ updates: !updates })}
+      >
+        {t(updates ? "prefs.updatesOn" : "prefs.updatesOff")}
+      </Button>
+    </fieldset>
+  );
+}
+
 /** Defaults for new workspaces, edited with the same controls as the workspace form. */
 function WorkspaceDefaultsForm() {
   const t = useT();
@@ -112,7 +134,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
   const themes: ThemePref[] = ["light", "dark", "system"];
   useTitle(t("prefs.title"));
   return (
-    <div className="grid h-dvh grid-cols-[15rem_1fr] grid-rows-[minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 grid-cols-[15rem_1fr] grid-rows-[minmax(0,1fr)]">
       <nav aria-label={t("prefs.tabs")} className="flex min-h-0 flex-col border-r bg-surface">
         <Link
           to="/"
@@ -152,6 +174,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
                 options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))}
               />
               <NotifyToggle />
+              <UpdateToggle />
             </>
           )}
           {tab === "appearance" && (
