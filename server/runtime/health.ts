@@ -1,4 +1,6 @@
 import type { Health } from "../../shared/types.ts";
+import { stuckMessage } from "../agents/protocol.ts";
+import { enqueue, pumpAll } from "./routing.ts";
 import { classify, cpuShare, listProcesses, promptHint, QUIET_MS, tree, type Proc } from "./watch.ts";
 import { emit, note, runtimes, type Running, type Runtime } from "./state.ts";
 
@@ -11,7 +13,8 @@ let checking = false;
 
 /**
  * Looks at every running CLI that has been silent for a while: is its process tree using CPU (working, such as a
- * long test run), showing a prompt nobody can answer, or idle? It only reports; stopping a turn is the user's call.
+ * long test run), showing a prompt nobody can answer, or idle? It stops nothing: it tells the user and, for a worker,
+ * the orchestrator, which can stop or reset it.
  */
 export async function checkHealth() {
   if (checking) return;
@@ -59,6 +62,7 @@ export async function checkHealth() {
       checkedAt: at,
     });
     if ((state === "waiting" || state === "stalled") && !p.warned.has(state)) {
+      const first = !p.warned.has("waiting") && !p.warned.has("stalled");
       p.warned.add(state);
       const min = Math.round((at - p.lastOutputAt) / 60_000);
       note(rt, state === "waiting" ? "note.waiting" : "note.stalled", {
@@ -66,6 +70,13 @@ export async function checkHealth() {
         min,
         hint: hint ?? "",
       });
+      // Nothing else wakes the orchestrator while it waits for this worker's report, so the team would sit silent.
+      const lead = rt.sessions.find((x) => x.role === "orchestrator");
+      if (first && lead && rt.sessions.find((x) => x.name === name)?.role === "worker") {
+        const procs = mine.slice(-3).map((x) => x.cmd.replace(/\s+/g, " ").slice(0, 160));
+        enqueue(rt, lead, "app", stuckMessage(name, state === "waiting", min, procs, p.output));
+        pumpAll(rt);
+      }
     }
   }
 }

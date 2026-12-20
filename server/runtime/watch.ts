@@ -22,7 +22,12 @@ const PROMPT_RE =
   /\(y\/n\)|\[y\/n\]|\[Y\/n\]|\[y\/N\]|press (enter|any key|return)|continue\?|proceed\?|password:|passphrase|sign in|log ?in to|authenticate|device code|open (this|the following) (url|link)|waiting for (input|approval|confirmation)|approve\?/i;
 
 export function promptHint(text: string): string | null {
-  const lines = text.split(/\r?\n/).filter((l) => PROMPT_RE.test(l));
+  // A prompt is the last thing a CLI prints before it waits: older lines are output it has moved past.
+  const lines = text
+    .trimEnd()
+    .split(/\r?\n/)
+    .slice(-3)
+    .filter((l) => PROMPT_RE.test(l));
   return lines.length ? lines.at(-1)!.trim().slice(0, 160) : null;
 }
 
@@ -34,8 +39,9 @@ export function classify(i: {
 }): HealthState | null {
   const quiet = i.now - i.lastOutputAt;
   if (quiet < QUIET_MS) return null;
-  if (promptHint(i.text)) return "waiting";
+  // A process that uses CPU is working, whatever it printed before.
   if (i.cpuShare !== null && i.cpuShare >= IDLE_CPU) return "busy";
+  if (promptHint(i.text)) return "waiting";
   // Without a CPU reading, silence alone is not enough to call it stuck.
   if (i.cpuShare !== null && quiet >= STALL_MS) return "stalled";
   return "quiet";

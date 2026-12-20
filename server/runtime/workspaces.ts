@@ -4,6 +4,8 @@ import path from "node:path";
 import type { AgentKind, StreamEvent, Workspace, WorkspaceConfig, WorkspaceState } from "../../shared/types.ts";
 import { AGY_ARG_LIMIT } from "../agents/cli.ts";
 import { gatherHistory, learnPrompt, writeHistory } from "../agents/learn.ts";
+import { stoppedMessage } from "../agents/protocol.ts";
+import { reopenTasks } from "./board.ts";
 import { FOREVER } from "./retry.ts";
 import { checkBudget, overBudget } from "./checks.ts";
 import { enqueue, isSlash, pumpAll } from "./routing.ts";
@@ -16,6 +18,7 @@ import {
   type Runtime,
   runtimes,
   save,
+  type SessionRecord,
   setPaused,
   switchConfig,
   syncSessions,
@@ -191,22 +194,39 @@ export function resume(rt: Runtime) {
 }
 
 /** Stops one session, or every session (and pauses the workspace) when name is omitted. */
-export function stop(rt: Runtime, name?: string) {
+export function stop(rt: Runtime, name?: string, byOrchestrator = false) {
   if (!name) setPaused(rt, true);
+  const dropped: [SessionRecord, string[]][] = [];
   for (const s of rt.sessions) {
     if (name && s.name !== name) continue;
     // Canceled, never sent: kept out of the history a fresh orchestrator reads, like a dropped message.
     const queued = new Set(s.inbox.map((m) => m.id));
     for (const e of rt.log) if (queued.has(e.id)) e.unsent = true;
+    dropped.push([s, s.inbox.map((m) => m.from)]);
     s.inbox = [];
     s.retry = undefined;
     const proc = rt.procs.get(s.name);
     if (proc) {
       proc.stopped = true;
+      proc.quiet = byOrchestrator;
       killTree(proc.child);
     }
     const starting = rt.starting.get(s.name);
-    if (starting) starting.stopped = true;
+    if (starting) Object.assign(starting, { stopped: true, quiet: byOrchestrator });
+    if (s.role === "worker") reopenTasks(rt, s.name);
     touchSession(rt, s);
+  }
+  // After the loop: a stop of every session must not clear the notices it just queued.
+  if (!byOrchestrator) for (const [s, from] of dropped) tellStopped(rt, s, from);
+}
+
+/** Tells the sessions that messaged a worker the user stopped it: they would wait for its report forever. */
+export function tellStopped(rt: Runtime, s: SessionRecord, from: string[]) {
+  if (s.role !== "worker") return;
+  const text = stoppedMessage(s.name);
+  for (const n of new Set(from)) {
+    const to = rt.sessions.find((x) => x.name === n);
+    // Once: the running turn and the queue it drops often come from the same session.
+    if (to && to !== s && !to.inbox.some((m) => m.text === text)) enqueue(rt, to, "app", text);
   }
 }
