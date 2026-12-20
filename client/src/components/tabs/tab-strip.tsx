@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { Network, X } from "lucide-react";
 import { AgentMark } from "@/components/common/agent-mark";
 import { FileIcon } from "@/components/common/file-icon";
 import { api } from "@/lib/api";
@@ -9,7 +9,7 @@ import { useT } from "@/lib/prefs";
 import { closeTab, getDraft, sameTab, useDrafts, useTabs, type Tab } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 
-/** The open workspaces and files, like an editor's tabs. The cross or a middle click closes one; a dot marks unsaved edits. */
+/** The open workspaces, files and code graphs, like an editor's tabs. The cross or a middle click closes one; a dot marks unsaved edits. */
 export function TabStrip({ active }: { active?: Tab }) {
   const t = useT();
   const navigate = useNavigate();
@@ -19,7 +19,7 @@ export function TabStrip({ active }: { active?: Tab }) {
   const current = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     current.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active?.ws, active?.file]);
+  }, [active?.ws, active?.file, active?.graph]);
   // A deleted workspace's tabs drop out.
   const shown = tabs.filter((tab) => workspaces?.some((w) => w.id === tab.ws) ?? true);
   if (!shown.length) return null;
@@ -31,7 +31,7 @@ export function TabStrip({ active }: { active?: Tab }) {
     const i = shown.findIndex((x) => sameTab(x, tab));
     const next = shown[i + 1] ?? shown[i - 1];
     void (next
-      ? navigate({ to: "/w/$id", params: { id: next.ws }, search: { file: next.file } })
+      ? navigate({ to: "/w/$id", params: { id: next.ws }, search: { file: next.file, graph: next.graph } })
       : navigate({ to: "/" }));
   }
 
@@ -42,12 +42,16 @@ export function TabStrip({ active }: { active?: Tab }) {
     >
       {shown.map((tab) => {
         const w = workspaces?.find((x) => x.id === tab.ws);
-        const name = tab.file ? (tab.file.split("/").at(-1) ?? tab.file) : (w?.name ?? "");
+        const name = tab.file
+          ? (tab.file.split("/").at(-1) ?? tab.file)
+          : tab.graph
+            ? t("graph.title")
+            : (w?.name ?? "");
         const on = !!active && sameTab(tab, active);
         const dirty = !!getDraft(tab);
         return (
           <div
-            key={`${tab.ws}:${tab.file ?? ""}`}
+            key={`${tab.ws}:${tab.graph ? ":graph" : (tab.file ?? "")}`}
             className={cn(
               "group flex max-w-60 shrink-0 items-center border-r text-xs",
               on
@@ -59,8 +63,8 @@ export function TabStrip({ active }: { active?: Tab }) {
               ref={on ? current : undefined}
               to="/w/$id"
               params={{ id: tab.ws }}
-              search={{ file: tab.file }}
-              title={tab.file ? `${tab.file} · ${w?.name ?? ""}` : w?.cwd}
+              search={{ file: tab.file, graph: tab.graph }}
+              title={tab.file || tab.graph ? `${tab.file ?? name} · ${w?.name ?? ""}` : w?.cwd}
               aria-current={on ? "page" : undefined}
               onMouseDown={(e) => e.button === 1 && e.preventDefault()}
               onAuxClick={(e) => {
@@ -72,10 +76,12 @@ export function TabStrip({ active }: { active?: Tab }) {
             >
               {tab.file ? (
                 <FileIcon name={tab.file} className="size-3.5" />
+              ) : tab.graph ? (
+                <Network className="size-3.5" />
               ) : (
                 w && <AgentMark agent={w.orchestrator.agent} className="size-3.5" />
               )}
-              <span className={cn("truncate", !tab.file && "font-medium")}>{name}</span>
+              <span className={cn("truncate", !tab.file && !tab.graph && "font-medium")}>{name}</span>
               {dirty && <span className="sr-only">{t("file.unsaved")}</span>}
             </Link>
             <button

@@ -10,6 +10,7 @@ import type {
   FolderList,
   GitOp,
   GitOverview,
+  GraphNode,
   Provider,
   ProviderInput,
   SkillInfo,
@@ -75,6 +76,7 @@ export const api = {
   /** `mtime`: the file as it was opened; left out to save over a change made since. */
   saveFile: (id: string, path: string, text: string, mtime?: number) =>
     request<FileView>("PUT", `/workspaces/${id}/file`, { path, text, mtime }),
+  graph: (id: string) => request<GraphNode[]>("GET", `/workspaces/${id}/graph`),
   /** An image's own URL, for <img>. */
   rawUrl: (id: string, path: string, at: number) =>
     `/api/workspaces/${id}/raw?path=${encodeURIComponent(path)}&at=${at}`,
