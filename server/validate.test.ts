@@ -6,12 +6,16 @@ test("a provider keeps each model's own efforts and the JSON each one sends", ()
   const input = {
     name: " Local ",
     baseUrl: "http://127.0.0.1:1234/v1",
-    models: [{ id: "qwen/coder", label: "", efforts: [{ name: "deep", params: { reasoning_effort: "high", top_p: 0.9 } }] }],
+    models: [
+      { id: "qwen/coder", label: "", efforts: [{ name: "deep", params: { reasoning_effort: "high", top_p: 0.9 } }] },
+    ],
   };
   assert.deepEqual(parseProvider(input), {
     name: "Local",
     baseUrl: "http://127.0.0.1:1234/v1",
-    models: [{ id: "qwen/coder", label: "", efforts: [{ name: "deep", params: { reasoning_effort: "high", top_p: 0.9 } }] }],
+    models: [
+      { id: "qwen/coder", label: "", efforts: [{ name: "deep", params: { reasoning_effort: "high", top_p: 0.9 } }] },
+    ],
   });
   // A key left out keeps the saved one; a key sent is kept, even blank.
   assert.equal("apiKey" in parseProvider(input), false);
@@ -33,6 +37,25 @@ test("a provider with a bad URL, model, effort or duplicate is refused", () => {
   assert.equal(key(model({ id: "a b" })), "err.modelId");
   assert.equal(key(model({ efforts: [{ name: "x y", params: {} }] })), "err.effortName");
   assert.equal(key(model({ efforts: [{ name: "x", params: [] }] })), "err.effortParams");
-  assert.equal(key(model({ efforts: [{ name: "x", params: {} }, { name: "x", params: {} }] })), "err.duplicate");
-  assert.equal(key({ ...ok, models: [{ id: "m", efforts: [] }, { id: "m", efforts: [] }] }), "err.duplicate");
+  assert.equal(
+    key(
+      model({
+        efforts: [
+          { name: "x", params: {} },
+          { name: "x", params: {} },
+        ],
+      }),
+    ),
+    "err.duplicate",
+  );
+  assert.equal(
+    key({
+      ...ok,
+      models: [
+        { id: "m", efforts: [] },
+        { id: "m", efforts: [] },
+      ],
+    }),
+    "err.duplicate",
+  );
 });

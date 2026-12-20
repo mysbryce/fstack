@@ -90,109 +90,123 @@ export function SessionRail({
   ] as const;
 
   const card = (s: Session) => {
-          const selected = focus === s.name;
-          const running = s.status === "running";
-          const cfg = s.turn ?? s;
-          const alarm = running && (health[s.name]?.state === "waiting" || health[s.name]?.state === "stalled") ? health[s.name].state : null;
-          const retryAt = !running && s.retry ? s.retry.at : null;
-          const current = board.tasks.findLast((x) => x.owner === s.name && x.status !== "todo" && x.status !== "done");
-          const CurrentIcon = current ? TASK_ICON[current.status] : null;
-          return (
-            <li key={s.name} className="relative">
-              <button
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onFocus(selected ? null : s.name)}
-                className="grid w-full gap-2.5 overflow-hidden rounded-xl border bg-background p-3 text-left transition-colors outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground"
+    const selected = focus === s.name;
+    const running = s.status === "running";
+    const cfg = s.turn ?? s;
+    const alarm =
+      running && (health[s.name]?.state === "waiting" || health[s.name]?.state === "stalled")
+        ? health[s.name].state
+        : null;
+    const retryAt = !running && s.retry ? s.retry.at : null;
+    const current = board.tasks.findLast((x) => x.owner === s.name && x.status !== "todo" && x.status !== "done");
+    const CurrentIcon = current ? TASK_ICON[current.status] : null;
+    return (
+      <li key={s.name} className="relative">
+        <button
+          type="button"
+          aria-pressed={selected}
+          onClick={() => onFocus(selected ? null : s.name)}
+          className="grid w-full gap-2.5 overflow-hidden rounded-xl border bg-background p-3 text-left transition-colors outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground"
+        >
+          <span className="flex items-center gap-2.5 pr-8">
+            <AgentAvatar agent={s.agent} ringed={s.role === "orchestrator"} />
+            <span className="min-w-0">
+              <span className="block truncate text-[0.9375rem] leading-tight font-semibold">{s.name}</span>
+              <span className="text-xs text-muted-foreground">
+                {s.agent}
+                {s.role === "orchestrator" &&
+                  `, ${s.fallback ? t("rail.leadFallback", { n: s.fallback }) : t("rail.lead")}`}
+              </span>
+            </span>
+          </span>
+          <span className="flex items-center gap-2 text-xs">
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 rounded-full",
+                running
+                  ? "bg-foreground"
+                  : s.status === "error"
+                    ? "border border-foreground"
+                    : "bg-muted-foreground/40",
+              )}
+            />
+            {statusText(s, t)}
+            {alarm && <span className="font-semibold">, {t(`health.${alarm}`)}</span>}
+            {s.usage.input + s.usage.output > 0 && (
+              <span
+                className="ml-auto text-muted-foreground tabular-nums"
+                title={`${s.usage.input} / ${s.usage.output}`}
               >
-                <span className="flex items-center gap-2.5 pr-8">
-                  <AgentAvatar agent={s.agent} ringed={s.role === "orchestrator"} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[0.9375rem] leading-tight font-semibold">{s.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {s.agent}
-                      {s.role === "orchestrator" && `, ${s.fallback ? t("rail.leadFallback", { n: s.fallback }) : t("rail.lead")}`}
-                    </span>
-                  </span>
-                </span>
-                <span className="flex items-center gap-2 text-xs">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-2 rounded-full",
-                      running ? "bg-foreground" : s.status === "error" ? "border border-foreground" : "bg-muted-foreground/40",
-                    )}
-                  />
-                  {statusText(s, t)}
-                  {alarm && <span className="font-semibold">, {t(`health.${alarm}`)}</span>}
-                  {s.usage.input + s.usage.output > 0 && (
-                    <span className="ml-auto text-muted-foreground tabular-nums" title={`${s.usage.input} / ${s.usage.output}`}>
-                      {t("rail.tokens", { input: count.format(s.usage.input), output: count.format(s.usage.output) })}
-                    </span>
-                  )}
-                </span>
-                <span className="flex flex-wrap items-center gap-1.5" title={s.turn ? t("rail.thisTurnTitle") : undefined}>
-                  {s.turn && <span className="text-[0.6875rem] text-muted-foreground">{t("rail.thisTurn")}</span>}
-                  <Chips items={[cfg.model || t("rail.defaultModel"), cfg.effort]} />
-                </span>
-                {current && CurrentIcon && (
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={t("rail.current", { title: current.title })}>
-                    <CurrentIcon className="size-3.5 shrink-0" />
-                    <span className="truncate">{current.title}</span>
-                  </span>
-                )}
-                {!s.shared && s.role === "worker" && (
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <EyeOff className="size-3.5" /> {t("rail.noShared")}
-                  </span>
-                )}
-                {retryAt !== null && (
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <RotateCw className="size-3.5" /> {t("rail.retryAt", { time: time.format(retryAt) })}
-                  </span>
-                )}
-                {s.status === "error" && s.error && (
-                  <span className="line-clamp-2 rounded-lg bg-muted px-2 py-1.5 text-xs" title={s.error}>
-                    {s.error}
-                  </span>
-                )}
-                {running && (
-                  <span aria-hidden className="absolute inset-x-3 bottom-0 h-px overflow-hidden">
-                    <span className="run-line block h-full w-1/4 bg-foreground" />
-                  </span>
-                )}
-              </button>
-              {running && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute top-3 right-3 rounded-full"
-                  aria-label={t("rail.stop", { name: s.name })}
-                  title={t("rail.stop", { name: s.name })}
-                  onClick={() => onStop(s.name)}
-                >
-                  <Square />
-                </Button>
-              )}
-              {!running && s.role === "worker" && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute top-3 right-3 rounded-full text-muted-foreground"
-                  aria-label={t("rail.remove", { name: s.name })}
-                  title={t("rail.remove", { name: s.name })}
-                  onClick={() => confirm(t("rail.removeConfirm", { name: s.name })) && onRemove(s.name)}
-                >
-                  <UserMinus />
-                </Button>
-              )}
-              {s.role === "orchestrator" && !running && (s.fallback > 0 || retryAt !== null) && (
-                <Button variant="ghost" size="xs" className="mt-1 rounded-full text-muted-foreground" onClick={onUsePrimary}>
-                  {s.fallback > 0 ? <Undo2 /> : <RotateCw />} {t(s.fallback > 0 ? "rail.usePrimary" : "rail.retryNow")}
-                </Button>
-              )}
-            </li>
-          );
+                {t("rail.tokens", { input: count.format(s.usage.input), output: count.format(s.usage.output) })}
+              </span>
+            )}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5" title={s.turn ? t("rail.thisTurnTitle") : undefined}>
+            {s.turn && <span className="text-[0.6875rem] text-muted-foreground">{t("rail.thisTurn")}</span>}
+            <Chips items={[cfg.model || t("rail.defaultModel"), cfg.effort]} />
+          </span>
+          {current && CurrentIcon && (
+            <span
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title={t("rail.current", { title: current.title })}
+            >
+              <CurrentIcon className="size-3.5 shrink-0" />
+              <span className="truncate">{current.title}</span>
+            </span>
+          )}
+          {!s.shared && s.role === "worker" && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <EyeOff className="size-3.5" /> {t("rail.noShared")}
+            </span>
+          )}
+          {retryAt !== null && (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <RotateCw className="size-3.5" /> {t("rail.retryAt", { time: time.format(retryAt) })}
+            </span>
+          )}
+          {s.status === "error" && s.error && (
+            <span className="line-clamp-2 rounded-lg bg-muted px-2 py-1.5 text-xs" title={s.error}>
+              {s.error}
+            </span>
+          )}
+          {running && (
+            <span aria-hidden className="absolute inset-x-3 bottom-0 h-px overflow-hidden">
+              <span className="run-line block h-full w-1/4 bg-foreground" />
+            </span>
+          )}
+        </button>
+        {running && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-3 right-3 rounded-full"
+            aria-label={t("rail.stop", { name: s.name })}
+            title={t("rail.stop", { name: s.name })}
+            onClick={() => onStop(s.name)}
+          >
+            <Square />
+          </Button>
+        )}
+        {!running && s.role === "worker" && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-3 right-3 rounded-full text-muted-foreground"
+            aria-label={t("rail.remove", { name: s.name })}
+            title={t("rail.remove", { name: s.name })}
+            onClick={() => confirm(t("rail.removeConfirm", { name: s.name })) && onRemove(s.name)}
+          >
+            <UserMinus />
+          </Button>
+        )}
+        {s.role === "orchestrator" && !running && (s.fallback > 0 || retryAt !== null) && (
+          <Button variant="ghost" size="xs" className="mt-1 rounded-full text-muted-foreground" onClick={onUsePrimary}>
+            {s.fallback > 0 ? <Undo2 /> : <RotateCw />} {t(s.fallback > 0 ? "rail.usePrimary" : "rail.retryNow")}
+          </Button>
+        )}
+      </li>
+    );
   };
 
   return (

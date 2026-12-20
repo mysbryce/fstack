@@ -247,7 +247,16 @@ export function emit(rt: Runtime, e: StreamEvent) {
 }
 
 export function publicSession(s: SessionRecord): Session {
-  const { inbox, sharedRev: _, protocolStrikes: __, boardRev: ___, handoff: ____, teamSeen: _____, after: ______, ...rest } = s;
+  const {
+    inbox,
+    sharedRev: _,
+    protocolStrikes: __,
+    boardRev: ___,
+    handoff: ____,
+    teamSeen: _____,
+    after: ______,
+    ...rest
+  } = s;
   return { ...rest, queued: inbox.length };
 }
 

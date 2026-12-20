@@ -1,0 +1,2 @@
+# LF everywhere, as bun fmt writes it, whatever core.autocrlf says.
+* text=auto eol=lf

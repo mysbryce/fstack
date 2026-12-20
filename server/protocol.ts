@@ -242,11 +242,13 @@ export function parseDispatches(text: string): Parsed {
     if (!MEMBER_ACTIONS.includes(action)) fail(`action must be ${MEMBER_ACTIONS.join(", ")}`);
     if (agent !== undefined && action !== "reset") fail('agent goes only with action="reset"');
     else if (agent !== undefined && !AGENTS.includes(agent)) fail(`agent must be ${AGENTS.join(", ")}`);
-    if (to && members.some((m) => m.to === to)) fail(`a second <member> tag for "${to}": one action per worker per reply`);
+    if (to && members.some((m) => m.to === to))
+      fail(`a second <member> tag for "${to}": one action per worker per reply`);
     else if (to && MEMBER_ACTIONS.includes(action)) members.push({ to, action, ...(agent ? { agent } : {}) });
     return "";
   });
-  if (/<\s*\/\s*member(?![\w-])/i.test(rest)) errors.push('write <member to="NICKNAME" action="..."/> as one tag, with no </member>');
+  if (/<\s*\/\s*member(?![\w-])/i.test(rest))
+    errors.push('write <member to="NICKNAME" action="..."/> as one tag, with no </member>');
 
   if (/<\s*dispatch(?![\w-])/i.test(rest))
     errors.push("a <dispatch> tag has no matching </dispatch> (or its > is missing)");
@@ -325,7 +327,11 @@ export function transcript(log: LogEntry[], skip: Set<number>, max = 6_000): str
 
 /** What a session wrote before its last CLI conversation was closed, for the first turn of the next one. */
 export function handoffBlock(note: string): string {
-  return ["[your handoff note from your previous CLI conversation, which was closed to keep turns small]", note, "[end of handoff note]"].join("\n");
+  return [
+    "[your handoff note from your previous CLI conversation, which was closed to keep turns small]",
+    note,
+    "[end of handoff note]",
+  ].join("\n");
 }
 
 /** Every worker as the orchestrator reads it: so a new conversation knows the team, and any can see who is free or failing. */
@@ -348,7 +354,9 @@ export function teamBlock(workers: Session[], board: Board): string {
       ...(task ? [`task: ${task.title}`] : []),
     ].join("; ");
   });
-  return ["[team, as of the start of this turn. It replaces any earlier version.]", ...lines, "[end of team]"].join("\n");
+  return ["[team, as of the start of this turn. It replaces any earlier version.]", ...lines, "[end of team]"].join(
+    "\n",
+  );
 }
 
 /** The board as the orchestrator reads it. */
@@ -435,7 +443,9 @@ export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: s
     "- Workers can message each other, but only you can start sessions.",
     "- A [team] block lists every worker with its CLI, settings, state and current task. You get it at the start of a new conversation and whenever a worker is started, removed, fails or changes settings. Give related work to an idle worker that already knows that code before starting a new one.",
     ...(ws.maxWorkers > 0
-      ? [`- The team holds at most ${ws.maxWorkers} workers at a time. Past that, a dispatch that starts a new one is refused: reuse or remove one.`]
+      ? [
+          `- The team holds at most ${ws.maxWorkers} workers at a time. Past that, a dispatch that starts a new one is refused: reuse or remove one.`,
+        ]
       : []),
     "",
     "Managing workers, with one tag per worker, outside dispatch blocks:",

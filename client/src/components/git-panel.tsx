@@ -70,7 +70,9 @@ export function GitPanel({
     // Even a failed merge or pull can change the folder.
     onSettled: () =>
       Promise.all(
-        ["git", "changes", "tree", "diff", "file"].map((k) => queryClient.invalidateQueries({ queryKey: [k, workspaceId] })),
+        ["git", "changes", "tree", "diff", "file"].map((k) =>
+          queryClient.invalidateQueries({ queryKey: [k, workspaceId] }),
+        ),
       ),
   });
   const act = (o: GitOp) => op.mutate(o);
@@ -85,10 +87,19 @@ export function GitPanel({
     return (
       <div className="grid gap-3 px-4">
         <p className="text-sm text-muted-foreground">{t("files.norepo")}</p>
-        <Button size="sm" className="justify-self-start rounded-full" disabled={op.isPending} onClick={() => act({ op: "init" })}>
+        <Button
+          size="sm"
+          className="justify-self-start rounded-full"
+          disabled={op.isPending}
+          onClick={() => act({ op: "init" })}
+        >
           {t("git.init")}
         </Button>
-        {op.error && <p role="alert" className="text-xs">{op.error.message}</p>}
+        {op.error && (
+          <p role="alert" className="text-xs">
+            {op.error.message}
+          </p>
+        )}
       </div>
     );
 
@@ -111,7 +122,11 @@ export function GitPanel({
             </span>
           )}
         </Button>
-        <SyncButton label={t("git.fetch")} disabled={op.isPending || !o.remotes.length} onClick={() => act({ op: "fetch" })}>
+        <SyncButton
+          label={t("git.fetch")}
+          disabled={op.isPending || !o.remotes.length}
+          onClick={() => act({ op: "fetch" })}
+        >
           <RefreshCw className={cn(op.isPending && op.variables?.op === "fetch" && "animate-spin")} />
         </SyncButton>
         <SyncButton label={t("git.pull")} disabled={op.isPending || !o.upstream} onClick={() => act({ op: "pull" })}>
@@ -212,10 +227,20 @@ export function GitPanel({
               >
                 {s.subject}
               </button>
-              <Button variant="ghost" size="xs" disabled={op.isPending} onClick={() => act({ op: "stashPop", ref: s.ref })}>
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={op.isPending}
+                onClick={() => act({ op: "stashPop", ref: s.ref })}
+              >
                 {t("git.stashPop")}
               </Button>
-              <Button variant="ghost" size="xs" disabled={op.isPending} onClick={() => act({ op: "stashApply", ref: s.ref })}>
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={op.isPending}
+                onClick={() => act({ op: "stashApply", ref: s.ref })}
+              >
                 {t("git.stashApply")}
               </Button>
               <Button
@@ -273,7 +298,9 @@ export function GitPanel({
                   </ContextMenuItem>
                   <ContextMenuItem
                     variant="destructive"
-                    onSelect={() => confirm(t("git.revertConfirm", { subject: c.subject })) && act({ op: "revert", sha: c.sha })}
+                    onSelect={() =>
+                      confirm(t("git.revertConfirm", { subject: c.subject })) && act({ op: "revert", sha: c.sha })
+                    }
                   >
                     <Undo2 /> {t("git.revert")}
                   </ContextMenuItem>
@@ -301,10 +328,29 @@ export function GitPanel({
 }
 
 function SyncButton({ label, ...props }: ComponentProps<typeof Button> & { label: string }) {
-  return <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label={label} title={label} {...props} />;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-8 shrink-0 rounded-full"
+      aria-label={label}
+      title={label}
+      {...props}
+    />
+  );
 }
 
-function Section({ title, count, open, children }: { title: string; count: number; open: boolean; children: ReactNode }) {
+function Section({
+  title,
+  count,
+  open,
+  children,
+}: {
+  title: string;
+  count: number;
+  open: boolean;
+  children: ReactNode;
+}) {
   return (
     <details open={open} className="group grid gap-1.5">
       <summary className="flex cursor-pointer items-center gap-1.5 px-4 text-xs font-medium text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">

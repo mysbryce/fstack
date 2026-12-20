@@ -45,7 +45,13 @@ export function BranchesDialog({
       </span>
       {!b.current && (
         <>
-          <Button size="xs" variant="outline" className="rounded-full" disabled={pending} onClick={() => act({ op: "switch", branch: b.name })}>
+          <Button
+            size="xs"
+            variant="outline"
+            className="rounded-full"
+            disabled={pending}
+            onClick={() => act({ op: "switch", branch: b.name })}
+          >
             {t("git.switch")}
           </Button>
           <Button
@@ -118,7 +124,13 @@ export function BranchesDialog({
             setName("");
           }}
         >
-          <Input aria-label={t("git.newBranch")} placeholder={t("git.newBranchPh")} value={name} onChange={(e) => setName(e.target.value)} className="font-mono text-xs" />
+          <Input
+            aria-label={t("git.newBranch")}
+            placeholder={t("git.newBranchPh")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="font-mono text-xs"
+          />
           <Button type="submit" size="sm" className="shrink-0 rounded-full" disabled={pending || !name.trim()}>
             <GitBranchPlus /> {t("git.newBranch")}
           </Button>
@@ -179,7 +191,9 @@ export function ShowDialog({
                     "px-3 whitespace-pre",
                     l.startsWith("diff --git") && "mt-2 border-t pt-2 font-semibold",
                     l.startsWith("+") && !l.startsWith("+++") && "bg-foreground/10",
-                    l.startsWith("-") && !l.startsWith("---") && "text-muted-foreground line-through decoration-foreground/30",
+                    l.startsWith("-") &&
+                      !l.startsWith("---") &&
+                      "text-muted-foreground line-through decoration-foreground/30",
                     l.startsWith("@@") && "text-muted-foreground",
                   )}
                 >

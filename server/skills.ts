@@ -23,7 +23,10 @@ function bundled(): { name: string; description: string }[] {
   if (!existsSync(SKILLS_DIR)) return [];
   return readdirSync(SKILLS_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(path.join(SKILLS_DIR, d.name, "SKILL.md")))
-    .map((d) => ({ name: d.name, description: frontmatter(path.join(SKILLS_DIR, d.name, "SKILL.md")).description ?? "" }));
+    .map((d) => ({
+      name: d.name,
+      description: frontmatter(path.join(SKILLS_DIR, d.name, "SKILL.md")).description ?? "",
+    }));
 }
 
 function info(cwd: string, skill: { name: string; description: string }): SkillInfo {

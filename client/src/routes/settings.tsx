@@ -122,19 +122,19 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
         </Link>
         <h1 className="px-6 pb-3 text-lg font-semibold tracking-tight">{t("prefs.title")}</h1>
         <div className="grid gap-0.5 px-3">
-            {SETTINGS_TABS.map((x) => {
-              const Icon = TAB_ICON[x];
-              return (
-                <Link
-                  key={x}
-                  to="/settings/$tab"
-                  params={{ tab: x }}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[status=active]:bg-background data-[status=active]:font-medium data-[status=active]:text-foreground data-[status=active]:shadow-sm data-[status=active]:ring-1 data-[status=active]:ring-border"
-                >
-                  <Icon className="size-4" /> {t(`prefs.${x}`)}
-                </Link>
-              );
-            })}
+          {SETTINGS_TABS.map((x) => {
+            const Icon = TAB_ICON[x];
+            return (
+              <Link
+                key={x}
+                to="/settings/$tab"
+                params={{ tab: x }}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[status=active]:bg-background data-[status=active]:font-medium data-[status=active]:text-foreground data-[status=active]:shadow-sm data-[status=active]:ring-1 data-[status=active]:ring-border"
+              >
+                <Icon className="size-4" /> {t(`prefs.${x}`)}
+              </Link>
+            );
+          })}
         </div>
         <p className="mt-auto p-6 text-xs text-muted-foreground">{t("prefs.desc")}</p>
       </nav>

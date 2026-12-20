@@ -26,7 +26,12 @@ export function promptHint(text: string): string | null {
   return lines.length ? lines.at(-1)!.trim().slice(0, 160) : null;
 }
 
-export function classify(i: { now: number; lastOutputAt: number; cpuShare: number | null; text: string }): HealthState | null {
+export function classify(i: {
+  now: number;
+  lastOutputAt: number;
+  cpuShare: number | null;
+  text: string;
+}): HealthState | null {
   const quiet = i.now - i.lastOutputAt;
   if (quiet < QUIET_MS) return null;
   if (promptHint(i.text)) return "waiting";
@@ -87,7 +92,13 @@ export function parsePs(out: string): Proc[] {
     const [days, clock] = m[3].includes("-") ? m[3].split("-") : ["0", m[3]];
     const cpu = clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) + Number(days) * 86_400;
     const cmd = m[4].trim();
-    procs.push({ pid: Number(m[1]), ppid: Number(m[2]), name: path.basename(cmd.split(" ")[0]), cmd: cmd.slice(0, 300), cpu });
+    procs.push({
+      pid: Number(m[1]),
+      ppid: Number(m[2]),
+      name: path.basename(cmd.split(" ")[0]),
+      cmd: cmd.slice(0, 300),
+      cpu,
+    });
   }
   return procs;
 }

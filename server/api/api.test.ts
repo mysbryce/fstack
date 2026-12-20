@@ -12,8 +12,17 @@ const tool = (cwd: string, name: string, permission: "read" | "edit" | "full" = 
 
 test("the edit level runs only plain commands that start with an allowed prefix", () => {
   const allow = ["npm test", "git status"];
-  for (const ok of ["npm test", "npm test -- --watch", "git status -s"]) assert.equal(allowedCommand(ok, allow), true, ok);
-  for (const no of ["npm testing", "rm -rf x", "npm test; rm x", "npm test | tee x", "npm test > x", "git status\nrm x", "npm test $(rm x)"]) {
+  for (const ok of ["npm test", "npm test -- --watch", "git status -s"])
+    assert.equal(allowedCommand(ok, allow), true, ok);
+  for (const no of [
+    "npm testing",
+    "rm -rf x",
+    "npm test; rm x",
+    "npm test | tee x",
+    "npm test > x",
+    "git status\nrm x",
+    "npm test $(rm x)",
+  ]) {
     assert.equal(allowedCommand(no, allow), false, no);
   }
 });
@@ -39,10 +48,26 @@ test("edit matches on \\n endings and keeps a CRLF file CRLF", async () => {
   const cwd = tmp();
   writeFileSync(path.join(cwd, "f.txt"), "a\r\nb\r\nc\r\nb2\r\n");
   const edit = tool(cwd, "edit");
-  await edit.run({ path: "f.txt", edits: [{ oldText: "b\nc", newText: "B\nC" }, { oldText: "a", newText: "A" }] });
+  await edit.run({
+    path: "f.txt",
+    edits: [
+      { oldText: "b\nc", newText: "B\nC" },
+      { oldText: "a", newText: "A" },
+    ],
+  });
   assert.equal(readFileSync(path.join(cwd, "f.txt"), "utf8"), "A\r\nB\r\nC\r\nb2\r\n");
   assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "\n", newText: "x" }] }), /more than once/);
-  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "A\nB", newText: "x" }, { oldText: "B\nC", newText: "y" }] }), /overlap/);
+  assert.throws(
+    () =>
+      edit.run({
+        path: "f.txt",
+        edits: [
+          { oldText: "A\nB", newText: "x" },
+          { oldText: "B\nC", newText: "y" },
+        ],
+      }),
+    /overlap/,
+  );
   assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "zzz", newText: "x" }] }), /not in f.txt/);
 });
 
@@ -50,15 +75,23 @@ test("read, grep, find and ls work on a folder that is not a git repo", async ()
   const cwd = tmp();
   await tool(cwd, "write").run({ path: "src/a.ts", content: "one\ntwo\nthree\n" });
   await tool(cwd, "write").run({ path: "src/b.md", content: "two words\n" });
-  assert.equal(await tool(cwd, "read").run({ path: "src/a.ts", offset: 2, limit: 1 }), "two\n\n[lines 2-2 of 4; offset=3 reads on]");
+  assert.equal(
+    await tool(cwd, "read").run({ path: "src/a.ts", offset: 2, limit: 1 }),
+    "two\n\n[lines 2-2 of 4; offset=3 reads on]",
+  );
   assert.equal(await tool(cwd, "grep").run({ pattern: "two", glob: "*.ts" }), "src/a.ts:2: two");
-  assert.equal(await tool(cwd, "grep").run({ pattern: "TWO", ignoreCase: true, path: "src/b.md" }), "src/b.md:1: two words");
+  assert.equal(
+    await tool(cwd, "grep").run({ pattern: "TWO", ignoreCase: true, path: "src/b.md" }),
+    "src/b.md:1: two words",
+  );
   assert.equal(await tool(cwd, "find").run({ pattern: "*.md" }), "src/b.md");
   assert.equal(await tool(cwd, "ls").run({ path: "." }), "src/");
 });
 
 /** A provider that answers each request with the next script entry: SSE chunks, or a status with a body. */
-function mockProvider(script: ({ chunks: object[] } | { status: number; body: object; headers?: Record<string, string> })[]) {
+function mockProvider(
+  script: ({ chunks: object[] } | { status: number; body: object; headers?: Record<string, string> })[],
+) {
   const requests: { body: any; auth?: string }[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -78,7 +111,15 @@ function mockProvider(script: ({ chunks: object[] } | { status: number; body: ob
 async function run(turn: Partial<ApiTurn>, cwd: string, dir: string, baseUrl: string, params = {}) {
   const events: ApiEvent[] = [];
   const target = { id: "p/m", baseUrl, apiKey: "k", model: "m", params };
-  const full: ApiTurn = { model: "p/m", effort: "", permission: "edit", allow: [], resumeId: null, prompt: "go", ...turn };
+  const full: ApiTurn = {
+    model: "p/m",
+    effort: "",
+    permission: "edit",
+    allow: [],
+    resumeId: null,
+    prompt: "go",
+    ...turn,
+  };
   await runAgent(full, cwd, target, (e) => events.push(e), dir);
   return events;
 }
@@ -87,7 +128,9 @@ test("the agent runs a streamed tool call, sends its result back and ends on the
   const cwd = tmp();
   const dir = tmp();
   const call = (args: string, head = {}, name?: string) => ({
-    choices: [{ delta: { tool_calls: [{ index: 0, ...head, function: { ...(name ? { name } : {}), arguments: args } }] } }],
+    choices: [
+      { delta: { tool_calls: [{ index: 0, ...head, function: { ...(name ? { name } : {}), arguments: args } }] } },
+    ],
   });
   const p = mockProvider([
     { chunks: [call('{"path":"out.txt",', { id: "c1", type: "function" }, "write"), call('"content":"hi"}')] },
@@ -96,7 +139,10 @@ test("the agent runs a streamed tool call, sends its result back and ends on the
         { choices: [{ delta: { reasoning_content: "thinking" } }] },
         { choices: [{ delta: { content: "do" } }] },
         { choices: [{ delta: { content: "ne" } }] },
-        { choices: [], usage: { prompt_tokens: 10, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 4 } } },
+        {
+          choices: [],
+          usage: { prompt_tokens: 10, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 4 } },
+        },
       ],
     },
     { chunks: [{ choices: [{ delta: { content: "again" } }] }] },
@@ -126,7 +172,9 @@ test("the agent runs a streamed tool call, sends its result back and ends on the
     assert.equal("stream_options" in first.body, false);
     assert.equal(first.body.messages[0].role, "system");
     assert.deepEqual(first.body.messages.slice(1), [{ role: "user", content: "go" }]);
-    assert.deepEqual(second.body.messages.slice(-1), [{ role: "tool", tool_call_id: "c1", content: "wrote 2 bytes to out.txt" }]);
+    assert.deepEqual(second.body.messages.slice(-1), [
+      { role: "tool", tool_call_id: "c1", content: "wrote 2 bytes to out.txt" },
+    ]);
 
     // Resuming sends the earlier conversation first.
     await run({ resumeId: session.id, prompt: "more" }, cwd, dir, p.baseUrl);
@@ -138,10 +186,16 @@ test("the agent runs a streamed tool call, sends its result back and ends on the
 });
 
 test("a provider error ends the turn with its status, so the retry rules can read it", async () => {
-  const p = mockProvider([{ status: 429, body: { error: { message: "Rate limit reached" } }, headers: { "retry-after": "7" } }]);
+  const p = mockProvider([
+    { status: 429, body: { error: { message: "Rate limit reached" } }, headers: { "retry-after": "7" } },
+  ]);
   try {
     const events = await run({}, tmp(), tmp(), p.baseUrl);
-    assert.deepEqual(events.at(-1), { type: "done", text: "", error: "HTTP 429 Too Many Requests: Rate limit reached (retry-after: 7)" });
+    assert.deepEqual(events.at(-1), {
+      type: "done",
+      text: "",
+      error: "HTTP 429 Too Many Requests: Rate limit reached (retry-after: 7)",
+    });
   } finally {
     p.close();
   }
@@ -154,7 +208,19 @@ test("read shows an image to the model, and a model that refuses images gets not
   const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
   writeFileSync(path.join(cwd, "a.png"), png);
   const read = (id: string) => ({
-    chunks: [{ choices: [{ delta: { tool_calls: [{ index: 0, id, type: "function", function: { name: "read", arguments: '{"path":"a.png"}' } }] } }] }],
+    chunks: [
+      {
+        choices: [
+          {
+            delta: {
+              tool_calls: [
+                { index: 0, id, type: "function", function: { name: "read", arguments: '{"path":"a.png"}' } },
+              ],
+            },
+          },
+        ],
+      },
+    ],
   });
   const p = mockProvider([
     read("c1"),
@@ -172,10 +238,20 @@ test("read shows an image to the model, and a model that refuses images gets not
       { type: "image_url", image_url: { url: `data:image/png;base64,${png.toString("base64")}` } },
     ]);
     const retried = p.requests[2].body.messages;
-    assert.equal(retried.some((m: { content: unknown }) => Array.isArray(m.content)), false);
-    assert.equal(retried.at(-1).content, "a.png: image, 1 KB, shown below\n(image left out: this model does not take images)");
+    assert.equal(
+      retried.some((m: { content: unknown }) => Array.isArray(m.content)),
+      false,
+    );
+    assert.equal(
+      retried.at(-1).content,
+      "a.png: image, 1 KB, shown below\n(image left out: this model does not take images)",
+    );
     const last = p.requests[3].body.messages;
-    assert.deepEqual(last.at(-1), { role: "tool", tool_call_id: "c2", content: "a.png: image, 1 KB (image left out: this model does not take images)" });
+    assert.deepEqual(last.at(-1), {
+      role: "tool",
+      tool_call_id: "c2",
+      content: "a.png: image, 1 KB (image left out: this model does not take images)",
+    });
   } finally {
     p.close();
   }

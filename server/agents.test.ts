@@ -5,7 +5,13 @@ import type { Usage } from "../shared/types.ts";
 import { agyModels, buildCommand, createParser } from "./agents.ts";
 
 function collect(agent: "claude" | "codex" | "agy", events: unknown[]) {
-  const out = { text: "", thinking: "", activity: [] as string[], usage: [] as Usage[], done: null as null | { text: string; error?: string } };
+  const out = {
+    text: "",
+    thinking: "",
+    activity: [] as string[],
+    usage: [] as Usage[],
+    done: null as null | { text: string; error?: string },
+  };
   const parse = createParser(agent, {
     sessionId: () => {},
     append: (t) => (out.text += t),
@@ -24,10 +30,22 @@ test("claude: streamed text is not appended twice when the full message arrives"
     delta({ type: "thinking_delta", thinking: "Let me check." }),
     delta({ type: "text_delta", text: "Hel" }),
     delta({ type: "text_delta", text: "lo" }),
-    { type: "assistant", message: { content: [{ type: "text", text: "Hello" }, { type: "tool_use", name: "Read", input: { file_path: "a.ts" } }] } },
+    {
+      type: "assistant",
+      message: {
+        content: [
+          { type: "text", text: "Hello" },
+          { type: "tool_use", name: "Read", input: { file_path: "a.ts" } },
+        ],
+      },
+    },
     // A later message that arrived without deltas still shows.
     { type: "assistant", message: { content: [{ type: "text", text: "Done" }] } },
-    { type: "result", result: "Done", usage: { input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 100, output_tokens: 7 } },
+    {
+      type: "result",
+      result: "Done",
+      usage: { input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 100, output_tokens: 7 },
+    },
   ]);
   assert.equal(out.text, "Hello\n\nDone\n\n");
   assert.equal(out.thinking, "Let me check.");
@@ -50,7 +68,14 @@ test("codex: reasoning items become thinking and usage is read from turn.complet
 test("agy: usage comes with the result", () => {
   const out = collect("agy", [
     { event: "step_update", step_update: { step_type: "agent_response", text_delta: "391" } },
-    { event: "result", result: { status: "SUCCESS", response: "391", usage: { input_tokens: 10894, output_tokens: 161, cache_read_tokens: 0 } } },
+    {
+      event: "result",
+      result: {
+        status: "SUCCESS",
+        response: "391",
+        usage: { input_tokens: 10894, output_tokens: 161, cache_read_tokens: 0 },
+      },
+    },
   ]);
   assert.equal(out.text, "391");
   assert.deepEqual(out.usage, [{ input: 10894, cached: 0, output: 161 }]);
@@ -66,9 +91,16 @@ test("allowed commands reach claude and agy at the edit level only", () => {
   const spec = { model: "", effort: "", allow: ["npm test", "git status"], resumeId: null, prompt: "hi" };
   const claude = buildCommand({ ...spec, agent: "claude", permission: "edit" }, () => "").args;
   const at = claude.indexOf("--allowedTools");
-  assert.deepEqual(claude.slice(at + 1, at + 5), ["Bash(npm test:*)", "PowerShell(npm test:*)", "Bash(git status:*)", "PowerShell(git status:*)"]);
+  assert.deepEqual(claude.slice(at + 1, at + 5), [
+    "Bash(npm test:*)",
+    "PowerShell(npm test:*)",
+    "Bash(git status:*)",
+    "PowerShell(git status:*)",
+  ]);
   const agy = buildCommand({ ...spec, agent: "agy", permission: "edit" }, () => "").args;
-  assert.deepEqual(JSON.parse(agy[agy.indexOf("--settings") + 1]), { permissions: { allow: ["command(npm test)", "command(git status)"] } });
+  assert.deepEqual(JSON.parse(agy[agy.indexOf("--settings") + 1]), {
+    permissions: { allow: ["command(npm test)", "command(git status)"] },
+  });
   // Read only stays read only, and full needs no list.
   for (const permission of ["read", "full"] as const) {
     assert.ok(!buildCommand({ ...spec, agent: "claude", permission }, () => "").args.includes("--allowedTools"));

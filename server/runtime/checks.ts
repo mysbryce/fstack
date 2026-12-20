@@ -19,9 +19,15 @@ export function checkBudget(rt: Runtime) {
 }
 
 /** Checks of a reply's blocks that need the workspace: who may message whom, and with which settings. */
-export function checkMembers(rt: Runtime, from: SessionRecord, members: MemberAction[], dispatches: Dispatch[]): string[] {
+export function checkMembers(
+  rt: Runtime,
+  from: SessionRecord,
+  members: MemberAction[],
+  dispatches: Dispatch[],
+): string[] {
   if (!members.length) return [];
-  if (from.role !== "orchestrator") return ["only the orchestrator can stop, reset or remove a worker: ask the orchestrator"];
+  if (from.role !== "orchestrator")
+    return ["only the orchestrator can stop, reset or remove a worker: ask the orchestrator"];
   const errors: string[] = [];
   for (const m of members) {
     const fail = (why: string) => void errors.push(`<member to="${m.to}">: ${why}`);
@@ -43,7 +49,12 @@ export function checkMembers(rt: Runtime, from: SessionRecord, members: MemberAc
 export const nextAgent = (s: SessionRecord | undefined) =>
   s?.after?.action === "reset" ? (s.after.agent ?? s.agent) : s?.agent;
 
-export function checkDispatches(rt: Runtime, from: SessionRecord, dispatches: Dispatch[], members: MemberAction[] = []): string[] {
+export function checkDispatches(
+  rt: Runtime,
+  from: SessionRecord,
+  dispatches: Dispatch[],
+  members: MemberAction[] = [],
+): string[] {
   const errors: string[] = [];
   const catalog = catalogNow();
   for (const d of dispatches) {
@@ -63,7 +74,8 @@ export function checkDispatches(rt: Runtime, from: SessionRecord, dispatches: Di
     // A reset in the same reply moves the worker first.
     const reset = members.find((m) => m.to === d.to && m.action === "reset");
     const existing = (target && (reset?.agent ?? nextAgent(target))) ?? fixed?.agent;
-    if (!existing && !d.agent) fail(`a new session needs one of ${rt.workspace.agents.map((a) => `agent="${a}"`).join(", ")}`);
+    if (!existing && !d.agent)
+      fail(`a new session needs one of ${rt.workspace.agents.map((a) => `agent="${a}"`).join(", ")}`);
     if (existing && d.agent && d.agent !== existing) {
       fail(`"${d.to}" runs on ${existing}: leave agent out, or start a ${d.agent} session under a new nickname`);
     }

@@ -2,7 +2,14 @@ import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Folder, FolderOpen, House } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
@@ -36,7 +43,15 @@ export function FolderPicker({ value, onPick }: { value: string; onPick: (path: 
   );
 }
 
-function FolderDialog({ start, onClose, onPick }: { start: string; onClose: () => void; onPick: (path: string) => void }) {
+function FolderDialog({
+  start,
+  onClose,
+  onPick,
+}: {
+  start: string;
+  onClose: () => void;
+  onPick: (path: string) => void;
+}) {
   const t = useT();
   const [dir, setDir] = useState(start);
   const [draft, setDraft] = useState<string | null>(null);

@@ -43,7 +43,8 @@ export async function overview(cwd: string): Promise<GitOverview> {
   const top = await git(cwd, ["rev-parse", "--show-toplevel"]);
   if (top.missing) return empty("nogit");
   if (top.code !== 0) return empty("norepo");
-  const fmt = "%(refname)%00%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)%00%(HEAD)%00%(subject)";
+  const fmt =
+    "%(refname)%00%(refname:short)%00%(objectname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)%00%(HEAD)%00%(subject)";
   const [sym, head, refs, log, stash, merge, remotes] = await Promise.all([
     git(cwd, ["symbolic-ref", "--short", "-q", "HEAD"]),
     git(cwd, ["rev-parse", "--short", "-q", "--verify", "HEAD"]),
@@ -72,7 +73,13 @@ export async function overview(cwd: string): Promise<GitOverview> {
   }
   const branch = sym.code === 0 ? sym.out.trim() : null;
   const mine = branches.find((b) => !b.remote && b.name === branch);
-  const records = (r: Run) => (r.code === 0 ? r.out.split("\x1e").map((x) => x.replace(/^\n/, "")).filter(Boolean) : []);
+  const records = (r: Run) =>
+    r.code === 0
+      ? r.out
+          .split("\x1e")
+          .map((x) => x.replace(/^\n/, ""))
+          .filter(Boolean)
+      : [];
   return {
     state: "ok",
     branch,
@@ -82,7 +89,10 @@ export async function overview(cwd: string): Promise<GitOverview> {
     behind: mine?.behind ?? 0,
     merging: merge.code === 0,
     branches,
-    remotes: remotes.out.split("\n").map((x) => x.trim()).filter(Boolean),
+    remotes: remotes.out
+      .split("\n")
+      .map((x) => x.trim())
+      .filter(Boolean),
     stashes: records(stash).map((x) => {
       const [ref, subject] = x.split("\0");
       return { ref, subject: subject ?? "" };
@@ -101,9 +111,14 @@ const STASH = /^stash@\{\d+\}$/;
 export async function show(cwd: string, ref: string): Promise<{ text: string; truncated: boolean }> {
   const flags = ["--no-ext-diff", "--no-textconv", "--no-color", "-M"];
   let r: Run;
-  if (STASH.test(ref)) r = await git(cwd, ["stash", "show", ...flags, "--include-untracked", "--stat", "--patch", ref], MAX_SHOW);
+  if (STASH.test(ref))
+    r = await git(cwd, ["stash", "show", ...flags, "--include-untracked", "--stat", "--patch", ref], MAX_SHOW);
   else if (SHA.test(ref))
-    r = await git(cwd, ["show", ...flags, "--stat", "--patch", "--format=%H%nAuthor: %an <%ae>%nDate: %aD%n%n%B", ref, "--"], MAX_SHOW);
+    r = await git(
+      cwd,
+      ["show", ...flags, "--stat", "--patch", "--format=%H%nAuthor: %an <%ae>%nDate: %aD%n%n%B", ref, "--"],
+      MAX_SHOW,
+    );
   else throw new GitError("err.gitRef", { ref });
   if (r.code !== 0) throw failed(r);
   return { text: r.out, truncated: !!r.cut };
@@ -169,7 +184,12 @@ export function parseOp(b: any): GitOp {
     case "merge":
       return { op, branch: text(b.branch, 300) };
     case "branch":
-      return { op, name: text(b.name, 300), from: b.from === undefined ? undefined : text(b.from, 300), switch: b.switch === true };
+      return {
+        op,
+        name: text(b.name, 300),
+        from: b.from === undefined ? undefined : text(b.from, 300),
+        switch: b.switch === true,
+      };
     case "deleteBranch":
       return { op, branch: text(b.branch, 300), force: b.force === true };
     case "renameBranch":
@@ -227,7 +247,12 @@ export async function runOp(cwd: string, op: GitOp, busy: boolean): Promise<void
         const all = [...new Set(picked.flat().flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))];
         for (const part of chunks(all))
           // Before the first commit there is no HEAD to restore from: take the files out of the index instead.
-          await run(cwd, o.head ? [...lit, "restore", "--staged", "--", ...part] : [...lit, "rm", "--cached", "-r", "-q", "--", ...part]);
+          await run(
+            cwd,
+            o.head
+              ? [...lit, "restore", "--staged", "--", ...part]
+              : [...lit, "rm", "--cached", "-r", "-q", "--", ...part],
+          );
         return;
       }
       for (const f of picked.flat()) {
@@ -250,7 +275,12 @@ export async function runOp(cwd: string, op: GitOp, busy: boolean): Promise<void
       const message = op.message.trim();
       if (!message && !op.amend) throw new GitError("err.gitMessage");
       if (op.all) await run(cwd, [...lit, "add", "-A", "--", "."]);
-      await run(cwd, ["commit", "-q", ...(op.amend ? ["--amend"] : []), ...(message ? ["-m", message] : ["--no-edit"])]);
+      await run(cwd, [
+        "commit",
+        "-q",
+        ...(op.amend ? ["--amend"] : []),
+        ...(message ? ["-m", message] : ["--no-edit"]),
+      ]);
       return;
     }
     case "switch": {
@@ -271,7 +301,10 @@ export async function runOp(cwd: string, op: GitOp, busy: boolean): Promise<void
       const name = await newName(cwd, op.name);
       if (local(name)) throw new GitError("err.gitExists", { name });
       const from = op.from ? (SHA.test(op.from) ? op.from : anyBranch(op.from).name) : undefined;
-      await run(cwd, op.switch ? ["switch", "-q", "-c", name, ...(from ? [from] : [])] : ["branch", name, ...(from ? [from] : [])]);
+      await run(
+        cwd,
+        op.switch ? ["switch", "-q", "-c", name, ...(from ? [from] : [])] : ["branch", name, ...(from ? [from] : [])],
+      );
       return;
     }
     case "deleteBranch": {
@@ -319,7 +352,12 @@ export async function runOp(cwd: string, op: GitOp, busy: boolean): Promise<void
       return;
     }
     case "stash":
-      await run(cwd, ["stash", "push", "--include-untracked", ...(op.message?.trim() ? ["-m", op.message.trim()] : [])]);
+      await run(cwd, [
+        "stash",
+        "push",
+        "--include-untracked",
+        ...(op.message?.trim() ? ["-m", op.message.trim()] : []),
+      ]);
       return;
     case "stashApply":
     case "stashPop":

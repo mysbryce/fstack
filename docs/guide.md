@@ -67,12 +67,12 @@ When anything is wrong, none of that reply's blocks are delivered and the shared
 
 Failures are sorted by what retrying can fix:
 
-| Kind | Examples | What happens |
-| --- | --- | --- |
-| transient | overloaded, 5xx, network reset | Retried on the same CLI after about 10 s, then 30 s |
-| unknown | the CLI exited with no recognizable reason | Retried once after about 10 s |
-| quota | usage limit, 429 | Retried in place only when the limit lifts within 2 minutes |
-| fatal | unknown model, not logged in, CLI not installed | Never retried as is |
+| Kind      | Examples                                        | What happens                                                |
+| --------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| transient | overloaded, 5xx, network reset                  | Retried on the same CLI after about 10 s, then 30 s         |
+| unknown   | the CLI exited with no recognizable reason      | Retried once after about 10 s                               |
+| quota     | usage limit, 429                                | Retried in place only when the limit lifts within 2 minutes |
+| fatal     | unknown model, not logged in, CLI not installed | Never retried as is                                         |
 
 Waits have ±20% jitter, so sessions that failed together do not retry together.
 
@@ -92,12 +92,12 @@ A worker that still fails is reported to whoever messaged it, with the kind of f
 
 There is no timeout: tests and builds may run for a long time. Instead, when a running CLI has printed no text, reasoning or tool call for 45 seconds, the app checks it every 15 seconds. It reads the CLI's process tree (`Get-CimInstance Win32_Process` on Windows, `ps` elsewhere), measures its CPU use and scans its latest plain output. Heartbeats such as claude's `tool_progress` do not count as output.
 
-| State | Meaning |
-| --- | --- |
-| Quiet | Silent; CPU not measured yet |
-| Working in background | Silent but its processes use CPU, such as a test run |
-| Waiting for input | Its last output looks like a prompt (y/n, press Enter, sign in). Nobody can answer it in this mode |
-| May be stuck | Silent for 4 minutes with almost no CPU |
+| State                 | Meaning                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| Quiet                 | Silent; CPU not measured yet                                                                       |
+| Working in background | Silent but its processes use CPU, such as a test run                                               |
+| Waiting for input     | Its last output looks like a prompt (y/n, press Enter, sign in). Nobody can answer it in this mode |
+| May be stuck          | Silent for 4 minutes with almost no CPU                                                            |
 
 The state shows on the session's card, with the process list, CPU share and latest output. Waiting and may-be-stuck also add a note to the feed once per turn. Stopping the turn stays your call. A model that thinks for minutes without streaming can look stuck; only `codex` does that today.
 
@@ -262,11 +262,11 @@ All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.
 
 ## Permissions
 
-| Level | claude | codex | agy | api |
-|---|---|---|---|---|
-| Read only | default mode | `sandbox_mode=read-only` | `--mode plan` | read, grep, find, ls |
-| Edit files | `--permission-mode acceptEdits` | `sandbox_mode=workspace-write` | `--mode accept-edits` | adds write, edit, and shell for allowed commands |
-| Full | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` | adds shell; paths may leave the folder |
+| Level      | claude                           | codex                                        | agy                              | api                                              |
+| ---------- | -------------------------------- | -------------------------------------------- | -------------------------------- | ------------------------------------------------ |
+| Read only  | default mode                     | `sandbox_mode=read-only`                     | `--mode plan`                    | read, grep, find, ls                             |
+| Edit files | `--permission-mode acceptEdits`  | `sandbox_mode=workspace-write`               | `--mode accept-edits`            | adds write, edit, and shell for allowed commands |
+| Full       | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` | adds shell; paths may leave the folder           |
 
 Codex always runs with `approval_policy=never`, because nobody is there to approve a prompt. In Edit files mode, nobody can approve a shell command: `agy` refuses all of them and `claude` refuses any that need approval, such as running tests.
 

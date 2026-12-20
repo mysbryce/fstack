@@ -4,7 +4,16 @@ import { AgentAvatar, AgentMark } from "@/components/agent-mark";
 import { TurnMeta } from "@/components/usage";
 import { Md } from "@/components/markdown";
 import { useFormat, useT, type T } from "@/lib/prefs";
-import { REPORT_FIELDS, reportText, type AgentKind, type Health, type HealthState, type LogEntry, type Report, type Session } from "@shared/types";
+import {
+  REPORT_FIELDS,
+  reportText,
+  type AgentKind,
+  type Health,
+  type HealthState,
+  type LogEntry,
+  type Report,
+  type Session,
+} from "@shared/types";
 import { cn } from "@/lib/utils";
 
 interface Who {
@@ -85,7 +94,10 @@ function Collapsible({ children, className }: { children: ReactNode; className?:
     <div className={className}>
       <div
         ref={ref}
-        className={cn(!open && "max-h-[26rem] overflow-hidden", !open && tall && "[mask-image:linear-gradient(to_bottom,black_75%,transparent)]")}
+        className={cn(
+          !open && "max-h-[26rem] overflow-hidden",
+          !open && tall && "[mask-image:linear-gradient(to_bottom,black_75%,transparent)]",
+        )}
       >
         {children}
       </div>
@@ -171,7 +183,10 @@ function ReplyCard({
   const who = found && agent ? { ...found, agent } : found;
   return (
     <article
-      className={cn("relative overflow-hidden rounded-2xl border px-5 pt-4 pb-5", who?.lead ? "bg-background shadow-sm" : "bg-surface")}
+      className={cn(
+        "relative overflow-hidden rounded-2xl border px-5 pt-4 pb-5",
+        who?.lead ? "bg-background shadow-sm" : "bg-surface",
+      )}
     >
       {live && (
         <span aria-hidden className="absolute inset-x-0 top-0 h-px overflow-hidden">
@@ -181,7 +196,9 @@ function ReplyCard({
       <header className="mb-3 flex items-center gap-2.5">
         {who && <AgentAvatar agent={who.agent} ringed={who.lead} className="size-7" />}
         <span className="text-sm font-semibold">{name}</span>
-        {who && who.agent !== "user" && who.agent !== "app" && <span className="text-xs text-muted-foreground">{who.agent}</span>}
+        {who && who.agent !== "user" && who.agent !== "app" && (
+          <span className="text-xs text-muted-foreground">{who.agent}</span>
+        )}
         <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground tabular-nums">{meta}</span>
       </header>
       {children}
@@ -207,7 +224,11 @@ function ReportView({ report }: { report: Report }) {
       <span
         className={cn(
           "w-fit rounded-full border px-2.5 py-0.5 text-xs",
-          loud ? "border-foreground font-semibold" : report.status === "done" ? "bg-foreground text-background" : "text-muted-foreground",
+          loud
+            ? "border-foreground font-semibold"
+            : report.status === "done"
+              ? "bg-foreground text-background"
+              : "text-muted-foreground",
         )}
       >
         {t(`report.${report.status}`)}
@@ -329,7 +350,10 @@ function ItemView({ item, lookup }: { item: Item; lookup: Lookup }) {
             <Mark name={entry.to ?? ""} lookup={lookup} />
             <span className="shrink-0 font-medium text-foreground">{displayName(entry.to ?? "", t)}</span>
             {entry.meta && (
-              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-mono text-[0.6875rem]" title={t("feed.turnConfig")}>
+              <span
+                className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-mono text-[0.6875rem]"
+                title={t("feed.turnConfig")}
+              >
                 {entry.meta}
               </span>
             )}
@@ -342,7 +366,12 @@ function ItemView({ item, lookup }: { item: Item; lookup: Lookup }) {
   }
 }
 
-const HEALTH_ICON: Record<HealthState, typeof Cpu> = { quiet: Hourglass, busy: Cpu, waiting: CircleHelp, stalled: TriangleAlert };
+const HEALTH_ICON: Record<HealthState, typeof Cpu> = {
+  quiet: Hourglass,
+  busy: Cpu,
+  waiting: CircleHelp,
+  stalled: TriangleAlert,
+};
 
 /** How a CLI that has gone quiet looks from outside. Waiting and stalled stand out: they may need the user. */
 function HealthChip({ health }: { health: Health }) {
@@ -378,7 +407,9 @@ function HealthDetails({ health }: { health: Health }) {
             <Elapsed since={health.lastOutputAt} />
           </dd>
           <dt className="text-muted-foreground">{t("health.cpu")}</dt>
-          <dd className="tabular-nums">{health.cpu === null ? t("health.cpuUnknown") : `${Math.round(health.cpu * 100)}%`}</dd>
+          <dd className="tabular-nums">
+            {health.cpu === null ? t("health.cpuUnknown") : `${Math.round(health.cpu * 100)}%`}
+          </dd>
           <dt className="text-muted-foreground">{t("health.checked")}</dt>
           <dd className="tabular-nums">{time.format(health.checkedAt)}</dd>
         </dl>
@@ -397,7 +428,9 @@ function HealthDetails({ health }: { health: Health }) {
         {health.output.trim() && (
           <div>
             <p className="mb-1 text-muted-foreground">{t("health.output")}</p>
-            <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-2 font-mono text-[0.6875rem] whitespace-pre-wrap">{health.output.trim()}</pre>
+            <pre className="max-h-40 overflow-auto rounded-lg bg-muted p-2 font-mono text-[0.6875rem] whitespace-pre-wrap">
+              {health.output.trim()}
+            </pre>
           </div>
         )}
       </div>
@@ -450,7 +483,9 @@ function LiveCard({
             <span className="min-w-0 truncate font-mono text-[0.6875rem]">{tool}</span>
           </p>
         )}
-        {draft && <Md text={draft.length > 1500 ? `…${draft.slice(-1500)}` : draft} className="text-muted-foreground" />}
+        {draft && (
+          <Md text={draft.length > 1500 ? `…${draft.slice(-1500)}` : draft} className="text-muted-foreground" />
+        )}
         {health && <HealthDetails health={health} />}
       </div>
     </ReplyCard>
@@ -479,7 +514,12 @@ export function Feed({
   const pinned = useRef(true);
   // Notices about the focused session (by name) and workspace-wide ones (paused, budget) stay in view.
   const entries = focus
-    ? log.filter((e) => e.from === focus || e.to === focus || (e.kind === "notice" && (e.params?.name === focus || !e.params || !("name" in e.params))))
+    ? log.filter(
+        (e) =>
+          e.from === focus ||
+          e.to === focus ||
+          (e.kind === "notice" && (e.params?.name === focus || !e.params || !("name" in e.params))),
+      )
     : log;
   const live = sessions.filter((s) => (s.status === "running" || drafts[s.name]) && (!focus || s.name === focus));
   const turns = buildTurns(entries);
@@ -508,7 +548,11 @@ export function Feed({
         {turns.length === 0 && live.length === 0 && (
           <div className="py-24 text-center">
             <p className="text-lg font-medium">{focus ? t("feed.emptyFocus", { name: focus }) : t("feed.empty")}</p>
-            {!focus && <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("feed.emptyHint")}</p>}
+            {!focus && (
+              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+                {t("feed.emptyHint")}
+              </p>
+            )}
           </div>
         )}
         {turns.map((turn, i) => (

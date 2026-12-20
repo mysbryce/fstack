@@ -18,7 +18,14 @@ function clock(at: number): string {
  * Puts a failed batch back to run again: on the same CLI after a pause, or for the orchestrator on the next
  * config while the failed one rests. False when nothing is left to try, so the failure is reported.
  */
-export function retryLater(rt: Runtime, s: SessionRecord, batch: Msg[], error: string, stat: TurnStat, moved: boolean): boolean {
+export function retryLater(
+  rt: Runtime,
+  s: SessionRecord,
+  batch: Msg[],
+  error: string,
+  stat: TurnStat,
+  moved: boolean,
+): boolean {
   const now = Date.now();
   const boundTo = (m: Msg) => m.pin?.agent ?? m.forAgent;
   // The user moved the session while this turn ran: the failure is the old config's and says nothing about the new

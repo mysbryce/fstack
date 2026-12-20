@@ -32,7 +32,9 @@ export function PageError({ error, reset }: ErrorComponentProps) {
     <main className="grid place-items-center px-6 text-center">
       <div className="max-w-lg">
         <h1 className="text-xl font-semibold">{t("page.error")}</h1>
-        <pre className="mt-3 overflow-x-auto rounded-xl bg-muted px-4 py-3 text-left font-mono text-xs whitespace-pre-wrap">{error instanceof Error ? error.message : String(error)}</pre>
+        <pre className="mt-3 overflow-x-auto rounded-xl bg-muted px-4 py-3 text-left font-mono text-xs whitespace-pre-wrap">
+          {error instanceof Error ? error.message : String(error)}
+        </pre>
         <Button className="mt-5 rounded-full" onClick={reset}>
           {t("page.retry")}
         </Button>

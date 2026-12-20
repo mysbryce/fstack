@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 
 const remarkPlugins = [remarkGfm];
 // Only fenced blocks with a language are highlighted: guessing across 190 grammars on every live draft is too slow.
-const rehypePlugins: ComponentProps<typeof Markdown>["rehypePlugins"] = [[rehypeHighlight, { languages: all, detect: false }]];
+const rehypePlugins: ComponentProps<typeof Markdown>["rehypePlugins"] = [
+  [rehypeHighlight, { languages: all, detect: false }],
+];
 
 function CodeBlock({ node, children }: ComponentProps<"pre"> & { node?: { children: unknown[] } }) {
   const t = useT();

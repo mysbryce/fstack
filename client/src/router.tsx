@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+  redirect,
+  useRouterState,
+} from "@tanstack/react-router";
 import { Plus, Settings } from "lucide-react";
 import { AgentAvatar, AgentMark } from "@/components/agent-mark";
 import { NotFound, PageError, useTitle } from "@/components/page";
@@ -21,7 +29,10 @@ function Shell() {
   return (
     <div className="grid h-dvh grid-cols-[15rem_1fr] grid-rows-[minmax(0,1fr)]">
       <nav aria-label={t("nav.label")} className="flex min-h-0 flex-col border-r bg-surface">
-        <Link to="/" className="flex h-16 shrink-0 items-center gap-2.5 px-5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link
+          to="/"
+          className="flex h-16 shrink-0 items-center gap-2.5 px-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <span className="flex gap-1.5" aria-hidden>
             <AgentMark agent="claude" className="size-3.5" />
             <AgentMark agent="codex" className="size-3.5" />
@@ -30,7 +41,11 @@ function Shell() {
           <span className="text-[0.9375rem] font-semibold tracking-tight">fstack</span>
         </Link>
         <div className="px-3 pb-3">
-          <Button variant="outline" className="w-full justify-start rounded-full bg-background" onClick={() => setCreating(true)}>
+          <Button
+            variant="outline"
+            className="w-full justify-start rounded-full bg-background"
+            onClick={() => setCreating(true)}
+          >
             <Plus /> {t("nav.new")}
           </Button>
         </div>
@@ -83,7 +98,9 @@ function Home() {
           <AgentAvatar agent="codex" className="size-11" />
           <AgentAvatar agent="agy" className="size-11" />
         </span>
-        <h1 className="mt-6 text-2xl font-semibold tracking-tight">{workspaces.length ? t("home.pick") : t("home.start")}</h1>
+        <h1 className="mt-6 text-2xl font-semibold tracking-tight">
+          {workspaces.length ? t("home.pick") : t("home.start")}
+        </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("home.body")}</p>
         <Button className="mt-6 rounded-full px-5" onClick={() => setCreating(true)}>
           <Plus /> {t("home.create")}
@@ -95,7 +112,11 @@ function Home() {
   );
 }
 
-const rootRoute = createRootRoute({ component: Shell, notFoundComponent: () => <NotFound />, errorComponent: PageError });
+const rootRoute = createRootRoute({
+  component: Shell,
+  notFoundComponent: () => <NotFound />,
+  errorComponent: PageError,
+});
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,

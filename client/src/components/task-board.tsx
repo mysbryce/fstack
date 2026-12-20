@@ -20,7 +20,15 @@ export const TASK_ICON: Record<TaskStatus, typeof Circle> = {
 };
 
 /** The workspace goal and its tasks. Agents move tasks along; the user can edit everything here. */
-export function TaskBoard({ workspaceId, board, sessions }: { workspaceId: string; board: Board; sessions: Session[] }) {
+export function TaskBoard({
+  workspaceId,
+  board,
+  sessions,
+}: {
+  workspaceId: string;
+  board: Board;
+  sessions: Session[];
+}) {
   const t = useT();
   const [goal, setGoal] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -54,7 +62,9 @@ export function TaskBoard({ workspaceId, board, sessions }: { workspaceId: strin
           )}
         </div>
         {goal === null ? (
-          <p className={cn("text-sm leading-relaxed", !board.goal && "text-muted-foreground")}>{board.goal || t("board.goalEmpty")}</p>
+          <p className={cn("text-sm leading-relaxed", !board.goal && "text-muted-foreground")}>
+            {board.goal || t("board.goalEmpty")}
+          </p>
         ) : (
           <Input
             autoFocus
@@ -77,7 +87,10 @@ export function TaskBoard({ workspaceId, board, sessions }: { workspaceId: strin
           <div className="grid gap-1.5">
             <span className="text-xs text-muted-foreground tabular-nums">{t("board.progress", { done, total })}</span>
             <span className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <span className="block h-full rounded-full bg-foreground transition-[width]" style={{ width: `${(done / total) * 100}%` }} />
+              <span
+                className="block h-full rounded-full bg-foreground transition-[width]"
+                style={{ width: `${(done / total) * 100}%` }}
+              />
             </span>
           </div>
         )}
@@ -90,14 +103,19 @@ export function TaskBoard({ workspaceId, board, sessions }: { workspaceId: strin
               const owner = sessions.find((s) => s.name === task.owner);
               return (
                 <li key={task.id} className="group flex items-start gap-1.5 rounded-lg py-1 pr-1 hover:bg-background">
-                  <Select value={task.status} onValueChange={(status) => edit.mutate({ op: "status", id: task.id, status: status as TaskStatus })}>
+                  <Select
+                    value={task.status}
+                    onValueChange={(status) => edit.mutate({ op: "status", id: task.id, status: status as TaskStatus })}
+                  >
                     <SelectTrigger
                       size="sm"
                       aria-label={t("board.status", { title: task.title })}
                       title={t(`task.${task.status}`)}
                       className="h-7 shrink-0 border-0 px-1.5 shadow-none dark:bg-transparent [&>svg:last-child]:hidden"
                     >
-                      <Icon className={cn("size-4", task.status === "done" ? "text-foreground" : "text-muted-foreground")} />
+                      <Icon
+                        className={cn("size-4", task.status === "done" ? "text-foreground" : "text-muted-foreground")}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {TASK_STATUSES.map((st) => {
@@ -111,7 +129,12 @@ export function TaskBoard({ workspaceId, board, sessions }: { workspaceId: strin
                     </SelectContent>
                   </Select>
                   <span className="grid min-w-0 flex-1 gap-0.5 pt-1">
-                    <span className={cn("text-sm leading-snug break-words", task.status === "done" && "text-muted-foreground line-through")}>
+                    <span
+                      className={cn(
+                        "text-sm leading-snug break-words",
+                        task.status === "done" && "text-muted-foreground line-through",
+                      )}
+                    >
                       {task.title}
                     </span>
                     {(task.owner || task.status !== "todo") && (
@@ -156,7 +179,14 @@ export function TaskBoard({ workspaceId, board, sessions }: { workspaceId: strin
             onChange={(e) => setDraft(e.target.value)}
             className="h-8 text-sm"
           />
-          <Button type="submit" size="icon-sm" variant="outline" className="size-8 shrink-0 rounded-lg" aria-label={t("board.add")} disabled={!draft.trim()}>
+          <Button
+            type="submit"
+            size="icon-sm"
+            variant="outline"
+            className="size-8 shrink-0 rounded-lg"
+            aria-label={t("board.add")}
+            disabled={!draft.trim()}
+          >
             <Plus />
           </Button>
         </form>

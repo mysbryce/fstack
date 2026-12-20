@@ -22,3 +22,5 @@ typeCheck = true
 
 [fmt]
 printWidth = 120
+# Bundled projects keep their own style.
+ignorePatterns = ["skills/*/vendor/"]

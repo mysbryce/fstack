@@ -22,7 +22,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const res = await fetch(`/api${path}`, {
     method,
     // The server rejects any non-GET without content-type (CSRF guard), even with no body.
-    headers: { "x-fstack-locale": currentLocale(), ...(method === "GET" ? {} : { "content-type": "application/json" }) },
+    headers: {
+      "x-fstack-locale": currentLocale(),
+      ...(method === "GET" ? {} : { "content-type": "application/json" }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => null);
@@ -52,19 +55,26 @@ export const api = {
   usePrimary: (id: string) => request<void>("POST", `/workspaces/${id}/primary`, {}),
   removeWorker: (id: string, name: string) => request<void>("POST", `/workspaces/${id}/remove`, { name }),
   commands: (id: string, agent: AgentKind) => request<CliCommand[]>("GET", `/workspaces/${id}/commands?agent=${agent}`),
-  attach: (id: string, name: string, data: string) => request<{ path: string }>("POST", `/workspaces/${id}/files`, { name, data }),
+  attach: (id: string, name: string, data: string) =>
+    request<{ path: string }>("POST", `/workspaces/${id}/files`, { name, data }),
   review: (id: string, reviewId: number, approve: boolean, note = "") =>
     request<{ done: boolean }>("POST", `/workspaces/${id}/review`, { id: reviewId, approve, note }),
   changes: (id: string) => request<WorkspaceChanges>("GET", `/workspaces/${id}/changes`),
-  diff: (id: string, path: string) => request<FileDiff>("GET", `/workspaces/${id}/diff?path=${encodeURIComponent(path)}`),
+  diff: (id: string, path: string) =>
+    request<FileDiff>("GET", `/workspaces/${id}/diff?path=${encodeURIComponent(path)}`),
   resetBaseline: (id: string) => request<void>("POST", `/workspaces/${id}/baseline`, {}),
   skills: (id: string) => request<SkillInfo[]>("GET", `/workspaces/${id}/skills`),
   installSkill: (id: string, name: string) => request<SkillInfo>("POST", `/workspaces/${id}/skills`, { name }),
   tree: (id: string, dir: string) =>
-    request<{ entries: FileEntry[]; truncated: boolean }>("GET", `/workspaces/${id}/tree?dir=${encodeURIComponent(dir)}`),
-  file: (id: string, path: string) => request<FileView>("GET", `/workspaces/${id}/file?path=${encodeURIComponent(path)}`),
+    request<{ entries: FileEntry[]; truncated: boolean }>(
+      "GET",
+      `/workspaces/${id}/tree?dir=${encodeURIComponent(dir)}`,
+    ),
+  file: (id: string, path: string) =>
+    request<FileView>("GET", `/workspaces/${id}/file?path=${encodeURIComponent(path)}`),
   /** An image's own URL, for <img>. */
-  rawUrl: (id: string, path: string, at: number) => `/api/workspaces/${id}/raw?path=${encodeURIComponent(path)}&at=${at}`,
+  rawUrl: (id: string, path: string, at: number) =>
+    `/api/workspaces/${id}/raw?path=${encodeURIComponent(path)}&at=${at}`,
   git: (id: string) => request<GitOverview>("GET", `/workspaces/${id}/git`),
   gitShow: (id: string, ref: string) =>
     request<{ text: string; truncated: boolean }>("GET", `/workspaces/${id}/git/show?ref=${encodeURIComponent(ref)}`),

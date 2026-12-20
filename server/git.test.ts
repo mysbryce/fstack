@@ -65,7 +65,10 @@ test("git: stage, commit, branches, merge, stash, revert, and what is refused", 
     await assert.rejects(op({ op: "deleteBranch", branch: main }), refused("err.gitCurrent"));
     await op({ op: "deleteBranch", branch: "done" });
     o = await overview(dir);
-    assert.deepEqual(o.branches.map((b) => b.name), [main]);
+    assert.deepEqual(
+      o.branches.map((b) => b.name),
+      [main],
+    );
 
     // Stash keeps untracked files too, and comes back.
     writeFileSync(path.join(dir, "wip.txt"), "wip\n");
@@ -111,10 +114,16 @@ test("files: listing, ignored entries, reading, and paths that lead out", async 
 
     const top = await listDir(dir, "");
     assert.ok(top);
-    assert.deepEqual(top.entries.map((e) => e.name), ["dist", "src", ".gitignore", "b.txt", "blob.bin", "pic.svg"]);
+    assert.deepEqual(
+      top.entries.map((e) => e.name),
+      ["dist", "src", ".gitignore", "b.txt", "blob.bin", "pic.svg"],
+    );
     assert.equal(top.entries.find((e) => e.name === "dist")?.ignored, true);
     assert.equal(top.entries.find((e) => e.name === "src")?.ignored, undefined);
-    assert.deepEqual((await listDir(dir, "src"))?.entries.map((e) => e.name), ["app.ts"]);
+    assert.deepEqual(
+      (await listDir(dir, "src"))?.entries.map((e) => e.name),
+      ["app.ts"],
+    );
 
     assert.equal(readView(dir, "b.txt")?.text?.replace(/\r/g, ""), "hello\n");
     assert.equal(readView(dir, "blob.bin")?.binary, true);

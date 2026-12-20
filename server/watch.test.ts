@@ -43,13 +43,23 @@ test("tells working, waiting, and stuck apart", () => {
 
 test("spots prompts nobody can answer", () => {
   assert.equal(promptHint("loading\nPress Enter to continue\n"), "Press Enter to continue");
-  assert.equal(promptHint("To sign in, open the following URL: https://x"), "To sign in, open the following URL: https://x");
+  assert.equal(
+    promptHint("To sign in, open the following URL: https://x"),
+    "To sign in, open the following URL: https://x",
+  );
   assert.equal(promptHint("compiled 3 files\nall tests passed"), null);
 });
 
 test("reads process lists from Windows and POSIX", () => {
   const cim = JSON.stringify([
-    { ProcessId: 10, ParentProcessId: 1, KernelModeTime: 5_000_000, UserModeTime: 15_000_000, Name: "node.exe", Cmd: "node x.js" },
+    {
+      ProcessId: 10,
+      ParentProcessId: 1,
+      KernelModeTime: 5_000_000,
+      UserModeTime: 15_000_000,
+      Name: "node.exe",
+      Cmd: "node x.js",
+    },
     { ProcessId: 11, ParentProcessId: 10, KernelModeTime: 0, UserModeTime: 0, Name: "cmd.exe", Cmd: null },
   ]);
   assert.deepEqual(parseCim(cim), [
@@ -59,7 +69,11 @@ test("reads process lists from Windows and POSIX", () => {
   // A single process comes back as an object, not an array.
   assert.equal(parseCim(JSON.stringify({ ProcessId: 4, ParentProcessId: 0 })).length, 1);
 
-  const ps = ["  10     1 00:01:05 /usr/bin/node /app/x.js --flag", "  11    10 1-02:00:00 bash -c npm test", "garbage"].join("\n");
+  const ps = [
+    "  10     1 00:01:05 /usr/bin/node /app/x.js --flag",
+    "  11    10 1-02:00:00 bash -c npm test",
+    "garbage",
+  ].join("\n");
   assert.deepEqual(parsePs(ps), [
     { pid: 10, ppid: 1, name: "node", cmd: "/usr/bin/node /app/x.js --flag", cpu: 65 },
     { pid: 11, ppid: 10, name: "bash", cmd: "bash -c npm test", cpu: 86_400 + 7200 },
