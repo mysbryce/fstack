@@ -73,13 +73,17 @@ def add_cuda_libs() -> bool:
 
 
 def rerun_with_gpu_libs() -> None:
-    """Runs this script again once with NVIDIA's CUDA libraries added; uv keeps them cached after the first time."""
+    """Runs this script again once with NVIDIA's CUDA libraries added; uv keeps them cached after the first time.
+    Returns only if that run failed."""
     if os.environ.get("AUDIER_GPU_LIBS") or not shutil.which("uv"):
         return
     os.environ["AUDIER_GPU_LIBS"] = "1"
     extra = [a for lib in GPU_LIBS for a in ("--with", lib)]
     sys.stdout.flush()
-    sys.exit(subprocess.call(["uv", "run", "-q", *extra, os.path.abspath(__file__), *sys.argv[1:]]))
+    # Layered on this interpreter, so the re-run keeps the packages this run resolved, wherever they came from.
+    cmd = ["uv", "run", "-q", "--no-project", "--python", sys.executable, *extra, "python", os.path.abspath(__file__)]
+    if subprocess.call([*cmd, *sys.argv[1:]]) == 0:
+        sys.exit(0)
 
 
 def levels(audio, step: float, offset: float) -> None:
