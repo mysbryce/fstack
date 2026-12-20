@@ -6,7 +6,7 @@ import type { MessageKey } from "@shared/i18n";
 import { cn } from "@/lib/utils";
 
 /** Commands fstack runs itself, before any CLI sees the text. */
-export const APP_COMMANDS = ["stop", "stop-all", "resume", "goal", "task"] as const;
+export const APP_COMMANDS = ["stop", "stop-all", "resume", "goal", "task", "learn-my-flow"] as const;
 export type AppCommand = (typeof APP_COMMANDS)[number];
 
 export interface MenuItem {

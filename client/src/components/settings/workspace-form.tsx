@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Globe, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,13 +51,14 @@ const SHARED_TEXT: Record<SharedVisibility, MessageKey> = {
   off: "form.sharedOff",
 };
 
-/** Bundled skills and whether each CLI in this workspace's folder already has them. */
+/** Bundled and learned skills, and whether each CLI here, and in every project, already has them. */
 function Skills({ workspaceId }: { workspaceId: string }) {
   const t = useT();
   const queryClient = useQueryClient();
   const { data: skills } = useQuery({ queryKey: ["skills", workspaceId], queryFn: () => api.skills(workspaceId) });
   const install = useMutation({
-    mutationFn: (name: string) => api.installSkill(workspaceId, name),
+    mutationFn: ({ name, everywhere }: { name: string; everywhere: boolean }) =>
+      api.installSkill(workspaceId, name, everywhere),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["skills", workspaceId] }),
   });
   if (!skills) return null;
@@ -71,7 +72,14 @@ function Skills({ workspaceId }: { workspaceId: string }) {
         return (
           <div key={s.name} className="flex items-start gap-3 rounded-xl border p-3">
             <span className="grid min-w-0 flex-1 gap-1">
-              <span className="font-mono text-sm font-medium">{s.name}</span>
+              <span className="flex items-center gap-2">
+                <span className="font-mono text-sm font-medium">{s.name}</span>
+                {s.learned && (
+                  <span className="rounded-full border px-2 py-0.5 text-[0.6875rem] text-muted-foreground">
+                    {t("skills.learned")}
+                  </span>
+                )}
+              </span>
               <span className="text-xs leading-relaxed text-muted-foreground">{s.description}</span>
               <span className="flex flex-wrap gap-1.5 pt-0.5">
                 {AGENTS.map((a) => (
@@ -87,18 +95,40 @@ function Skills({ workspaceId }: { workspaceId: string }) {
                     {a}
                   </span>
                 ))}
+                {s.learned && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] ${s.everywhere ? "border-foreground/40 text-foreground" : "border-dashed text-muted-foreground"}`}
+                  >
+                    {s.everywhere ? <Check className="size-3" /> : <Globe className="size-3" />}
+                    {t("skills.everywhere")}
+                  </span>
+                )}
               </span>
             </span>
-            <Button
-              type="button"
-              size="sm"
-              variant={all ? "ghost" : "outline"}
-              className="shrink-0 rounded-full"
-              disabled={install.isPending}
-              onClick={() => install.mutate(s.name)}
-            >
-              {all ? t("skills.reinstall") : t("skills.install")}
-            </Button>
+            <span className="flex shrink-0 flex-col items-end gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={all ? "ghost" : "outline"}
+                className="rounded-full"
+                disabled={install.isPending}
+                onClick={() => install.mutate({ name: s.name, everywhere: false })}
+              >
+                {all ? t("skills.reinstall") : t("skills.install")}
+              </Button>
+              {s.learned && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={s.everywhere ? "ghost" : "outline"}
+                  className="rounded-full"
+                  disabled={install.isPending}
+                  onClick={() => install.mutate({ name: s.name, everywhere: true })}
+                >
+                  {t("skills.installEverywhere")}
+                </Button>
+              )}
+            </span>
           </div>
         );
       })}
