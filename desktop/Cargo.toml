@@ -10,10 +10,13 @@ publish = false
 [workspace.dependencies]
 fstack-app = { path = "crates/app" }
 fstack-core = { path = "crates/core" }
+fstack-folder = { path = "crates/folder" }
 
+icu_collator = "=2.4.1"
 icu_segmenter = "=2.4.0"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 dirs = "=7.0.0"
+dunce = "=1.0.5"
 gpui-kit = "=1.0.0"
 # markdown finds the code in a reply as the page's renderer does; regex has no look-ahead, so protocol/parse.rs spells it out.
 markdown = "=1.0.0"
@@ -23,4 +26,7 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 indexmap = { version = "=2.15.0", features = ["serde"] }
 tempfile = "=3.27.0"
+tokio = { version = "=1.55.0", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+url = "=2.5.9"
+which = "=8.0.7"
 uuid = { version = "=1.29.3", features = ["v4"] }

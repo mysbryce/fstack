@@ -1,0 +1,412 @@
+//! Listing and reading the workspace folder, and the one check every read and write goes through: `within`.
+
+use crate::collate::{compare_base_numeric, compare_numeric};
+use crate::exec::{GROUP, chunks, git, with};
+use crate::js::resolve;
+use fstack_core::{FileEntry, FileView, FolderList};
+use serde::Serialize;
+use std::collections::HashSet;
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+const MAX_ENTRIES: usize = 5000;
+const MAX_TEXT: u64 = 300_000;
+const MAX_IMAGE: u64 = 20_000_000;
+
+fn is_dir(p: &Path) -> bool {
+    // A drive with no disc in it, or a folder this user cannot read, is not one.
+    fs::metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// The folders inside `dir` (the home folder when empty), for picking a workspace folder. Hidden and system folders
+/// ($Recycle.Bin and the like) are left out. None when `dir` is not a folder that can be read.
+pub fn list_folders(dir: &str) -> Option<FolderList> {
+    let home = dirs::home_dir().unwrap_or_default();
+    let full = resolve(
+        &std::env::current_dir().ok()?,
+        if dir.is_empty() { &home } else { Path::new(dir) },
+    );
+    let mut names: Vec<String> = fs::read_dir(&full)
+        .ok()?
+        .filter_map(|e| {
+            let e = e.ok()?;
+            let name = e.file_name().into_string().ok()?;
+            // A link counts when it leads to a folder.
+            let folder = e.file_type().ok()?.is_dir() || (e.file_type().ok()?.is_symlink() && is_dir(&e.path()));
+            (folder && !name.starts_with(['.', '$'])).then_some(name)
+        })
+        .collect();
+    names.sort_by(|a, b| compare_base_numeric(a, b));
+    let parent = full.parent().map(|p| p.to_string_lossy().into_owned());
+    let roots = if cfg!(windows) {
+        ('A'..='Z')
+            .map(|d| format!("{d}:\\"))
+            .filter(|d| is_dir(Path::new(d)))
+            .collect()
+    } else {
+        vec!["/".to_owned()]
+    };
+    let truncated = names.len() > MAX_ENTRIES;
+    names.truncate(MAX_ENTRIES);
+    Some(FolderList {
+        path: full.to_string_lossy().into_owned(),
+        parent,
+        home: home.to_string_lossy().into_owned(),
+        roots,
+        dirs: names,
+        truncated,
+    })
+}
+
+/// The type an image file is served as; only these, so the page never loads a script from the folder.
+fn image_type(file: &Path) -> Option<&'static str> {
+    let ext = file.extension()?.to_str()?.to_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "svg" => "image/svg+xml",
+        _ => return None,
+    })
+}
+
+/// A path as the OS names it, with links and junctions followed and without the `\\?\` prefix Windows adds.
+pub fn real(p: &Path) -> std::io::Result<PathBuf> {
+    dunce::canonicalize(p)
+}
+
+fn is_git(name: &str) -> bool {
+    name.eq_ignore_ascii_case(".git")
+}
+
+/// The real path of `rel` (relative to `cwd`) when it, followed through every link and junction, stays inside the
+/// folder, and is not in .git. Anything else, or a path that does not exist, is None.
+pub fn within(cwd: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.split(['\\', '/']).any(is_git) {
+        return None;
+    }
+    let root = real(cwd).ok()?;
+    let full = real(&resolve(&root, rel)).ok()?;
+    let back = full.strip_prefix(&root).ok()?;
+    // A link inside the folder may lead into .git too.
+    back.components()
+        .all(|c| !is_git(&c.as_os_str().to_string_lossy()))
+        .then_some(full)
+}
+
+/// `path.posix.join(rel, name)`: the way git is given a path, whatever separators `rel` came with.
+fn posix_join(rel: &str, name: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for p in rel
+        .split(['\\', '/'])
+        .chain([name])
+        .filter(|p| !p.is_empty() && *p != ".")
+    {
+        if p == ".." && parts.last().is_some_and(|l| *l != "..") {
+            parts.pop();
+        } else {
+            parts.push(p);
+        }
+    }
+    parts.join("/")
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Listing {
+    pub entries: Vec<FileEntry>,
+    pub truncated: bool,
+}
+
+/// One folder's entries, folders first. Links are listed but only opened through `within`.
+pub async fn list_dir(cwd: &Path, rel: &str) -> Option<Listing> {
+    let dir = within(cwd, if rel.is_empty() { "." } else { rel })?;
+    if !fs::symlink_metadata(&dir).ok()?.is_dir() {
+        return None;
+    }
+    let all: Vec<_> = fs::read_dir(&dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|d| !is_git(&d.file_name().to_string_lossy()))
+        .collect();
+    let mut entries: Vec<FileEntry> = all
+        .iter()
+        .take(MAX_ENTRIES)
+        .map(|d| {
+            let name = d.file_name().to_string_lossy().into_owned();
+            let kind = d.file_type().ok();
+            let link = kind.is_some_and(|k| k.is_symlink());
+            let mut dir_entry = kind.is_some_and(|k| k.is_dir());
+            // A link counts as a folder when it leads to one inside the workspace.
+            let target = if link {
+                within(
+                    cwd,
+                    &if rel.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{rel}/{name}")
+                    },
+                )
+            } else {
+                Some(dir.join(&name))
+            };
+            // Gone or unreadable since the listing: shown without a size.
+            let meta = target.and_then(|t| fs::symlink_metadata(t).ok());
+            if link {
+                dir_entry = meta.as_ref().is_some_and(|m| m.is_dir());
+            }
+            let size = meta.filter(|m| m.is_file()).map(|m| m.len());
+            FileEntry {
+                name,
+                dir: dir_entry,
+                link: link.then_some(true),
+                size,
+                ignored: None,
+            }
+        })
+        .collect();
+    // Dimmed in the tree, so build output and dependencies stand apart. Outside a repository nothing is ignored.
+    let names: Vec<String> = entries.iter().map(|e| posix_join(rel, &e.name)).collect();
+    let mut ignored = HashSet::new();
+    for part in chunks(&names, GROUP) {
+        // One path per line, as given (-z needs --stdin). A name git has to quote just stays undimmed.
+        let r = git(cwd, &with(&["check-ignore", "--"], part)).await;
+        if r.code == 0 {
+            ignored.extend(r.out.lines().filter(|p| !p.is_empty()).map(str::to_owned));
+        }
+    }
+    for (e, name) in entries.iter_mut().zip(&names) {
+        e.ignored = ignored.contains(name).then_some(true);
+    }
+    entries.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| compare_numeric(&a.name, &b.name)));
+    Some(Listing {
+        entries,
+        truncated: all.len() > MAX_ENTRIES,
+    })
+}
+
+/// When the file last changed, in ms with the fraction, as `mtimeMs` of Node is.
+fn mtime_ms(m: &fs::Metadata) -> f64 {
+    let d = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .unwrap_or_default();
+    d.as_secs() as f64 * 1000.0 + f64::from(d.subsec_nanos()) / 1e6
+}
+
+/// A file to look at: text up to 300 KB, or a note that it is an image or binary.
+pub fn read_view(cwd: &Path, rel: &str) -> Option<FileView> {
+    let full = within(cwd, rel)?;
+    let meta = fs::symlink_metadata(&full).ok().filter(fs::Metadata::is_file)?;
+    let view = FileView {
+        path: rel.to_owned(),
+        size: meta.len(),
+        mtime: mtime_ms(&meta),
+        text: None,
+        truncated: None,
+        binary: None,
+        image: None,
+    };
+    if image_type(&full).is_some() {
+        return Some(FileView {
+            image: Some(true),
+            ..view
+        });
+    }
+    let mut buf = Vec::new();
+    fs::File::open(&full).ok()?.take(MAX_TEXT).read_to_end(&mut buf).ok()?;
+    // A NUL byte early on: not text.
+    if buf.iter().take(8000).any(|b| *b == 0) {
+        return Some(FileView {
+            binary: Some(true),
+            ..view
+        });
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let text = text.strip_suffix('\u{fffd}').unwrap_or(&text).to_owned();
+    Some(FileView {
+        text: Some(text),
+        truncated: Some(meta.len() > MAX_TEXT),
+        ..view
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum WriteError {
+    /// The file is not as it was when the edits began.
+    Changed,
+    /// Not a whole text file inside the folder.
+    Refused,
+}
+
+/// Saves text edited on the page. Only a whole text file is written, and only as it was opened (`mtime`): one an agent
+/// changed since stays as it is, unless the user chose to save over it (no `mtime`).
+pub fn write_text(cwd: &Path, rel: &str, text: &str, mtime: Option<f64>) -> Result<FileView, WriteError> {
+    let view = read_view(cwd, rel).filter(|v| v.text.is_some() && v.truncated != Some(true));
+    let (Some(view), Some(full)) = (view, within(cwd, rel)) else {
+        return Err(WriteError::Refused);
+    };
+    if mtime.is_some_and(|m| m != view.mtime) {
+        return Err(WriteError::Changed);
+    }
+    fs::write(full, text).map_err(|_| WriteError::Refused)?;
+    read_view(cwd, rel).ok_or(WriteError::Refused)
+}
+
+pub struct Image {
+    pub content_type: &'static str,
+    pub data: Vec<u8>,
+}
+
+/// An image's bytes, for the preview. Only image types, so the page never loads a script from the folder.
+pub fn read_image(cwd: &Path, rel: &str) -> Option<Image> {
+    let full = within(cwd, rel)?;
+    let content_type = image_type(&full)?;
+    let meta = fs::symlink_metadata(&full).ok()?;
+    if !meta.is_file() || meta.len() > MAX_IMAGE {
+        return None;
+    }
+    Some(Image {
+        content_type,
+        data: fs::read(full).ok()?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{git as g, link_dir, write};
+
+    #[tokio::test]
+    async fn listing_ignored_entries_reading_and_paths_that_lead_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = real(tmp.path()).unwrap();
+        let dir = root.join("ws");
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::create_dir(dir.join("dist")).unwrap();
+        write(&dir, "src/app.ts", "export {};\n");
+        write(&dir, "b.txt", "hello\n");
+        fs::write(dir.join("blob.bin"), [1, 0, 2]).unwrap();
+        write(&dir, "pic.svg", "<svg/>");
+        write(&dir, ".gitignore", "dist/\n");
+        write(&root, "secret.txt", "no\n");
+        g(&dir, &["init", "-q"]);
+
+        let top = list_dir(&dir, "").await.unwrap();
+        let names = |l: &Listing| l.entries.iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+        assert_eq!(
+            names(&top),
+            ["dist", "src", ".gitignore", "b.txt", "blob.bin", "pic.svg"]
+        );
+        assert_eq!(
+            top.entries.iter().find(|e| e.name == "dist").unwrap().ignored,
+            Some(true)
+        );
+        assert_eq!(top.entries.iter().find(|e| e.name == "src").unwrap().ignored, None);
+        assert_eq!(names(&list_dir(&dir, "src").await.unwrap()), ["app.ts"]);
+
+        assert_eq!(
+            read_view(&dir, "b.txt").unwrap().text.unwrap().replace('\r', ""),
+            "hello\n"
+        );
+        assert_eq!(read_view(&dir, "blob.bin").unwrap().binary, Some(true));
+        assert_eq!(read_view(&dir, "pic.svg").unwrap().image, Some(true));
+        assert_eq!(read_image(&dir, "pic.svg").unwrap().content_type, "image/svg+xml");
+        assert!(read_image(&dir, "b.txt").is_none());
+
+        // Saving: only as the file was opened, and only whole text files inside the folder.
+        let opened = read_view(&dir, "b.txt").unwrap();
+        assert!(write_text(&dir, "b.txt", "edited\n", Some(opened.mtime)).is_ok());
+        assert_eq!(fs::read_to_string(dir.join("b.txt")).unwrap(), "edited\n");
+        assert_eq!(
+            write_text(&dir, "b.txt", "stale\n", Some(opened.mtime - 1000.0)),
+            Err(WriteError::Changed)
+        );
+        assert!(write_text(&dir, "b.txt", "over\n", None).is_ok());
+        assert_eq!(fs::read_to_string(dir.join("b.txt")).unwrap(), "over\n");
+        for bad in ["blob.bin", "pic.svg", "../secret.txt", "nope.txt"] {
+            assert_eq!(write_text(&dir, bad, "x", None), Err(WriteError::Refused), "{bad}");
+        }
+        write(&dir, "big.txt", &"x".repeat(300_001));
+        assert_eq!(write_text(&dir, "big.txt", "x", None), Err(WriteError::Refused));
+
+        for bad in [
+            "../secret.txt",
+            root.join("secret.txt").to_str().unwrap(),
+            ".git/config",
+            "nope.txt",
+        ] {
+            assert_eq!(within(&dir, bad), None, "{bad}");
+            assert!(read_view(&dir, bad).is_none(), "{bad}");
+        }
+        assert!(list_dir(&dir, "..").await.is_none() && list_dir(&dir, ".git").await.is_none());
+
+        // The folder picker: subfolders only, hidden ones left out, and a way up.
+        let folders = list_folders(dir.to_str().unwrap()).unwrap();
+        assert_eq!(folders.dirs, ["dist", "src"]);
+        assert_eq!(folders.parent.as_deref(), root.to_str());
+        assert!(!folders.roots.is_empty());
+        assert!(list_folders(dir.join("b.txt").to_str().unwrap()).is_none());
+        assert!(list_folders(dir.join("missing").to_str().unwrap()).is_none());
+        assert_eq!(
+            list_folders("").unwrap().path,
+            dirs::home_dir().unwrap().to_string_lossy()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_link_or_junction_is_followed_only_while_it_stays_inside_and_never_into_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = real(tmp.path()).unwrap();
+        let dir = root.join("ws");
+        fs::create_dir_all(dir.join("real")).unwrap();
+        fs::create_dir(root.join("out")).unwrap();
+        write(&dir, "real/in.txt", "in\n");
+        write(&root, "out/x.txt", "secret\n");
+        g(&dir, &["init", "-q"]);
+        link_dir(&dir.join("good"), &dir.join("real"));
+        link_dir(&dir.join("bad"), &root.join("out"));
+        link_dir(&dir.join("hub"), &dir.join(".git"));
+
+        assert_eq!(within(&dir, "good/in.txt"), Some(dir.join("real").join("in.txt")));
+        assert_eq!(
+            read_view(&dir, "good/in.txt").unwrap().text.as_deref().map(str::trim),
+            Some("in")
+        );
+        for bad in [
+            "bad/x.txt",
+            "bad",
+            "hub/config",
+            "hub",
+            ".GIT/config",
+            "real/../../out/x.txt",
+            "good/../../out/x.txt",
+        ] {
+            assert_eq!(within(&dir, bad), None, "{bad}");
+        }
+        let top = list_dir(&dir, "").await.unwrap();
+        let entry = |n: &str| top.entries.iter().find(|e| e.name == n).unwrap().clone();
+        // A link that leads to a folder inside shows as one; one that leads out shows as nothing, and has no size.
+        assert_eq!((entry("good").dir, entry("good").link), (true, Some(true)));
+        assert_eq!(
+            (entry("bad").dir, entry("bad").link, entry("bad").size),
+            (false, Some(true), None)
+        );
+        assert!(list_dir(&dir, "bad").await.is_none());
+        assert!(write_text(&dir, "bad/x.txt", "x", None).is_err());
+    }
+
+    #[test]
+    fn dir_entry_paths_are_joined_the_way_git_is_given_them() {
+        assert_eq!(posix_join("", "a"), "a");
+        assert_eq!(posix_join(".", "a"), "a");
+        assert_eq!(posix_join("src\\lib/", "a"), "src/lib/a");
+        assert_eq!(posix_join("a/../b", "c"), "b/c");
+    }
+}

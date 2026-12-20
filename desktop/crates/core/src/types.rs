@@ -338,11 +338,11 @@ pub struct FileEntry {
     /// A symbolic link or junction: listed, never followed out of the folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<bool>,
-    /// Matched by .gitignore.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ignored: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u64>,
+    /// Matched by .gitignore. Last, as the TypeScript adds it after the listing is made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ignored: Option<bool>,
 }
 
 /// One folder's subfolders, for the folder picker.
