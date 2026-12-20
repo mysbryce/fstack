@@ -20,6 +20,7 @@ client/            the page: React, which Bun bundles from index.html when the s
       common/      used on every page: the page frame, agent marks, markdown
       feed/        the feed and the composer under it
       rail/        the right rail: sessions, task board, files, changes, git
+      tabs/        the tabs in the middle of the page and the file editor
       settings/    the workspace form and its fields, providers
       ui/          shadcn primitives
     hooks/
@@ -55,7 +56,7 @@ The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server im
 - Bun runs the server's TypeScript directly: `import type` for types, and `.ts` extensions in server imports. The server uses Bun's own API where there is one: `Bun.serve`, `Bun.spawn`, `Bun.Glob`.
 - `server/runtime/` modules import each other in cycles. Keep their top level to declarations; startup work goes in `runtime/index.ts`.
 - Every UI string is a key in `shared/locales/th.ts` with its English in `en.ts`; `tsc` fails until both have it. The server stores its notices as keys too.
-- UI parts build on the shadcn primitives in `client/src/components/ui/` and keep the black-and-white theme. Color carries meaning only: code tokens, and the `ok`, `warn`, `bad` and `info` tones (in `client/src/index.css`) for diffs, git status and outcomes.
+- UI parts build on the shadcn primitives in `client/src/components/ui/` and keep the black-and-white theme. Color carries meaning only: code tokens, file icons by kind, and the `ok`, `warn`, `bad` and `info` tones (in `client/src/index.css`) for diffs, git status and outcomes.
 - Tests are `bun:test` files beside the code they test.
 - Comments say why, in one line.
 
