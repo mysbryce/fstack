@@ -156,3 +156,35 @@ test("a provider error ends the turn with its status, so the retry rules can rea
   const missing = await run({ resumeId: "nope" }, tmp(), tmp(), "http://127.0.0.1:9");
   assert.deepEqual(missing, [{ type: "done", text: "", error: "conversation nope not found" }]);
 });
+
+test("read shows an image to the model, and a model that refuses images gets notes instead", async () => {
+  const cwd = tmp();
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+  writeFileSync(path.join(cwd, "a.png"), png);
+  const read = (id: string) => ({
+    chunks: [{ choices: [{ delta: { tool_calls: [{ index: 0, id, type: "function", function: { name: "read", arguments: '{"path":"a.png"}' } }] } }] }],
+  });
+  const p = await mockProvider([
+    read("c1"),
+    { status: 400, body: { error: { message: "image input is not supported" } } },
+    read("c2"),
+    { chunks: [{ choices: [{ delta: { content: "seen" } }] }] },
+  ]);
+  try {
+    const events = await run({}, cwd, tmp(), p.baseUrl);
+    assert.deepEqual(events.at(-1), { type: "done", text: "seen" });
+    const shown = p.requests[1].body.messages.at(-1);
+    assert.equal(shown.role, "user");
+    assert.deepEqual(shown.content, [
+      { type: "text", text: "a.png: image, 1 KB, shown below" },
+      { type: "image_url", image_url: { url: `data:image/png;base64,${png.toString("base64")}` } },
+    ]);
+    const retried = p.requests[2].body.messages;
+    assert.equal(retried.some((m: { content: unknown }) => Array.isArray(m.content)), false);
+    assert.equal(retried.at(-1).content, "a.png: image, 1 KB, shown below\n(image left out: this model does not take images)");
+    const last = p.requests[3].body.messages;
+    assert.deepEqual(last.at(-1), { role: "tool", tool_call_id: "c2", content: "a.png: image, 1 KB (image left out: this model does not take images)" });
+  } finally {
+    p.close();
+  }
+});

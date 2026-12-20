@@ -6,6 +6,11 @@ import type { Permission } from "../../shared/types.ts";
 const MAX_LINES = 2000;
 const MAX_CHARS = 50_000;
 const MAX_FILE = 2_000_000;
+const MAX_IMAGE = 5_000_000;
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+
+/** A tool's answer: text, or text with an image the model is shown after the tool results. */
+export type ToolResult = string | { text: string; image: string };
 
 export interface Tool {
   name: string;
@@ -15,7 +20,7 @@ export interface Tool {
   parameters: Record<string, unknown>;
   /** The line the activity log shows for a call. */
   describe(args: any): string;
-  run(args: any): string | Promise<string>;
+  run(args: any): ToolResult | Promise<ToolResult>;
 }
 
 /** Keeps the end of long output, where results and errors land. */
@@ -138,8 +143,8 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
 
   const read: Tool = {
     name: "read",
-    summary: "Read file contents",
-    description: `Read a text file. Long files come in parts of ${MAX_LINES} lines or ${MAX_CHARS / 1000} KB: use offset and limit to read on.`,
+    summary: "Read file contents, text or images",
+    description: `Read a text file, or look at an image (png, jpg, gif, webp). Long files come in parts of ${MAX_LINES} lines or ${MAX_CHARS / 1000} KB: use offset and limit to read on.`,
     parameters: {
       type: "object",
       properties: {
@@ -150,8 +155,15 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
       required: ["path"],
     },
     describe: (a) => `read ${a?.path ?? ""}`,
-    run(a) {
-      const buf = readFileSync(at(a.path));
+    run(a): ToolResult {
+      const file = at(a.path);
+      const mime = IMAGE_TYPES[path.extname(file).toLowerCase()];
+      if (mime) {
+        const size = statSync(file).size;
+        if (size > MAX_IMAGE) throw new Error(`${a.path} is ${(size / 1e6).toFixed(1)} MB: images over ${MAX_IMAGE / 1e6} MB need a smaller copy first`);
+        return { text: `${a.path}: image, ${Math.ceil(size / 1000)} KB, shown below`, image: `data:${mime};base64,${readFileSync(file).toString("base64")}` };
+      }
+      const buf = readFileSync(file);
       if (isBinary(buf)) return `${a.path} is a binary file of ${buf.length} bytes`;
       const lines = buf.toString("utf8").split(/\r?\n/);
       const start = Math.max(1, Number(a.offset) || 1) - 1;
