@@ -7,7 +7,7 @@ This file is the plan and its progress. Whoever finishes a phase ticks it here i
 ## Decisions
 
 - **All Rust.** No webview, no JavaScript at run time. The UI is GPUI through [GPUI Kit](https://github.com/longbridge/gpui-kit) (`gpui-kit` on crates.io: GPUI, GPUI Base, GPUI Component and assets). Its code editor (tree-sitter, LSP completion), markdown view, virtual lists and dock take the place of the page's custom parts.
-- **Looks exactly like the page.** Native, but the same as the web UI wherever the eye can tell: the layout and sizes of every pane, the spacing, the colors and radii from `client/src/index.css` (light and dark), the fonts (Google Sans Flex, Sarabun for Thai, JetBrains Mono for code, embedded in the binary; static instances where GPUI cannot use the variable ones), the lucide icons at the same sizes, the shadcn look of each control, hover and focus states, and the motion. GPUI Component's own theme is the starting point, set to these tokens, never its defaults.
+- **Looks exactly like the page.** Native, but the same as the web UI wherever the eye can tell: the layout and sizes of every pane, the spacing, the colors and radii from `client/src/index.css` (light and dark), the fonts (Google Sans Flex, Sarabun for Thai, JetBrains Mono for code, embedded in the binary as static instances, because GPUI cannot use the variable ones), the lucide icons at the same sizes, the shadcn look of each control, hover and focus states, and the motion. GPUI Component's own theme is the starting point, set to these tokens, never its defaults.
 - **Same behaviour.** `docs/guide.md` stays the spec for both apps. A behaviour change goes into the guide and into whichever app has the feature.
 - **Same data.** The app reads and writes the JSON files the Bun app keeps in `data/` (workspaces, providers, history), field for field, so a user can switch with their workspaces intact. Its data folder is the OS one (`%APPDATA%\fstack` on Windows); `FSTACK_DATA` points it at a clone's `data/` instead. Never run both apps on one data folder at once: neither locks it.
 - **Same rules.** Everything in AGENTS.md's Rules holds: local only, each CLI run as installed through its non-interactive mode, no Claude API or Artifacts, the `api` agent the only direct model call.
@@ -28,9 +28,13 @@ desktop/
     folder/         files, git, changes and baseline, the code graph and fgraph, language servers
     runtime/        workspaces, sessions, routing, turns, board, review, team, checks, failures, the hang watch
     updater/        the GitHub Releases check and self-update
-    app/            the `fstack` binary: every window, pane and dialog
-  fixtures/         JSON both apps must read the same way, and golden outputs of the TypeScript functions
-  tools/            Bun scripts that write fixtures from the TypeScript code (they go when the Bun app goes)
+    app/            the `fstack` binary: every window, pane and dialog; theme/fstack.json (the page's tokens), fonts/ (the embedded fonts)
+  fixtures/         JSON both apps must read the same way, and golden outputs of the TypeScript functions; data/ is a synthetic FSTACK_DATA folder
+  tools/            scripts that write fixtures and assets from the page's code (they go when the Bun app goes), and the headless checks:
+    theme.ts        client/src/index.css to app/theme/fstack.json (`bun desktop/tools/theme.ts`; a test keeps the two in step)
+    fonts.py        the page's font files to the static fonts in app/fonts/ (`python desktop/tools/fonts.py`, needs fonttools and brotli)
+    snapshot/       the snapshot tool: a view to a PNG, offscreen (`cargo run -p fstack-snapshot -- workspaces out.png --theme dark --data desktop/fixtures/data`); specimen.html is the page's side of the font check
+    smoke.ps1       runs the real `fstack.exe` on a hidden Win32 desktop and saves its window as a PNG
 ```
 
 The `fstack` binary also answers the subcommands that the Bun app runs as separate scripts: `fstack fgraph ...` (the command sessions run) and `fstack api-turn ...` (one `api` agent turn as its own process, so stop, the hang watch, retries and usage work as for a CLI).
@@ -43,6 +47,9 @@ The async runtime is tokio, on its own threads; GPUI's executors run the UI. Pro
 2. **Ported tests.** Each `*.test.ts` beside a ported file becomes Rust tests beside the Rust code.
 3. **Stand-in CLIs.** Runtime tests run real turns with a stand-in program in place of `claude`, `codex` or `agy`, printing recorded output, as `server/runtime` was checked for stuck workers.
 4. **Side by side with the page, headless.** Each UI phase renders the page (Playwright's headless shell) and the app at the same size, data, theme and language, puts the two images side by side, and diffs them. Nothing may show on the user's screen: the app renders offscreen (a GPUI test or render-to-image path, or a hidden Win32 desktop captured with `PrintWindow`), through the snapshot tool in `desktop/tools/`. A phase is not done while a difference shows beyond font rasterization; one GPUI cannot remove is listed in this file with the reason. GPUI's test contexts cover view logic.
+
+   How it runs on Windows: the snapshot tool opens a hidden window (`show: false`, `focus: false`), sizes it, draws a frame and reads the D3D11 texture back with `Window::render_to_image` (gpui-kit's `test-support` feature), so nothing is shown or presented. The page side is `chrome-headless-shell.exe` from Playwright (`--force-device-scale-factor=1 --window-size=W,H --screenshot=out.png URL`). `smoke.ps1` is the check that the real binary starts: it runs it on a hidden desktop made with `CreateDesktopW` and captures it with `PrintWindow`. The specimen (`tools/snapshot/specimen.html` and its view) matches the page to within 3 px of width on 450 px lines; what remains is Chrome's text rasterization and its rounding of line heights.
+
 5. **The guide.** The last phase walks `guide.md` section by section in the desktop app.
 
 The check for desktop work is `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`, run in `desktop/`. `bun run check` must stay green too.
@@ -51,7 +58,7 @@ The check for desktop work is `cargo fmt --check`, `cargo clippy --all-targets -
 
 Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional Commits such as `feat(desktop): ...`. It is done when its "done when" holds and both checks pass.
 
-- [ ] **0. Scaffold.** The cargo workspace and crates above. The `fstack` binary opens a GPUI Kit window in the black-and-white theme and lists the workspaces it finds in its data folder by name. AGENTS.md gains `desktop/` in Layout and the desktop checks in Checks. _Done when_ a headless snapshot of the window, on Windows, shows the names from workspace files in the shape of the real ones, and the snapshot tool is in `desktop/tools/` for later phases.
+- [x] **0. Scaffold.** The cargo workspace and crates above. The `fstack` binary opens a GPUI Kit window in the black-and-white theme and lists the workspaces it finds in its data folder by name. AGENTS.md gains `desktop/` in Layout and the desktop checks in Checks. _Done when_ a headless snapshot of the window, on Windows, shows the names from workspace files in the shape of the real ones, and the snapshot tool is in `desktop/tools/` for later phases.
 - [ ] **1. Core.** Every type that is saved to disk or crosses the server-page line, with serde matching the TypeScript names and optional fields. Locales: a tool writes `shared/locales/*.ts` to JSON that `core` embeds, so the TypeScript files stay the one source until the Bun app goes. The data folder, atomic saves, the debounced save. _Done when_ every file in `data/` round-trips unchanged (same JSON after load and save), and every locale key resolves in both languages.
 - [ ] **2. Protocol.** `server/agents/protocol.ts` and its tests: preambles, the team, shared and board blocks, reply block parsing, block format checks, reports, the messages to the orchestrator. _Done when_ golden outputs match for every exported function.
 - [ ] **3. Agents.** `cli.ts` (command lines for each CLI and permission level, reading each CLI's streamed output, model lists), `commands.ts`, `skills.ts` (fstack's skills ship with the app), `learn.ts`. _Done when_ command lines and parsed outputs match goldens recorded from real runs of all three CLIs.
@@ -65,6 +72,14 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - [ ] **11. Alerts.** The attention count in the window title and taskbar, native notifications with the same rules and the same off-by-default. _Done when_ each alert in the guide fires once and clears when seen.
 - [ ] **12. Updates.** The desktop updater (check, download, SHA-256, swap the binary, restart), the update notice, and a local release script that builds the Windows zip and publishes it with `gh release`. _Done when_ an update from one local test release to the next works end to end.
 - [ ] **13. Parity and switch-over.** Walk the guide in the desktop app and close every gap. Then the README and AGENTS.md describe the desktop app, and the Bun app and `desktop/tools/` are removed. _Done when_ the guide holds in the desktop app; the removal waits for the user's go-ahead.
+
+## What Phase 0 found about GPUI on Windows
+
+- **Fonts.** The text system is DirectWrite: it cannot set a variable font's axes (only the weight picks a face), takes TTF bytes (`add_fonts`; fontsource ships woff2) and falls back only to system fonts, never to an embedded one. So `tools/fonts.py` writes static families with Sarabun's Thai merged in: `fstack Sans <size>` (the page loads Google Sans Flex's `full` files and Chrome sets its optical-size axis to the font size, so each size the page uses, 10 to 20 px, is its own family cut at that axis; `fonts::sans(px)` picks the nearest) and `fstack Mono`, each at weights 400, 500 and 600, the only ones the page uses. The merge drops Sarabun's Thai `locl` feature, which would swap the space in Thai text for Sarabun's.
+- **Theme.** `app/theme/fstack.json` is written from `client/src/index.css` by `tools/theme.ts` (hex tokens, and the secondary hover `color-mix(in oklch, ...)` computed to match Chrome). It is a GPUI Component `ThemeSet` with a Light and a Dark theme, both monochrome. `Theme::change` rounds the radii to whole pixels, so the page's exact ones live in the `Radii` global and are set again after every change of mode. Nothing follows the system theme by itself: `window.observe_window_appearance` does it. The syntax-highlight section of the theme waits for Phase 10.
+- **Thai line breaking.** GPUI breaks lines with ICU4X's segmenter for non-complex scripts, so Thai, which has no spaces, only breaks at spaces and overflows; it also prints "No segmentation model for complex script: Thai" on stderr. Text that may be Thai goes through `thai::breakable`, which adds U+200B at the word boundaries of ICU's dictionary: the lines then break where Chrome's do. Strip U+200B when text is copied.
+- **Headless.** A window that was never shown keeps its default size: call `window.resize` and wait for `viewport_size` before drawing, or the image is 1 x 1. Drawing frames by hand panics in debug builds on a11y nodes with the same id, so give every element that can repeat (a `Label` in a loop) an explicit `.id(...)`. `HeadlessAppContext` exists only on macOS and Linux.
+- **Builds.** The debug binary is a console app; the release one has `windows_subsystem = "windows"`. The snapshot tool turns on gpui-kit's `test-support`, which Cargo applies to `fstack` too when the whole workspace is built, so build releases with `-p fstack-app`. A first full build is about 1 min 40 s; later ones take seconds.
 
 ## Working rules for each phase
 

@@ -37,6 +37,17 @@ shared/            types and UI text that both the page and the server import
   locales/         one file per language
 skills/            skills fstack installs for a workspace's CLIs; each one's vendor/ holds git submodules
 data/              workspaces and their history, made at run time; bin/ holds the fgraph command sessions run
+desktop/           the all-Rust desktop app that replaces the Bun app (a cargo workspace; see docs/desktop-plan.md)
+  crates/
+    core/          the types of shared/types.ts, the data folder, saving and loading
+    agents/        the CLIs: command lines, output, reply blocks, skills, / commands
+    api/           the api agent and its providers
+    folder/        files, git, changes, the code graph, language servers
+    runtime/       workspaces, sessions, routing, turns, the board, retries, the hang watch
+    updater/       the GitHub Releases check and self-update
+    app/           the `fstack` binary: the GPUI windows, the page's theme and the embedded fonts
+  fixtures/        files both apps must read the same way, and a synthetic data folder
+  tools/           scripts that generate the theme and fonts from the page, and the headless snapshot tool
 ```
 
 The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server imports `shared/` by relative path. Config files stay at the top, where their tools look for them: `package.json`, `tsconfig.json`, `bunfig.toml` (Bun's test, lint and format settings, and the Tailwind plugin for the page) and `components.json` (shadcn).
@@ -71,6 +82,8 @@ A new workspace setting goes in `WorkspaceConfig` (`shared/types.ts`), `parseCon
 Before calling a change done, run `bun run check`: `bun lint` with type checks, `bun fmt --check` and `bun test`.
 
 For a UI change, also run `bun run dev` and use the page at http://localhost:4317. On Windows the running server holds `client/` open: stop it before moving folders there.
+
+For a change in `desktop/`, run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` there. A UI change is checked headless, never on the screen: `cargo run -p fstack-snapshot -- <view> out.png --theme dark --data fixtures/data` renders a view offscreen to compare with the page (docs/desktop-plan.md, "How parity is checked").
 
 ## Commits
 
