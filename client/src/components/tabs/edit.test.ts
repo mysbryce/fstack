@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { complete, indentUnit, lineStart, reindent, selectedLines } from "./edit.ts";
+import { complete, indentUnit, lineStart, narrow, reindent, selectedLines } from "./edit.ts";
 
 test("selected lines", () => {
   const text = "one\ntwo\nthree\n";
@@ -35,4 +35,12 @@ test("completions", () => {
   expect(complete(words, "co")).toEqual(["count", "countAll", "Counter"]);
   expect(complete(words, "count")).toEqual(["countAll", "Counter"]);
   expect(complete(words, "x")).toEqual([]);
+});
+
+test("a server's suggestions narrow as the word grows, its case first", () => {
+  const s = (label: string) => ({ label, insert: label });
+  const items = [s("Total"), s("toString"), s("other"), s("to-do"), s("total")];
+  expect(narrow(items, "to").map((x) => x.label)).toEqual(["toString", "to-do", "total", "Total"]);
+  expect(narrow(items, "tot").map((x) => x.label)).toEqual(["total", "Total"]);
+  expect(narrow([s("total")], "total")).toEqual([]);
 });

@@ -161,6 +161,7 @@ export function FileView({
               readOnly={readOnly}
               onChange={edit}
               onSave={() => draft && !save.isPending && save.mutate({ text: value })}
+              ask={(text, line, character) => api.complete(workspaceId, { path: file, text, line, character })}
             />
           )}
           {readOnly && (
