@@ -1,5 +1,4 @@
 import { statSync } from "node:fs";
-import type http from "node:http";
 import {
   AGENTS,
   PERMISSIONS,
@@ -146,12 +145,14 @@ export function parseBoardEdit(b: any): BoardEdit {
   throw new HttpError(400, "err.text", { field: "op" });
 }
 
-export async function readJson(req: http.IncomingMessage, limit = 1_000_000): Promise<any> {
+export async function readJson(req: Request, limit = 1_000_000): Promise<any> {
   let raw = "";
-  for await (const chunk of req) {
-    raw += chunk;
+  const text = new TextDecoder();
+  for await (const chunk of req.body ?? []) {
+    raw += text.decode(chunk, { stream: true });
     if (raw.length > limit) throw new HttpError(413, "err.tooLarge");
   }
+  raw += text.decode();
   try {
     return raw ? JSON.parse(raw) : {};
   } catch {

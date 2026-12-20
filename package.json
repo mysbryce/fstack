@@ -4,11 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node server/main.ts",
-    "build": "tsc && vite build",
-    "start": "npm run build && node server/main.ts --prod",
-    "typecheck": "tsc",
-    "test": "node --test server/"
+    "dev": "bun server/main.ts",
+    "start": "bun server/main.ts --prod",
+    "check": "bun lint && bun fmt --check && bun test"
   },
   "dependencies": {
     "@fontsource-variable/google-sans-flex": "^5.3.5",
@@ -33,14 +31,11 @@
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.5.0",
     "@types/mdast": "^4.0.4",
-    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "bun-plugin-tailwind": "^0.1.2",
+    "tailwindcss": "^4.3.5"
   }
 }

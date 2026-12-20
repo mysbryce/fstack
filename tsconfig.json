@@ -13,8 +13,8 @@
     "erasableSyntaxOnly": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["node", "vite/client"],
+    "types": ["bun"],
     "paths": { "@/*": ["./client/src/*"], "@shared/*": ["./shared/*"] }
   },
-  "include": ["client/src", "server", "shared", "vite.config.ts"]
+  "include": ["client/src", "server", "shared"]
 }
