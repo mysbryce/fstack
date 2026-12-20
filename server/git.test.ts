@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "bun:test";
 import { listDir, listFolders, readImage, readView, within } from "./files.ts";
 import { GitError, overview, parseOp, runOp, show } from "./git.ts";
 
@@ -34,14 +34,14 @@ test("git: stage, commit, branches, merge, stash, revert, and what is refused", 
     o = await overview(dir);
     assert.equal(o.log[0].subject, "first");
     assert.ok(o.branch);
-    const main = o.branch!;
+    const main = o.branch;
     // A path git status does not list is refused; a pathspec-looking name is only that file.
     await assert.rejects(op({ op: "stage", paths: ["nope.txt"] }), refused("err.gitPath"));
     writeFileSync(path.join(dir, "[ab].txt"), "changed\n");
     writeFileSync(path.join(dir, "a.txt"), "two\n");
     // As a glob, "[ab].txt" would stage a.txt too.
     await op({ op: "stage", paths: ["[ab].txt"] });
-    assert.match(git("status", "--porcelain"), /^M  \[ab\]\.txt$/m);
+    assert.match(git("status", "--porcelain"), /^M {2}\[ab\]\.txt$/m);
     assert.match(git("status", "--porcelain"), /^ M a\.txt$/m);
 
     // Busy: anything that rewrites files waits; staging does not.
