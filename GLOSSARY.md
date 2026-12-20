@@ -1,0 +1,133 @@
+# fstack
+
+fstack runs installed coding CLIs as one team on the user's machine. The user talks to one session, which starts and directs the others.
+
+## Language
+
+### Team
+
+**Workspace**:
+A folder together with the team that works in it, its settings and its history.
+_Avoid_: project, room
+
+**CLI**:
+One of the installed coding tools fstack runs: claude, codex or agy.
+_Avoid_: provider, tool
+
+**Session**:
+One ongoing conversation with one CLI, known by its nickname. Each turn continues the CLI's own conversation.
+_Avoid_: chat, thread
+
+**Orchestrator**:
+The session the user talks to, and the only one that can start, stop, reset or remove other sessions.
+_Avoid_: main AI, lead, manager
+
+**Worker**:
+Any session other than the orchestrator.
+_Avoid_: subagent, helper
+
+**Team**:
+The orchestrator and its workers in one workspace.
+
+**Nickname**:
+The name a session goes by in its workspace. Blocks address sessions by it.
+_Avoid_: handle, id
+
+**Roster**:
+Workers the user defines in a workspace's settings, each with a CLI, model or effort the orchestrator cannot change.
+_Avoid_: team list
+
+**Fallback**:
+An orchestrator configuration (CLI, model, effort) that takes over when the one in use keeps failing.
+
+**Rest**:
+The time a failing orchestrator configuration waits before fstack uses it again.
+_Avoid_: cooldown
+
+### Turns and blocks
+
+**Turn**:
+One run of a session's CLI, from the messages it is given to its reply.
+_Avoid_: run, call
+
+**Inbox**:
+The messages waiting for a session's next turn.
+
+**Block**:
+A tagged part of a reply that fstack acts on: a dispatch, report, plan, shared-context change or member tag.
+
+**Dispatch**:
+A block that sends a message to a session, starting the session when the nickname is new.
+_Avoid_: delegation
+
+**Brief**:
+The task description that opens a new task's dispatch: Goal, Scope, Out of scope, Done when and Report.
+_Avoid_: spec
+
+**Scope**:
+The files a worker may change for its current task. Everything else is read-only to it.
+
+**Report**:
+The block that ends a worker's turn, and the only part of its reply that goes back to the sender. Its status is done, partial, blocked or failed.
+_Avoid_: result, summary
+
+**Plan**:
+The orchestrator's block that sets the goal and the tasks on the task board.
+
+**Member tag**:
+The orchestrator's tag that stops, resets or removes one worker.
+
+**Rotation**:
+Starting a session's CLI conversation over once its turns grow too costly. The session first writes a **handoff note** that the new conversation receives.
+
+### Shared state
+
+**Shared context**:
+One note every session works from: the goal, decisions and who owns what.
+_Avoid_: memory, system prompt
+
+**Task board**:
+The workspace goal and its tasks, each with an owner and a status.
+_Avoid_: todo list, backlog
+
+**Task**:
+One item on the task board, owned by at most one worker.
+
+### Settings and limits
+
+**Model**:
+The model a CLI runs for a turn, by the name the CLI uses.
+
+**Effort**:
+How hard the model reasons in a turn, as one of the levels its CLI offers for that model.
+_Avoid_: reasoning level, thinking budget
+
+**Permission**:
+What sessions may do in the workspace folder: read only, edit files, or full.
+_Avoid_: sandbox, mode
+
+**Allowed commands**:
+Commands sessions may run without approval at the edit-files permission.
+
+**Allowed CLIs**:
+The CLIs a workspace's team may use. The orchestrator's CLI is always one of them.
+
+**Budget**:
+The most tokens a workspace may use, across all its sessions.
+_Avoid_: quota
+
+**Quota**:
+A usage limit set by a CLI's vendor.
+
+**Review**:
+Holding the orchestrator's blocks for the user to approve before any of them goes out.
+_Avoid_: approval queue
+
+**Hang watch**:
+fstack's look at a CLI that has gone silent, which names it quiet, working in background, waiting for input or may be stuck.
+
+**Skill**:
+A packaged set of instructions a CLI loads on demand. fstack ships some and installs them into a workspace folder.
+
+**Composer**:
+The message box, with menus for fstack's commands and the target CLI's commands and skills.

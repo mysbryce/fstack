@@ -1,0 +1,263 @@
+# fstack guide
+
+How fstack behaves, for people who use it and for anyone who changes it. The terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+
+## Creating a workspace
+
+A new workspace needs only a name, a folder, the AI you talk to and the AIs the team may use (see Settings for what a new workspace starts with); the folder field takes a path pasted from File Explorer's Copy as path, quotes included, or Browse opens a folder picker (drives, up, home, or a typed path). Model fields list the models each CLI reports, with a "type a model name" entry for one the list leaves out. agy lists a model once per effort (`gemini-4-neon-high`, `-low` ...); fstack shows it once and passes the effort apart (`--model gemini-4-neon --effort high`), and the effort field offers only the levels the chosen model takes. Everything else (the main AI's model and effort, fallbacks, team, instructions, budget, review, permissions, allowed commands) sits under Advanced options, which editing a workspace opens at once.
+
+## How sessions talk
+
+The orchestrator delegates by writing a block in its reply:
+
+```
+<dispatch to="api" agent="codex" model="gpt-6.3-astra" effort="high" shared="yes">
+Build POST /login and run the tests.
+</dispatch>
+```
+
+`model` and `effort` apply to that one turn: the orchestrator can pick a cheap setting for a small job and a strong one for a hard one. Values fixed in the roster always win.
+
+- A new nickname starts a session. A nickname in the workspace roster uses the CLI, model and effort set there. Fields set to auto are left to the orchestrator.
+- Blocks in one reply run in parallel. Each worker's reply goes back to whoever messaged it, prefixed `[from api]`. Replies that arrive while a session is busy are batched into its next turn.
+- Workers can message existing sessions the same way. Only the orchestrator can start new ones.
+- You can message any session directly from the composer.
+- After 40 agent-to-agent turns without a message from you, the workspace pauses. Press Resume or send a message to continue.
+
+Each session keeps its CLI conversation id and resumes it every turn (`--resume`, `exec resume`, `--conversation`).
+
+### Task briefs
+
+The orchestrator's instructions require a brief at the start of each new task: Goal, Scope (the files the worker may change; everything else is read-only to it), Out of scope, Done when (the check that proves it) and Report (extra facts to send back beyond the standard report). Two workers never get overlapping scopes at the same time, owners are recorded in the shared context, and each dispatch carries one task. Workers are told to stay inside their Scope and to report a change they need outside it instead of making it.
+
+### Reports
+
+Text between agents is paid for twice: the sender writes it and the receiver reads it. So a worker that was messaged by a session ends its turn with one report block, and only that block goes back:
+
+```
+<report status="done">
+changed: server/auth.ts
+check: npm test 24/24 pass
+</report>
+```
+
+- `status` is one of `done` (its Done-when check passed), `partial`, `blocked` (it needs a decision or a change outside its Scope) or `failed`.
+- The body uses only the lines that apply: `changed`, `check`, `left`, `need`, `why`, `note`. Facts the sender asked for go in as plain lines.
+- Reports and dispatches are terse English, even when the user writes Thai, which costs more tokens. Paths, commands, numbers and errors stay exact.
+- The app shows each report to the user as a card with the status and line names in the UI language, so the orchestrator does not repeat reports. It tells the user the overall state, decisions and what it needs, in the user's language.
+- A reply without a report, or with an unknown status, is forwarded whole, as before. Nothing is lost when a model forgets the format.
+- Only a worker reports. A reply the app refuses for its blocks (see Block format checks) settles nothing: its report sets no turn outcome, task status or alert. A report written by the orchestrator is refused too.
+
+The status is a word, not a number. Words like `done` cost one token each, the same as a digit. Models do not confuse them the way they confuse a number table, and the log stays readable.
+
+### Block format checks
+
+The app checks every reply's blocks before acting on any of them:
+
+- Blocks must be plain text. A block inside code is an error, and code is whatever the feed shows as code (the same Markdown parser reads both): fences, indented blocks and inline code, also in lists and quotes, and a fence left open runs to the end. Fences and inline code inside a block's message are fine.
+- An empty `agent`, `model` or `effort` is an error: leave the attribute out to use the default. A model or effort must be one the CLI lists, even when the roster sets it.
+- The only attributes are `to`, `agent`, `model`, `effort` and `shared`. Each may appear once, written as `name="value"` or `name='value'`.
+- Every block needs a closing tag and a message. Each session gets at most one block per reply, and a reply holds at most one `<shared>` block.
+- `to` must be a valid nickname other than `user`, `app` or the sender itself. A worker can message only existing sessions, and only the orchestrator sets `agent`, `model`, `effort` or `shared`.
+- `agent` must match an existing session's CLI. `model` and `effort` must come from that CLI's list; `claude` also accepts full `claude-*` ids.
+
+When anything is wrong, none of that reply's blocks are delivered and the shared context is not changed: half a plan is harder to recover from than none. The text outside the blocks still reaches the user, and the agent gets the list of errors to fix and resend. Three malformed replies in a row from one session pause the workspace.
+
+### Retries and fallback orchestrators
+
+Failures are sorted by what retrying can fix:
+
+| Kind | Examples | What happens |
+| --- | --- | --- |
+| transient | overloaded, 5xx, network reset | Retried on the same CLI after about 10 s, then 30 s |
+| unknown | the CLI exited with no recognizable reason | Retried once after about 10 s |
+| quota | usage limit, 429 | Retried in place only when the limit lifts within 2 minutes |
+| fatal | unknown model, not logged in, CLI not installed | Never retried as is |
+
+Waits have ±20% jitter, so sessions that failed together do not retry together.
+
+A workspace can list fallback orchestrators after the primary. When the orchestrator still fails, its config rests and the first config that is not resting takes over. The new one gets the same pending messages, the task board and shared context, plus a short transcript of the latest messages (about 6,000 characters, each message cut at 1,200): the plan and its status live on the board and in the shared context, so the transcript need not carry them. Rests:
+
+- A quota failure rests until the reset time when the CLI states one. Otherwise it rests 30 minutes, doubling with each failure in a row, up to 4 hours.
+- Other failures rest 5 minutes, doubling up to an hour.
+- A fatal failure rests until you change the workspace settings.
+
+The primary comes back as soon as its rest is over. When every config rests, messages wait and start on their own when the first rest ends. The team panel shows the retry time and a button to go back to the primary or try now.
+
+A turn that fails after you moved its session to another CLI is the old CLI's failure: nothing rests, its messages run again at once on the new CLI, and a command for the old CLI is dropped.
+
+A worker that still fails is reported to whoever messaged it, with the kind of failure, for example "usage limit, resets at 15:00, give it to a session on another CLI". The orchestrator can then route the task elsewhere.
+
+### Hang watch
+
+There is no timeout: tests and builds may run for a long time. Instead, when a running CLI has printed no text, reasoning or tool call for 45 seconds, the app checks it every 15 seconds. It reads the CLI's process tree (`Get-CimInstance Win32_Process` on Windows, `ps` elsewhere), measures its CPU use and scans its latest plain output. Heartbeats such as claude's `tool_progress` do not count as output.
+
+| State | Meaning |
+| --- | --- |
+| Quiet | Silent; CPU not measured yet |
+| Working in background | Silent but its processes use CPU, such as a test run |
+| Waiting for input | Its last output looks like a prompt (y/n, press Enter, sign in). Nobody can answer it in this mode |
+| May be stuck | Silent for 4 minutes with almost no CPU |
+
+The state shows on the session's card, with the process list, CPU share and latest output. Waiting and may-be-stuck also add a note to the feed once per turn. Stopping the turn stays your call. A model that thinks for minutes without streaming can look stuck; only `codex` does that today.
+
+### Shared context
+
+The shared context is one note every session works from: the goal, decisions, who owns what. You edit it from the panel under the team list. The orchestrator replaces it by writing `<shared>...</shared>` in a reply.
+
+The text goes into a session's next message only when it has changed since that session last saw it. None of the three CLIs has a common way to set a system prompt (`claude` has `--append-system-prompt`, `codex` only deprecated config keys, `agy` none), so it is sent as message text for all three.
+
+A roster member can be set to always or never see it. Otherwise the orchestrator decides with `shared="yes"` or `shared="no"` on a dispatch.
+
+### Streaming and usage
+
+Replies stream into the feed as the CLI writes them. While a session works, its card shows the elapsed time, the latest tool call, and the model's reasoning when the CLI exposes it (`claude` thinking, `codex` reasoning summaries; `agy` does not stream its reasoning). Token counts from each CLI's own report appear per session and for the whole workspace.
+
+### Task board
+
+The Tasks tab in the right panel holds the workspace goal and its tasks. You edit it directly: set the goal, add tasks (`@owner title` assigns one), change a status, remove one. The orchestrator gets the board in its next message whenever you changed it.
+
+The orchestrator writes a plan as one block, one task per line:
+
+```
+<plan goal="Ship the login page">
+@api build the /login endpoint
+@ui build the form
+review both
+</plan>
+```
+
+A plan replaces the tasks nobody started; started ones stay. The app moves tasks itself: a dispatch with a `Goal:` line starts the worker's next task, and the worker's report sets that task's status (`done`, `partial`, `blocked`, `failed`). The Team tab groups sessions by role and shows each worker's current task.
+
+### Team status
+
+The orchestrator gets a team block listing every worker: its CLI, model, effort, state (busy, idle, failed with the error, or waiting to retry), queued messages, whether the shared context is hidden from it, and its current task from the board:
+
+```
+[team, as of the start of this turn. It replaces any earlier version.]
+- api: codex, model default, effort high; busy; 2 queued; task: POST /login
+- ui: agy, model default, effort default; failed: usage limit; shared context hidden
+[end of team]
+```
+
+It comes at the start of every new orchestrator conversation (first turn, fallback, rotation), so a new one knows the team that already exists, and again whenever a worker is started, fails, recovers, or gets other settings. Busy and idle alone do not resend it: they change every turn, and worker replies already say when a worker is done. A turn that fails or is stopped sends it again next time. The orchestrator is told to give related work to an idle worker that already knows the code before starting a new one.
+
+### Managing workers
+
+Besides starting workers, the orchestrator manages them with one tag per worker, outside its dispatch blocks:
+
+- `<member to="api" action="stop"/>` stops the worker's current turn and drops the messages queued for it. It stays in the team.
+- `<member to="api" action="reset"/>` starts the worker's conversation over, so its turns cost less; the orchestrator briefs it again. With `agent="codex"` (or claude, agy) the worker moves to that CLI, on its default model and effort, for example when its CLI keeps failing. A CLI the user fixed in the team list cannot be changed.
+- `<member to="api" action="remove"/>` takes the worker out of the team. Its nickname is free again, a task it was doing goes back to the board as not started, and its tokens still count toward the budget and the totals.
+
+A busy worker is stopped first and reset or removed once its turn has ended. The tags apply before the reply's dispatch blocks, so a reset worker gets a dispatch in the same reply in its new conversation. They are not held for review: they start no work. A reply with a broken tag delivers nothing, like any other format mistake. You can also remove an idle worker yourself with the button on its card in the team panel.
+
+**Most workers at once** (Advanced options, 6 by default, empty for no limit) caps the team as a cost guard. A reply that would start workers past it is refused with a note to reuse or remove one; removing and starting in the same reply counts the removal first. Workspaces made before this setting have no limit until you set one.
+
+### Allowed CLIs and images
+
+**AI the team may use** on the create form lists the CLIs the workspace allows. The main AI's CLI is always allowed. The orchestrator's preamble lists only allowed CLIs, and a reply that starts or moves a worker onto another CLI is refused with a note naming the allowed ones; a worker already on a CLI that was unchecked later must be reset onto an allowed one or removed. Fallbacks and the team list must use allowed CLIs too. Workspaces made before this setting allow every CLI.
+
+codex and agy can generate images, claude cannot. The preamble says so when one of them is allowed, so the orchestrator gives image work to them and names in the brief where to save the files.
+
+### Review before dispatch
+
+Turn on "Review before dispatch" in a workspace's settings to approve the orchestrator's work before it goes out. Each orchestrator reply that contains dispatches, a plan or a shared-context change is checked as a whole, then held: a card above the composer shows every dispatch with the agent, model and effort that would run (roster values applied; "default" where the CLI picks), whether that worker would see the shared context, the brief, and the plan and shared text. Nothing in it has happened yet, and the orchestrator takes no new turn while it waits.
+
+Approve sends all of it, exactly as shown, and each approved message runs with the agent, model, effort and shared-context choice on the card even if settings change before its turn starts; if the worker's agent changes before then, that message is dropped and the orchestrator is told. If settings changed since the card appeared, the batch is checked again first: when it no longer fits (say the worker now runs on another CLI), nothing is sent and the orchestrator gets the reasons; when it still fits but something else would run, nothing is sent and the card comes back with the new values for another look. Messages approved with different settings run as separate turns. Reject changes nothing and tells the orchestrator, with your note if you wrote one. A held batch and each decision are written to disk at once, so a reload or a server restart neither loses the batch nor lets it be approved twice.
+
+### Token budget
+
+A workspace can have a token budget (settings). Usage is input tokens, cached ones counted once as part of input, plus output tokens, across every session. At 80% the feed gets one note. At 100% no new turn starts, retries and fallbacks included: the workspace pauses and queued messages stay queued. A user message alone does not get past it, and the pause banner says so. Resume runs exactly one more turn; raise the budget for more. That extra turn lapses once usage is under the budget again or the budget changes. The 80% note is written once per budget, also across server restarts. A turn already running when the budget runs out finishes, so usage can end up a little over. A turn that was still getting ready (reading git, loading the model list) when another one used up the budget goes back to the queue instead of starting.
+
+The header shows a meter with usage against the budget; without a budget it shows the token totals.
+
+### Session rotation
+
+Each turn sends the CLI its whole conversation again, so a long conversation makes every turn costly. When one turn's input (cached tokens included) reaches 150,000, the app asks the session for a handoff note before anything else queued for it: what it is working on, what is done and left, files changed, decisions and open questions. The note is plain text; blocks in it are not read. Then the session's CLI conversation is closed and the next turn starts a new one with the usual briefing, the board and shared context for the orchestrator, and the note. The feed shows the note and a line saying the session started over. The note is kept until a turn that carried it succeeds, so a failed first turn gets it again. A handoff request whose conversation is already gone, because you moved the session to another CLI, is dropped. Set `FSTACK_ROTATE_AT` to change the threshold for testing.
+
+### Usage by turn
+
+Every finished CLI turn is recorded with its own tokens, elapsed time (from the CLI's launch), the model and effort it started with (the model the CLI reports, when it reports one; "default model" and "default effort" when none was chosen), and its outcome (replied, error, stopped, retrying, or the report status; a process that fails after writing a report counts as an error). Each turn shows this once in the feed: on its reply, or on the notice that stands for it when there is no reply (stopped, failed, retrying, dispatches only). Click the token meter in the header for a table of the latest 500 turns, sortable by tokens, time or when.
+
+### Changed files and Git
+
+The Git tab lists what `git status` shows in the workspace folder: staged, unstaged and untracked changes, deletions and renames. Click a file for its diff; a file with both staged and unstaged changes shows the two separately, and a binary layer hides only itself. Symbolic links are compared by where they point and never followed, and a file reached through a link or junction that leads out of the folder is never read.
+
+Before the team's first turn, fstack records how each already-changed file looked. After that it reads the folder whenever a turn starts or ends, and gives each file whose content or staged copy changed in between to the sessions that were running then, in this folder (the working copy and the staged copy each keep their own owner, and a side back to how it was before the team drops out): a CLI still running in a folder the workspace has left writes there, not here. The list waits for a turn that just ended to be attributed first. The list has three groups: changed while the team worked (with the session names), changed while no session ran (likely you or another program), and already changed before. Two sessions running at the same time share the files changed meanwhile, and an edit you make while a session runs counts as that session's. "Mark all as seen" moves the line to now; changing the workspace folder starts over.
+
+Git runs without a shell, with external diff and textconv helpers off, and a diff is only served for a path `git status` lists. The tab reads again after every turn, and a read asked for while another runs waits for a fresh one; the refresh button reads on demand. Binary files show no diff, and diffs over 300 KB are cut on a character boundary and marked as cut. A folder that is not a repository, or a machine without git, gets a note instead.
+
+The same tab manages the repository without a terminal:
+
+- **Commit.** Stage, unstage or discard a file (buttons on its row or its right-click menu), stage or unstage everything, and commit with a message. With nothing staged the button commits every change; "amend" rewrites the last commit. A folder that is not a repository gets a button that runs `git init`.
+- **Branches.** The branch button opens a list of local and remote branches: switch (a remote branch gets a local branch that tracks it), merge into the current one, rename, delete (a branch with unmerged work asks a second time before it is forced), or create one and switch to it. During a merge a banner counts the conflicting files and can abort it.
+- **Sync.** Fetch, pull and push. Push sets the upstream on a branch's first push. Each waits at most two minutes.
+- **Stashes and history.** Stash work (untracked files included), then restore, apply or delete it. The last 50 commits are listed; click one for its patch, or right-click to put it in the message, copy its hash, start a branch there or revert it.
+
+Ops that rewrite files (discard, switch, merge, pull, stash, revert) are refused while a session is running, so they cannot pull files out from under a CLI. Paths must be ones `git status` lists and are passed as literal pathspecs; branch names go through `git check-ref-format`. Git's own error is shown when an op fails.
+
+### Explorer
+
+The Files tab shows the workspace folder as a tree, read one folder at a time. `.git` is hidden, ignored entries are dimmed, and changed files carry their git letter (a dot marks a folder that holds changes). Click a file to preview it: text with line numbers, images, or a note for binary files.
+
+Right-click a file or folder (or press the menu key) to put its path in the message, in backticks and relative to the workspace folder, so you can point the team at it. The same menu copies the relative or the full path. Changed files in the Git tab have the same menu. Reads stay inside the workspace folder: a path that leaves it, through `..` or a link, is refused.
+
+### Alerts
+
+When something needs you while the tab is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the tab title counts it, like `(2) my workspace · fstack`. Each failure alerts, also one that happened while the page was disconnected. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the tab clears the count and closes the desktop notifications. Desktop notifications are off until you turn them on in Display, which is when the browser asks for permission. They carry only the workspace name and the reason, never message text.
+
+## Composer
+
+Type `/` at the start of a message for commands:
+
+- fstack's own: `/stop` (this session), `/stop-all`, `/resume`, `/goal text`, `/task @owner title`. These run in the app and send nothing to a CLI.
+- The target session's CLI: for `claude`, its project, user and plugin commands and skills, plus the built-in commands it reported on its last turn in that folder; for `agy`, its skills. A message that starts with `/name` goes to `claude` or `agy` exactly as typed, so the CLI expands it, also as the first message of a session (the role instructions then go with the next message). `codex exec` does not run slash commands, so codex gets none here. agy takes a slash command only inline, so one over 24,000 characters is refused when you send it, and nothing runs.
+
+A CLI command with the same name as one of fstack's (a project `/task`, say) is listed under the CLI too: picking it from the menu, or pressing Enter while it is highlighted, sends that message to the CLI. Typed by hand and sent without the menu, the name runs fstack's command. A slash command is for the CLI the menu showed: if the session switched CLI before you sent it, the send is refused, and if it switches before the turn starts (a fallback ending), the command is dropped with a note instead of reaching the other CLI as text.
+
+Type `$` anywhere for the target CLI's skills and plugins. The menu inserts each CLI's own syntax: `$skill` for codex (plugins as `[@name](plugin://id)`), `/skill` for claude and agy. claude and agy expand a skill only at the start of a message, so one picked mid-text moves to the start; if the message already starts with a command, the skill goes in by name for the model to load. A codex skill picked from the menu, or typed in full and sent with Enter while the menu shows it, ties the message to codex like a slash command: if the session switches CLI first, the message is refused or dropped instead of reaching another CLI in syntax it does not read. A message with commands or skills for two CLIs is refused. Dropped messages, and messages still queued when you stop a session, stay out of the history a fresh orchestrator reads.
+
+The paperclip attaches files; pasting or dropping files works too. Each file is saved to `.fstack/attachments/` in the workspace folder (with a `.gitignore` of `*`), at most 20 MB, and the message lists their full paths, so a message still queued when the folder changes points at the right files. If `.fstack` or its `attachments` folder is a link that leads out of the workspace folder, nothing is written. All three CLIs read a file, images included, when a message names its path. An fstack command sends nothing, so attachments stay for the next message. Changing the workspace folder clears the ones not sent yet.
+
+Limit: the codex plugin mention syntax comes from the codex binary and is untested.
+
+## Skills
+
+`skills/` holds skills that ship with fstack. Open a workspace's settings to install one: it is copied into the workspace folder where each CLI looks for project skills (`.claude/skills/` for claude, `.agents/skills/` for codex and agy).
+
+- `cost-saver` cuts the tokens and tool calls a coding task needs without lowering the bar for done.
+
+## Settings and languages
+
+The Settings button at the bottom of the sidebar opens a page of its own (`/settings/general`) with three tabs:
+
+- **General**: language and desktop alerts.
+- **Appearance**: theme and text size.
+- **New workspaces**: what a new workspace starts with: the main AI, the allowed CLIs, permission level, token budget, most workers and review. The create form starts from these and can still change them; existing workspaces stay as they are.
+
+These are stored in the browser.
+
+All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.ts` picks one. To add a language, copy `locales/en.ts` and translate it, then in `i18n.ts` add its code to `LOCALES`, a name to `LOCALE_NAMES`, a tag to `LOCALE_TAGS`, and the dictionary to `messages`. Each dictionary is typed by the keys of `th.ts`: the type check fails until every key is translated. The server stores system notices as keys, so old history shows in whatever language is selected.
+
+## Permissions
+
+| Level | claude | codex | agy |
+|---|---|---|---|
+| Read only | default mode | `sandbox_mode=read-only` | `--mode plan` |
+| Edit files | `--permission-mode acceptEdits` | `sandbox_mode=workspace-write` | `--mode accept-edits` |
+| Full | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` |
+
+Codex always runs with `approval_policy=never`, because nobody is there to approve a prompt. In Edit files mode, nobody can approve a shell command: `agy` refuses all of them and `claude` refuses any that need approval, such as running tests.
+
+At Edit files, a workspace can list commands agents may run without approval, one per line, such as `npm test` or `git status`. A command that starts with a listed one runs:
+
+- claude gets `--allowedTools` with `Bash(npm test:*)` and `PowerShell(npm test:*)` for each line, since it runs commands with PowerShell on Windows.
+- agy gets `--settings` with `{"permissions":{"allow":["command(npm test)"]}}`, for that run only; its settings files are not changed.
+- codex already runs any command inside its workspace-write sandbox, without network, so the list changes nothing for it.
+
+Each line is a plain command and its arguments: brackets, `*`, `;`, `&`, `|`, `<`, `>`, a backtick, `$`, quotes and `\` are refused, so a line cannot widen its own rule. Both CLIs refuse a compound command such as `npm test && rm x` even when its first part is listed. Use Full when a session must run anything else.
+
+## Data
+
+Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`.
