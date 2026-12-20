@@ -14,6 +14,7 @@ import {
   parseDispatches,
   protocolErrorMessage,
   sharedBlock,
+  noReplyMessage,
   teamBlock,
   transcript,
   workerPreamble,
@@ -55,6 +56,7 @@ import {
   touchSession,
 } from "./state.ts";
 import { applyMembers, settleMember } from "./team.ts";
+import { tellStopped } from "./workspaces.ts";
 
 // Set by the Claude Code session that may have launched this server; a child claude must not inherit them.
 const PARENT_ENV_KEYS = [
@@ -75,7 +77,7 @@ for (const k of PARENT_ENV_KEYS) delete childEnv[k];
 const PATH_KEY = Object.keys(childEnv).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
 
 /** `granted`: the turn got past an exhausted budget on a resume's extra turn. `auto`: it counted toward the auto-turn limit. */
-type StartToken = { stopped: boolean; granted?: number; auto: boolean };
+type StartToken = { stopped: boolean; quiet?: boolean; granted?: number; auto: boolean };
 
 export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token: StartToken) {
   let catalog: Awaited<ReturnType<typeof getCatalog>> | undefined;
@@ -123,6 +125,12 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
     s.startedAt = undefined;
     s.turn = undefined;
     note(rt, "note.stopped", { name: s.name });
+    if (!token.quiet)
+      tellStopped(
+        rt,
+        s,
+        batch.map((m) => m.from),
+      );
     if (s.after) settleMember(rt, s, s.after);
     else touchSession(rt, s);
     return pumpAll(rt);
@@ -479,6 +487,12 @@ function finishTurn(
     s.status = "idle";
     note(rt, "note.stopped", { name: s.name }, stat);
     shown = true;
+    if (!proc?.quiet)
+      tellStopped(
+        rt,
+        s,
+        batch.map((m) => m.from),
+      );
   } else if (error) {
     s.status = "error";
     s.error = error;
@@ -504,6 +518,7 @@ function finishTurn(
     note(rt, "note.rotated", { name: s.name });
   }
 
+  let back = "";
   if (parsed) {
     const { rest, dispatches, members, shared, plan, report, errors } = parsed;
     if (rest || report) {
@@ -538,18 +553,21 @@ function finishTurn(
     }
     // The orchestrator speaks to the user; a worker's reply goes back to whoever messaged it.
     // The sessions that messaged a worker get only its report when it wrote one: the user sees the rest.
-    const back = report ? reportText(report) : rest;
+    back = report ? reportText(report) : rest;
+    // Only a task it is doing: work given without a Goal line has none, and must not change one it finished before.
     const task =
       report && s.role === "worker"
-        ? rt.board.tasks.findLast((t) => t.owner === s.name && t.status !== "todo")
+        ? rt.board.tasks.findLast((t) => t.owner === s.name && t.status === "doing")
         : undefined;
     if (task && report && !error) {
       task.status = report.status;
       task.at = Date.now();
       boardChanged(rt, false);
     }
-    if (s.role === "worker" && back && !error) for (const to of senders) enqueue(rt, to, s.name, back);
   }
+  // Its senders wait for an answer: a turn that ends without one still tells them, or the team would wait forever.
+  if (s.role === "worker" && !error && !stopped && !handoff)
+    for (const to of senders) enqueue(rt, to, back ? s.name : "app", back || noReplyMessage(s.name));
   if (!shown) note(rt, "note.turn", { name: s.name }, stat);
   // Every turn re-reads the whole CLI conversation: past this size the session writes a handoff note, then starts over.
   // It goes first, so messages already queued reach the new conversation instead of the old one.

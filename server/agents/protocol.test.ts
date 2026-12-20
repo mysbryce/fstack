@@ -8,6 +8,7 @@ import {
   orchestratorPreamble,
   parseDispatches,
   sharedBlock,
+  stuckMessage,
   teamBlock,
   transcript,
 } from "./protocol.ts";
@@ -512,4 +513,13 @@ test("/interrogate scopes to what the user names, else the changed files, else t
   assert.match(listed, /f39\.ts and 2 more files/);
   assert.doesNotMatch(listed, /f40\.ts/);
   assert.match(interrogatePrompt("", []), /the branch's commits since it left its base branch/);
+});
+
+test("a stuck worker's message names what holds it and asks the orchestrator to act and tell the user", () => {
+  const m = stuckMessage("coder", true, 5, ["npm run dev"], "...\nOk to proceed? (y)  ");
+  assert.match(m, /^coder looks stuck: no output for 5 min, and its last output looks like a prompt/);
+  assert.match(m, /Its processes: npm run dev/);
+  assert.match(m, /Its last output: \.\.\. Ok to proceed\? \(y\)$/m);
+  assert.match(m, /tell the user in one line/);
+  assert.doesNotMatch(stuckMessage("coder", false, 4, [], ""), /Its processes|Its last output/);
 });

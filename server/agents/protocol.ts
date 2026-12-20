@@ -523,6 +523,7 @@ export function workerPreamble(ws: Workspace, name: string, others: string[]): s
     "The task's Done when is the whole bar: add no checks, gates or review rounds of your own on top. With no Done when, leave the code no worse than you found it, with its own tests passing.",
     "Make the choices that can be undone yourself, such as a name, a file layout or which helper to use, and give each in a note: line with the reason. Report blocked only for a change outside your Scope or for a step the task did not ask for that cannot be undone, such as pushing, deploying, deleting data or sending anything off this machine.",
     "A problem that was there before your change goes in one note: line. It does not make the task blocked or failed.",
+    "Run only commands that end on their own. A dev server, a watch mode or a command that asks a question never ends here, since nobody can answer it, and your turn hangs: use a run-once flag (such as --run, --yes or CI=1), or leave it out and say so in a note: line.",
     "",
     "How to reply. Every word between agents is paid for twice: once written, once read.",
     "- When a session messaged you, end the turn with one report block. Only the report reaches the sessions that messaged you; the app shows the user your whole reply.",
@@ -577,3 +578,22 @@ export function interrogatePrompt(focus: string, changed: string[]): string {
     "5. Tell the user, in their language: the intent; each kept finding with its command, what the output shows, how it breaks the intent and who found it; and for each adversary, how many findings you dropped and why. When none are kept, say there are no verified findings. When a worker could not run commands, say so: the workspace's allowed commands or Full permission let it.",
   ].join("\n");
 }
+
+/** Tells the orchestrator a worker looks stuck: nothing else wakes it while it waits for that worker's report. */
+export function stuckMessage(name: string, waiting: boolean, min: number, procs: string[], output: string): string {
+  const tail = output.replace(/\s+/g, " ").trim().slice(-300);
+  return [
+    `${name} looks stuck: no output for ${min} min, ${waiting ? "and its last output looks like a prompt, which nobody can answer here" : "with almost no CPU"}.`,
+    ...(procs.length ? [`Its processes: ${procs.join("; ")}`] : []),
+    ...(tail ? [`Its last output: ${tail}`] : []),
+    "If its report has reached you since, ignore this. If it cannot finish on its own (a prompt, a server or watch mode that never exits, a hung command), stop or reset it with a <member> tag and give the work again with what to avoid. If it is only slow, let it run. Either way, tell the user in one line what is stuck and what you did.",
+  ].join("\n");
+}
+
+/** A worker's turn ended with nothing for the sessions that messaged it, which would otherwise wait for it forever. */
+export const noReplyMessage = (name: string) =>
+  `${name} ended its turn without a report or a reply, so its work may not be done. Ask it where it stands, or give the work again.`;
+
+/** The user stopped a worker: the report its senders wait for will not come. */
+export const stoppedMessage = (name: string) =>
+  `The user stopped ${name} before it finished: no report will come, and the work you gave it is not done. Tell the user in one line what is left, and ask before you give that work again.`;

@@ -79,6 +79,8 @@ export interface SessionRecord extends Omit<Session, "queued"> {
 export interface Running {
   child: Subprocess;
   stopped: boolean;
+  /** Stopped by the orchestrator's own tag: it knows, so the sessions that messaged it are not told. */
+  quiet?: boolean;
   lastOutputAt: number;
   /** Plain text the CLI printed (stderr and non-event stdout), newest kept. */
   output: string;
@@ -140,7 +142,7 @@ export interface Runtime extends Saved {
   /** When each session's CLI last started or ended: attribution counts one that ran only during a read, too. */
   lastRan: Map<string, { at: number; cwd: string }>;
   /** Turns between pump() and spawn (waiting for git reads): a stop marks them so they never launch. */
-  starting: Map<string, { stopped: boolean }>;
+  starting: Map<string, { stopped: boolean; quiet?: boolean }>;
   timers: Map<string, NodeJS.Timeout>;
   drafts: Map<string, string>;
   thinking: Map<string, string>;

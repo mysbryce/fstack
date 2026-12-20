@@ -39,6 +39,8 @@ test("tells working, waiting, and stuck apart", () => {
   assert.equal(classify({ now, lastOutputAt: at(STALL_MS), cpuShare: 0.3, text: "" }), "busy");
   // Without a CPU reading, silence alone does not count as stuck.
   assert.equal(classify({ now, lastOutputAt: at(STALL_MS), cpuShare: null, text: "" }), "quiet");
+  // CPU use means work, even after a line that reads like a prompt.
+  assert.equal(classify({ now, lastOutputAt: at(QUIET_MS), cpuShare: 0.5, text: "Overwrite file? (y/n)" }), "busy");
 });
 
 test("spots prompts nobody can answer", () => {
@@ -48,6 +50,8 @@ test("spots prompts nobody can answer", () => {
     "To sign in, open the following URL: https://x",
   );
   assert.equal(promptHint("compiled 3 files\nall tests passed"), null);
+  // A test named after a login, printed before more output, is not a prompt.
+  assert.equal(promptHint("✓ signs in with a password\n✓ a\n✓ b\n✓ c\n"), null);
 });
 
 test("reads process lists from Windows and POSIX", () => {

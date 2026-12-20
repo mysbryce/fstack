@@ -3,6 +3,13 @@ import { parseDispatches } from "../agents/protocol.ts";
 import { emit, note, type Runtime, save, type SessionRecord } from "./state.ts";
 
 /** bump: the change came from the user or a plan, so the orchestrator is shown the board again. */
+/** Puts the tasks `owner` was doing back as not started: nobody runs them any more. */
+export function reopenTasks(rt: Runtime, owner: string) {
+  const open = rt.board.tasks.filter((t) => t.owner === owner && t.status === "doing");
+  for (const t of open) Object.assign(t, { status: "todo", at: Date.now() });
+  if (open.length) boardChanged(rt, false);
+}
+
 export function boardChanged(rt: Runtime, bump: boolean) {
   if (bump) rt.board.rev++;
   emit(rt, { type: "board", board: rt.board });
