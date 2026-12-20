@@ -28,12 +28,12 @@ client/            the page: React, which Bun bundles from index.html when the s
 server/            Bun: `bun server/main.ts` runs the TypeScript as it is
   agents/          talking to each agent: command lines, output, reply blocks, skills, / commands
     api/           the api agent and its providers
-  folder/          reading the workspace folder: files, git, changes
+  folder/          reading the workspace folder: files, git, changes, the code graph and its fgraph command
   runtime/         workspaces and their sessions
 shared/            types and UI text that both the page and the server import
   locales/         one file per language
 skills/            skills fstack installs for a workspace's CLIs; each one's vendor/ holds git submodules
-data/              workspaces and their history, made at run time
+data/              workspaces and their history, made at run time; bin/ holds the fgraph command sessions run
 ```
 
 The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server imports `shared/` by relative path. Config files stay at the top, where their tools look for them: `package.json`, `tsconfig.json`, `bunfig.toml` (Bun's test, lint and format settings, and the Tailwind plugin for the page) and `components.json` (shadcn).

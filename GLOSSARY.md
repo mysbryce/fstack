@@ -101,6 +101,22 @@ _Avoid_: todo list, backlog
 **Task**:
 One item on the task board, owned by at most one worker.
 
+**Code graph**:
+A map of the workspace's code that sessions keep as they work: named nodes, what each is, where it is, and what it links to.
+_Avoid_: knowledge base, index, memory
+
+**Node**:
+One named part of the code in the code graph, such as a feature, module, flow or API.
+
+**Knowledge**:
+One thing known about a node: what it does, why, or what to watch for when changing it.
+
+**Span**:
+The lines of one file that a node covers.
+
+**Stale**:
+A span whose first line or file is gone, so what its node says must be checked.
+
 ### Settings and limits
 
 **Model**:
