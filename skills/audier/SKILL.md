@@ -24,7 +24,7 @@ uv run .agents/skills/audier/scripts/audier.py FILE
 
 It picks the device itself: an NVIDIA GPU runs `large-v3-turbo` (about 50x faster than real time), anything else runs `small` with 8-bit weights (about 3x faster than real time on a desktop CPU). The first run downloads the model once (about 1.6 GB or 500 MB) and, on an NVIDIA GPU, NVIDIA's CUDA libraries (about 1 GB), so give that run a long timeout. A GPU that fails falls back to the CPU with a note.
 
-Without uv: `pip install ./vendor/faster-whisper "av<19"` from this skill's folder, then `python scripts/audier.py FILE`. Python 3.10 to 3.13.
+If uv says `Distribution not found at ... vendor/faster-whisper` (fstack was cloned without its submodules), add `--no-sources` after `uv run` to install faster-whisper from PyPI instead. Without uv: `pip install ./vendor/faster-whisper "av<19"` from this skill's folder, then `python scripts/audier.py FILE`. Python 3.10 to 3.13.
 
 ## Steps
 
