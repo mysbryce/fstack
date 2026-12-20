@@ -1,0 +1,55 @@
+[
+  {
+    "id": "local-llm",
+    "name": "Local LLM",
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "apiKey": "",
+    "models": [
+      {
+        "id": "qwen2.5-coder",
+        "label": "Qwen Coder",
+        "efforts": [
+          {
+            "name": "low",
+            "params": {
+              "reasoning_effort": "low"
+            }
+          },
+          {
+            "name": "high",
+            "params": {
+              "reasoning_effort": "high",
+              "temperature": 0.2,
+              "extra_body": {
+                "think": true,
+                "budget": 4096,
+                "tags": []
+              },
+              "stop": [
+                "###",
+                "\n\n"
+              ],
+              "seed": null
+            }
+          },
+          {
+            "name": "plain",
+            "params": {}
+          }
+        ]
+      },
+      {
+        "id": "tiny",
+        "label": "",
+        "efforts": []
+      }
+    ]
+  },
+  {
+    "id": "cloud",
+    "name": "Cloud",
+    "baseUrl": "https://api.example.test/v1",
+    "apiKey": "sk-synthetic-not-a-key",
+    "models": []
+  }
+]
