@@ -112,6 +112,7 @@ export function Composer({
     if (cmd === "resume") return api.resume(workspaceId);
     if (cmd === "goal") return api.editBoard(workspaceId, { op: "goal", goal: arg });
     if (cmd === "learn-my-flow") return api.learn(workspaceId, to, arg);
+    if (cmd === "interrogate") return api.interrogate(workspaceId, arg);
     const task = parseTaskLine(arg);
     if (!task) throw new Error(t("cmd.taskUsage"));
     return api.editBoard(workspaceId, { op: "add", ...task });
