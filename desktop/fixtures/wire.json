@@ -1,0 +1,2496 @@
+{
+ "WorkspaceState": [
+  {
+   "workspace": {
+    "name": "Sample storefront",
+    "cwd": "/work/sample-storefront",
+    "permission": "edit",
+    "allow": [
+     "git status",
+     "npm test"
+    ],
+    "instructions": "Keep the tests green.\nAsk before touching the checkout flow.",
+    "orchestrator": {
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high"
+    },
+    "fallbacks": [
+     {
+      "agent": "codex",
+      "model": "",
+      "effort": ""
+     },
+     {
+      "agent": "api",
+      "model": "local-llm/qwen2.5-coder",
+      "effort": "low"
+     }
+    ],
+    "roster": [
+     {
+      "name": "tester",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "shared": ""
+     },
+     {
+      "name": "designer",
+      "agent": "agy",
+      "model": "",
+      "effort": "",
+      "shared": "on"
+     },
+     {
+      "name": "scribe",
+      "agent": "api",
+      "model": "local-llm/tiny",
+      "effort": "",
+      "shared": "off"
+     }
+    ],
+    "agents": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ],
+    "budget": 2000000,
+    "maxWorkers": 4,
+    "review": true,
+    "id": "11111111-0000-4000-8000-000000000001",
+    "createdAt": 1700000000000
+   },
+   "sessions": [
+    {
+     "name": "orchestrator",
+     "role": "orchestrator",
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high",
+     "cliSessionId": "00000000-0000-4000-8000-0000000000a1",
+     "status": "idle",
+     "shared": true,
+     "fallback": 1,
+     "usage": {
+      "input": 120000,
+      "cached": 90000,
+      "output": 8000
+     },
+     "turn": {
+      "model": "opus",
+      "effort": "max"
+     },
+     "rests": [
+      {
+       "until": 1700000600000,
+       "strikes": 1
+      },
+      {
+       "until": 0,
+       "strikes": 0
+      }
+     ],
+     "queued": 0
+    },
+    {
+     "name": "tester",
+     "role": "worker",
+     "agent": "codex",
+     "model": "gpt-5",
+     "effort": "medium",
+     "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+     "status": "running",
+     "shared": true,
+     "fallback": 0,
+     "usage": {
+      "input": 40000,
+      "cached": 10000,
+      "output": 2500
+     },
+     "startedAt": 1700000090000,
+     "retry": {
+      "at": 1700000120000,
+      "attempt": 2,
+      "kind": "quota"
+     },
+     "queued": 2
+    },
+    {
+     "name": "designer",
+     "role": "worker",
+     "agent": "agy",
+     "model": "",
+     "effort": "",
+     "cliSessionId": null,
+     "status": "error",
+     "shared": true,
+     "fallback": 0,
+     "usage": {
+      "input": 0,
+      "cached": 0,
+      "output": 0
+     },
+     "error": "agy exited with code 1",
+     "queued": 0
+    },
+    {
+     "name": "scribe",
+     "role": "worker",
+     "agent": "api",
+     "model": "local-llm/tiny",
+     "effort": "",
+     "cliSessionId": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+     "status": "idle",
+     "shared": false,
+     "fallback": 0,
+     "usage": {
+      "input": 900,
+      "cached": 0,
+      "output": 120
+     },
+     "queued": 0
+    }
+   ],
+   "log": [
+    {
+     "id": 1,
+     "at": 1700000001000,
+     "kind": "message",
+     "from": "user",
+     "to": "orchestrator",
+     "text": "Add a wishlist page.",
+     "meta": "sonnet high"
+    },
+    {
+     "id": 2,
+     "at": 1700000002000,
+     "kind": "reply",
+     "from": "orchestrator",
+     "agent": "claude",
+     "text": "say \"hi\" \\ back\nnew\tline \u0001    a/b 🎉 ภาษาไทย",
+     "stat": {
+      "at": 1700000060000,
+      "session": "orchestrator",
+      "agent": "claude",
+      "model": "sonnet",
+      "effort": "high",
+      "ms": 1500,
+      "input": 1000,
+      "cached": 400,
+      "output": 90,
+      "outcome": "ok"
+     }
+    },
+    {
+     "id": 3,
+     "at": 1700000003000,
+     "kind": "message",
+     "from": "orchestrator",
+     "to": "tester",
+     "text": "Run the checkout tests.",
+     "handoff": true
+    },
+    {
+     "id": 4,
+     "at": 1700000004000,
+     "kind": "activity",
+     "from": "tester",
+     "text": "ran npm test"
+    },
+    {
+     "id": 5,
+     "at": 1700000005000,
+     "kind": "reply",
+     "from": "tester",
+     "agent": "codex",
+     "text": "All green.",
+     "stat": {
+      "at": 1700000120000,
+      "session": "tester",
+      "agent": "codex",
+      "model": "",
+      "effort": "",
+      "ms": 3000,
+      "input": 2000,
+      "cached": 800,
+      "output": 180,
+      "outcome": "done"
+     },
+     "report": {
+      "status": "done",
+      "body": "changed: none\ncheck: npm test passes"
+     }
+    },
+    {
+     "id": 6,
+     "at": 1700000006000,
+     "kind": "notice",
+     "from": "app",
+     "text": "The server stopped while tester was working, so that turn ended.",
+     "key": "note.serverStopped",
+     "params": {
+      "name": "tester"
+     }
+    },
+    {
+     "id": 7,
+     "at": 1700000007000,
+     "kind": "notice",
+     "from": "app",
+     "text": "scribe wrote blocks with 2 format errors, so none of them were delivered. The app sent the errors back to fix.",
+     "key": "note.protocolError",
+     "params": {
+      "name": "scribe",
+      "n": 2
+     },
+     "stat": {
+      "at": 1700000180000,
+      "session": "scribe",
+      "agent": "api",
+      "model": "",
+      "effort": "",
+      "ms": 4500,
+      "input": 3000,
+      "cached": 1200,
+      "output": 270,
+      "outcome": "error"
+     }
+    },
+    {
+     "id": 8,
+     "at": 1700000008000,
+     "kind": "message",
+     "from": "app",
+     "to": "designer",
+     "text": "Resend the mock-ups.",
+     "unsent": true
+    },
+    {
+     "id": 9,
+     "at": 1700000009000,
+     "kind": "reply",
+     "from": "orchestrator",
+     "agent": "claude",
+     "text": "Handoff note.",
+     "stat": {
+      "at": 1700000240000,
+      "session": "orchestrator",
+      "agent": "claude",
+      "model": "sonnet",
+      "effort": "high",
+      "ms": 6000,
+      "input": 4000,
+      "cached": 1600,
+      "output": 360,
+      "outcome": "stopped"
+     },
+     "handoff": true
+    },
+    {
+     "id": 10,
+     "at": 1700000010000,
+     "kind": "message",
+     "from": "user",
+     "to": "scribe",
+     "text": "Write the notes.",
+     "meta": "tiny",
+     "handoff": true,
+     "unsent": true
+    },
+    {
+     "id": 11,
+     "at": 1700000011000,
+     "kind": "notice",
+     "from": "app",
+     "text": "Settings changed after this batch was shown, so what would run no longer matches. Check it again before approving.",
+     "key": "note.reviewChanged"
+    }
+   ],
+   "paused": false,
+   "drafts": {
+    "orchestrator": "half-typed"
+   },
+   "thinking": {
+    "tester": "Reading the cart tests..."
+   },
+   "health": {
+    "tester": {
+     "state": "busy",
+     "lastOutputAt": 1700000001000,
+     "cpu": 2.25,
+     "procs": [
+      {
+       "pid": 4242,
+       "name": "node",
+       "cmd": "node server.js"
+      }
+     ],
+     "output": "compiling",
+     "checkedAt": 1700000002000
+    }
+   },
+   "shared": {
+    "text": "The wishlist lives in /src/wishlist.",
+    "rev": 3,
+    "by": "orchestrator",
+    "at": 1700000002500
+   },
+   "board": {
+    "goal": "Ship the wishlist",
+    "tasks": [
+     {
+      "id": 1,
+      "title": "Task 1",
+      "owner": "",
+      "status": "todo",
+      "at": 1700000000000
+     },
+     {
+      "id": 2,
+      "title": "Task 2",
+      "owner": "tester",
+      "status": "doing",
+      "at": 1700000001000
+     },
+     {
+      "id": 3,
+      "title": "Task 3",
+      "owner": "",
+      "status": "done",
+      "at": 1700000002000
+     },
+     {
+      "id": 4,
+      "title": "Task 4",
+      "owner": "tester",
+      "status": "partial",
+      "at": 1700000003000
+     },
+     {
+      "id": 5,
+      "title": "Task 5",
+      "owner": "",
+      "status": "blocked",
+      "at": 1700000004000
+     },
+     {
+      "id": 6,
+      "title": "Task 6",
+      "owner": "tester",
+      "status": "failed",
+      "at": 1700000005000
+     }
+    ],
+    "rev": 2
+   },
+   "turns": [
+    {
+     "at": 1700000060000,
+     "session": "orchestrator",
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high",
+     "ms": 1500,
+     "input": 1000,
+     "cached": 400,
+     "output": 90,
+     "outcome": "ok"
+    },
+    {
+     "at": 1700000120000,
+     "session": "tester",
+     "agent": "codex",
+     "model": "",
+     "effort": "",
+     "ms": 3000,
+     "input": 2000,
+     "cached": 800,
+     "output": 180,
+     "outcome": "error"
+    },
+    {
+     "at": 1700000180000,
+     "session": "orchestrator",
+     "agent": "agy",
+     "model": "",
+     "effort": "",
+     "ms": 4500,
+     "input": 3000,
+     "cached": 1200,
+     "output": 270,
+     "outcome": "stopped"
+    },
+    {
+     "at": 1700000240000,
+     "session": "tester",
+     "agent": "api",
+     "model": "",
+     "effort": "",
+     "ms": 6000,
+     "input": 4000,
+     "cached": 1600,
+     "output": 360,
+     "outcome": "retry"
+    },
+    {
+     "at": 1700000300000,
+     "session": "orchestrator",
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high",
+     "ms": 7500,
+     "input": 5000,
+     "cached": 2000,
+     "output": 450,
+     "outcome": "done"
+    },
+    {
+     "at": 1700000360000,
+     "session": "tester",
+     "agent": "codex",
+     "model": "",
+     "effort": "",
+     "ms": 9000,
+     "input": 6000,
+     "cached": 2400,
+     "output": 540,
+     "outcome": "partial"
+    },
+    {
+     "at": 1700000420000,
+     "session": "orchestrator",
+     "agent": "agy",
+     "model": "",
+     "effort": "",
+     "ms": 10500,
+     "input": 7000,
+     "cached": 2800,
+     "output": 630,
+     "outcome": "blocked"
+    },
+    {
+     "at": 1700000480000,
+     "session": "tester",
+     "agent": "api",
+     "model": "",
+     "effort": "",
+     "ms": 12000,
+     "input": 8000,
+     "cached": 3200,
+     "output": 720,
+     "outcome": "failed"
+    }
+   ],
+   "review": {
+    "id": 1700000005000,
+    "at": 1700000005000,
+    "dispatches": [
+     {
+      "to": "tester",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "shared": "on",
+      "body": "Run the checkout tests.",
+      "effective": {
+       "agent": "codex",
+       "model": "gpt-5",
+       "effort": "medium",
+       "isNew": false,
+       "shared": true
+      }
+     },
+     {
+      "to": "helper",
+      "body": "Look at the cart.",
+      "effective": {
+       "agent": "claude",
+       "model": "",
+       "effort": "",
+       "isNew": true,
+       "shared": false
+      }
+     }
+    ],
+    "plan": {
+     "goal": "Ship the wishlist",
+     "items": [
+      {
+       "owner": "tester",
+       "title": "Cover the wishlist"
+      },
+      {
+       "owner": "",
+       "title": "Plan"
+      }
+     ]
+    },
+    "shared": "The wishlist lives in /src/wishlist."
+   },
+   "retired": {
+    "input": 5000,
+    "cached": 1000,
+    "output": 700
+   }
+  },
+  {
+   "workspace": {
+    "name": "Sample storefront",
+    "cwd": "/work/sample-storefront",
+    "permission": "edit",
+    "allow": [
+     "git status",
+     "npm test"
+    ],
+    "instructions": "Keep the tests green.\nAsk before touching the checkout flow.",
+    "orchestrator": {
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high"
+    },
+    "fallbacks": [
+     {
+      "agent": "codex",
+      "model": "",
+      "effort": ""
+     },
+     {
+      "agent": "api",
+      "model": "local-llm/qwen2.5-coder",
+      "effort": "low"
+     }
+    ],
+    "roster": [
+     {
+      "name": "tester",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "shared": ""
+     },
+     {
+      "name": "designer",
+      "agent": "agy",
+      "model": "",
+      "effort": "",
+      "shared": "on"
+     },
+     {
+      "name": "scribe",
+      "agent": "api",
+      "model": "local-llm/tiny",
+      "effort": "",
+      "shared": "off"
+     }
+    ],
+    "agents": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ],
+    "budget": 2000000,
+    "maxWorkers": 4,
+    "review": true,
+    "id": "11111111-0000-4000-8000-000000000001",
+    "createdAt": 1700000000000
+   },
+   "sessions": [],
+   "log": [],
+   "paused": false,
+   "drafts": {},
+   "thinking": {},
+   "health": {},
+   "shared": {
+    "text": "The wishlist lives in /src/wishlist.",
+    "rev": 3,
+    "by": "orchestrator",
+    "at": 1700000002500
+   },
+   "board": {
+    "goal": "Ship the wishlist",
+    "tasks": [
+     {
+      "id": 1,
+      "title": "Task 1",
+      "owner": "",
+      "status": "todo",
+      "at": 1700000000000
+     },
+     {
+      "id": 2,
+      "title": "Task 2",
+      "owner": "tester",
+      "status": "doing",
+      "at": 1700000001000
+     },
+     {
+      "id": 3,
+      "title": "Task 3",
+      "owner": "",
+      "status": "done",
+      "at": 1700000002000
+     },
+     {
+      "id": 4,
+      "title": "Task 4",
+      "owner": "tester",
+      "status": "partial",
+      "at": 1700000003000
+     },
+     {
+      "id": 5,
+      "title": "Task 5",
+      "owner": "",
+      "status": "blocked",
+      "at": 1700000004000
+     },
+     {
+      "id": 6,
+      "title": "Task 6",
+      "owner": "tester",
+      "status": "failed",
+      "at": 1700000005000
+     }
+    ],
+    "rev": 2
+   },
+   "turns": [
+    {
+     "at": 1700000060000,
+     "session": "orchestrator",
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high",
+     "ms": 1500,
+     "input": 1000,
+     "cached": 400,
+     "output": 90,
+     "outcome": "ok"
+    },
+    {
+     "at": 1700000120000,
+     "session": "tester",
+     "agent": "codex",
+     "model": "",
+     "effort": "",
+     "ms": 3000,
+     "input": 2000,
+     "cached": 800,
+     "output": 180,
+     "outcome": "error"
+    },
+    {
+     "at": 1700000180000,
+     "session": "orchestrator",
+     "agent": "agy",
+     "model": "",
+     "effort": "",
+     "ms": 4500,
+     "input": 3000,
+     "cached": 1200,
+     "output": 270,
+     "outcome": "stopped"
+    },
+    {
+     "at": 1700000240000,
+     "session": "tester",
+     "agent": "api",
+     "model": "",
+     "effort": "",
+     "ms": 6000,
+     "input": 4000,
+     "cached": 1600,
+     "output": 360,
+     "outcome": "retry"
+    },
+    {
+     "at": 1700000300000,
+     "session": "orchestrator",
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high",
+     "ms": 7500,
+     "input": 5000,
+     "cached": 2000,
+     "output": 450,
+     "outcome": "done"
+    },
+    {
+     "at": 1700000360000,
+     "session": "tester",
+     "agent": "codex",
+     "model": "",
+     "effort": "",
+     "ms": 9000,
+     "input": 6000,
+     "cached": 2400,
+     "output": 540,
+     "outcome": "partial"
+    },
+    {
+     "at": 1700000420000,
+     "session": "orchestrator",
+     "agent": "agy",
+     "model": "",
+     "effort": "",
+     "ms": 10500,
+     "input": 7000,
+     "cached": 2800,
+     "output": 630,
+     "outcome": "blocked"
+    },
+    {
+     "at": 1700000480000,
+     "session": "tester",
+     "agent": "api",
+     "model": "",
+     "effort": "",
+     "ms": 12000,
+     "input": 8000,
+     "cached": 3200,
+     "output": 720,
+     "outcome": "failed"
+    }
+   ],
+   "review": null,
+   "retired": {
+    "input": 5000,
+    "cached": 1000,
+    "output": 700
+   }
+  }
+ ],
+ "StreamEvent": [
+  {
+   "type": "snapshot",
+   "state": {
+    "workspace": {
+     "name": "Sample storefront",
+     "cwd": "/work/sample-storefront",
+     "permission": "edit",
+     "allow": [
+      "git status",
+      "npm test"
+     ],
+     "instructions": "Keep the tests green.\nAsk before touching the checkout flow.",
+     "orchestrator": {
+      "agent": "claude",
+      "model": "sonnet",
+      "effort": "high"
+     },
+     "fallbacks": [
+      {
+       "agent": "codex",
+       "model": "",
+       "effort": ""
+      },
+      {
+       "agent": "api",
+       "model": "local-llm/qwen2.5-coder",
+       "effort": "low"
+      }
+     ],
+     "roster": [
+      {
+       "name": "tester",
+       "agent": "codex",
+       "model": "gpt-5",
+       "effort": "medium",
+       "shared": ""
+      },
+      {
+       "name": "designer",
+       "agent": "agy",
+       "model": "",
+       "effort": "",
+       "shared": "on"
+      },
+      {
+       "name": "scribe",
+       "agent": "api",
+       "model": "local-llm/tiny",
+       "effort": "",
+       "shared": "off"
+      }
+     ],
+     "agents": [
+      "claude",
+      "codex",
+      "agy",
+      "api"
+     ],
+     "budget": 2000000,
+     "maxWorkers": 4,
+     "review": true,
+     "id": "11111111-0000-4000-8000-000000000001",
+     "createdAt": 1700000000000
+    },
+    "sessions": [
+     {
+      "name": "orchestrator",
+      "role": "orchestrator",
+      "agent": "claude",
+      "model": "sonnet",
+      "effort": "high",
+      "cliSessionId": "00000000-0000-4000-8000-0000000000a1",
+      "status": "idle",
+      "shared": true,
+      "fallback": 1,
+      "usage": {
+       "input": 120000,
+       "cached": 90000,
+       "output": 8000
+      },
+      "turn": {
+       "model": "opus",
+       "effort": "max"
+      },
+      "rests": [
+       {
+        "until": 1700000600000,
+        "strikes": 1
+       },
+       {
+        "until": 0,
+        "strikes": 0
+       }
+      ],
+      "queued": 0
+     },
+     {
+      "name": "tester",
+      "role": "worker",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+      "status": "running",
+      "shared": true,
+      "fallback": 0,
+      "usage": {
+       "input": 40000,
+       "cached": 10000,
+       "output": 2500
+      },
+      "startedAt": 1700000090000,
+      "retry": {
+       "at": 1700000120000,
+       "attempt": 2,
+       "kind": "quota"
+      },
+      "queued": 2
+     },
+     {
+      "name": "designer",
+      "role": "worker",
+      "agent": "agy",
+      "model": "",
+      "effort": "",
+      "cliSessionId": null,
+      "status": "error",
+      "shared": true,
+      "fallback": 0,
+      "usage": {
+       "input": 0,
+       "cached": 0,
+       "output": 0
+      },
+      "error": "agy exited with code 1",
+      "queued": 0
+     },
+     {
+      "name": "scribe",
+      "role": "worker",
+      "agent": "api",
+      "model": "local-llm/tiny",
+      "effort": "",
+      "cliSessionId": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "status": "idle",
+      "shared": false,
+      "fallback": 0,
+      "usage": {
+       "input": 900,
+       "cached": 0,
+       "output": 120
+      },
+      "queued": 0
+     }
+    ],
+    "log": [
+     {
+      "id": 1,
+      "at": 1700000001000,
+      "kind": "message",
+      "from": "user",
+      "to": "orchestrator",
+      "text": "Add a wishlist page.",
+      "meta": "sonnet high"
+     },
+     {
+      "id": 2,
+      "at": 1700000002000,
+      "kind": "reply",
+      "from": "orchestrator",
+      "agent": "claude",
+      "text": "say \"hi\" \\ back\nnew\tline \u0001    a/b 🎉 ภาษาไทย",
+      "stat": {
+       "at": 1700000060000,
+       "session": "orchestrator",
+       "agent": "claude",
+       "model": "sonnet",
+       "effort": "high",
+       "ms": 1500,
+       "input": 1000,
+       "cached": 400,
+       "output": 90,
+       "outcome": "ok"
+      }
+     },
+     {
+      "id": 3,
+      "at": 1700000003000,
+      "kind": "message",
+      "from": "orchestrator",
+      "to": "tester",
+      "text": "Run the checkout tests.",
+      "handoff": true
+     },
+     {
+      "id": 4,
+      "at": 1700000004000,
+      "kind": "activity",
+      "from": "tester",
+      "text": "ran npm test"
+     },
+     {
+      "id": 5,
+      "at": 1700000005000,
+      "kind": "reply",
+      "from": "tester",
+      "agent": "codex",
+      "text": "All green.",
+      "stat": {
+       "at": 1700000120000,
+       "session": "tester",
+       "agent": "codex",
+       "model": "",
+       "effort": "",
+       "ms": 3000,
+       "input": 2000,
+       "cached": 800,
+       "output": 180,
+       "outcome": "done"
+      },
+      "report": {
+       "status": "done",
+       "body": "changed: none\ncheck: npm test passes"
+      }
+     },
+     {
+      "id": 6,
+      "at": 1700000006000,
+      "kind": "notice",
+      "from": "app",
+      "text": "The server stopped while tester was working, so that turn ended.",
+      "key": "note.serverStopped",
+      "params": {
+       "name": "tester"
+      }
+     },
+     {
+      "id": 7,
+      "at": 1700000007000,
+      "kind": "notice",
+      "from": "app",
+      "text": "scribe wrote blocks with 2 format errors, so none of them were delivered. The app sent the errors back to fix.",
+      "key": "note.protocolError",
+      "params": {
+       "name": "scribe",
+       "n": 2
+      },
+      "stat": {
+       "at": 1700000180000,
+       "session": "scribe",
+       "agent": "api",
+       "model": "",
+       "effort": "",
+       "ms": 4500,
+       "input": 3000,
+       "cached": 1200,
+       "output": 270,
+       "outcome": "error"
+      }
+     },
+     {
+      "id": 8,
+      "at": 1700000008000,
+      "kind": "message",
+      "from": "app",
+      "to": "designer",
+      "text": "Resend the mock-ups.",
+      "unsent": true
+     },
+     {
+      "id": 9,
+      "at": 1700000009000,
+      "kind": "reply",
+      "from": "orchestrator",
+      "agent": "claude",
+      "text": "Handoff note.",
+      "stat": {
+       "at": 1700000240000,
+       "session": "orchestrator",
+       "agent": "claude",
+       "model": "sonnet",
+       "effort": "high",
+       "ms": 6000,
+       "input": 4000,
+       "cached": 1600,
+       "output": 360,
+       "outcome": "stopped"
+      },
+      "handoff": true
+     },
+     {
+      "id": 10,
+      "at": 1700000010000,
+      "kind": "message",
+      "from": "user",
+      "to": "scribe",
+      "text": "Write the notes.",
+      "meta": "tiny",
+      "handoff": true,
+      "unsent": true
+     },
+     {
+      "id": 11,
+      "at": 1700000011000,
+      "kind": "notice",
+      "from": "app",
+      "text": "Settings changed after this batch was shown, so what would run no longer matches. Check it again before approving.",
+      "key": "note.reviewChanged"
+     }
+    ],
+    "paused": false,
+    "drafts": {
+     "orchestrator": "half-typed"
+    },
+    "thinking": {
+     "tester": "Reading the cart tests..."
+    },
+    "health": {
+     "tester": {
+      "state": "busy",
+      "lastOutputAt": 1700000001000,
+      "cpu": 2.25,
+      "procs": [
+       {
+        "pid": 4242,
+        "name": "node",
+        "cmd": "node server.js"
+       }
+      ],
+      "output": "compiling",
+      "checkedAt": 1700000002000
+     }
+    },
+    "shared": {
+     "text": "The wishlist lives in /src/wishlist.",
+     "rev": 3,
+     "by": "orchestrator",
+     "at": 1700000002500
+    },
+    "board": {
+     "goal": "Ship the wishlist",
+     "tasks": [
+      {
+       "id": 1,
+       "title": "Task 1",
+       "owner": "",
+       "status": "todo",
+       "at": 1700000000000
+      },
+      {
+       "id": 2,
+       "title": "Task 2",
+       "owner": "tester",
+       "status": "doing",
+       "at": 1700000001000
+      },
+      {
+       "id": 3,
+       "title": "Task 3",
+       "owner": "",
+       "status": "done",
+       "at": 1700000002000
+      },
+      {
+       "id": 4,
+       "title": "Task 4",
+       "owner": "tester",
+       "status": "partial",
+       "at": 1700000003000
+      },
+      {
+       "id": 5,
+       "title": "Task 5",
+       "owner": "",
+       "status": "blocked",
+       "at": 1700000004000
+      },
+      {
+       "id": 6,
+       "title": "Task 6",
+       "owner": "tester",
+       "status": "failed",
+       "at": 1700000005000
+      }
+     ],
+     "rev": 2
+    },
+    "turns": [
+     {
+      "at": 1700000060000,
+      "session": "orchestrator",
+      "agent": "claude",
+      "model": "sonnet",
+      "effort": "high",
+      "ms": 1500,
+      "input": 1000,
+      "cached": 400,
+      "output": 90,
+      "outcome": "ok"
+     },
+     {
+      "at": 1700000120000,
+      "session": "tester",
+      "agent": "codex",
+      "model": "",
+      "effort": "",
+      "ms": 3000,
+      "input": 2000,
+      "cached": 800,
+      "output": 180,
+      "outcome": "error"
+     },
+     {
+      "at": 1700000180000,
+      "session": "orchestrator",
+      "agent": "agy",
+      "model": "",
+      "effort": "",
+      "ms": 4500,
+      "input": 3000,
+      "cached": 1200,
+      "output": 270,
+      "outcome": "stopped"
+     },
+     {
+      "at": 1700000240000,
+      "session": "tester",
+      "agent": "api",
+      "model": "",
+      "effort": "",
+      "ms": 6000,
+      "input": 4000,
+      "cached": 1600,
+      "output": 360,
+      "outcome": "retry"
+     },
+     {
+      "at": 1700000300000,
+      "session": "orchestrator",
+      "agent": "claude",
+      "model": "sonnet",
+      "effort": "high",
+      "ms": 7500,
+      "input": 5000,
+      "cached": 2000,
+      "output": 450,
+      "outcome": "done"
+     },
+     {
+      "at": 1700000360000,
+      "session": "tester",
+      "agent": "codex",
+      "model": "",
+      "effort": "",
+      "ms": 9000,
+      "input": 6000,
+      "cached": 2400,
+      "output": 540,
+      "outcome": "partial"
+     },
+     {
+      "at": 1700000420000,
+      "session": "orchestrator",
+      "agent": "agy",
+      "model": "",
+      "effort": "",
+      "ms": 10500,
+      "input": 7000,
+      "cached": 2800,
+      "output": 630,
+      "outcome": "blocked"
+     },
+     {
+      "at": 1700000480000,
+      "session": "tester",
+      "agent": "api",
+      "model": "",
+      "effort": "",
+      "ms": 12000,
+      "input": 8000,
+      "cached": 3200,
+      "output": 720,
+      "outcome": "failed"
+     }
+    ],
+    "review": {
+     "id": 1700000005000,
+     "at": 1700000005000,
+     "dispatches": [
+      {
+       "to": "tester",
+       "agent": "codex",
+       "model": "gpt-5",
+       "effort": "medium",
+       "shared": "on",
+       "body": "Run the checkout tests.",
+       "effective": {
+        "agent": "codex",
+        "model": "gpt-5",
+        "effort": "medium",
+        "isNew": false,
+        "shared": true
+       }
+      },
+      {
+       "to": "helper",
+       "body": "Look at the cart.",
+       "effective": {
+        "agent": "claude",
+        "model": "",
+        "effort": "",
+        "isNew": true,
+        "shared": false
+       }
+      }
+     ],
+     "plan": {
+      "goal": "Ship the wishlist",
+      "items": [
+       {
+        "owner": "tester",
+        "title": "Cover the wishlist"
+       },
+       {
+        "owner": "",
+        "title": "Plan"
+       }
+      ]
+     },
+     "shared": "The wishlist lives in /src/wishlist."
+    },
+    "retired": {
+     "input": 5000,
+     "cached": 1000,
+     "output": 700
+    }
+   }
+  },
+  {
+   "type": "log",
+   "entry": {
+    "id": 2,
+    "at": 1700000002000,
+    "kind": "reply",
+    "from": "orchestrator",
+    "agent": "claude",
+    "text": "say \"hi\" \\ back\nnew\tline \u0001    a/b 🎉 ภาษาไทย",
+    "stat": {
+     "at": 1700000060000,
+     "session": "orchestrator",
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high",
+     "ms": 1500,
+     "input": 1000,
+     "cached": 400,
+     "output": 90,
+     "outcome": "ok"
+    }
+   }
+  },
+  {
+   "type": "session",
+   "session": {
+    "name": "tester",
+    "role": "worker",
+    "agent": "codex",
+    "model": "gpt-5",
+    "effort": "medium",
+    "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+    "status": "running",
+    "shared": true,
+    "fallback": 0,
+    "usage": {
+     "input": 40000,
+     "cached": 10000,
+     "output": 2500
+    },
+    "startedAt": 1700000090000,
+    "retry": {
+     "at": 1700000120000,
+     "attempt": 2,
+     "kind": "quota"
+    },
+    "queued": 2
+   }
+  },
+  {
+   "type": "removed",
+   "name": "scribe",
+   "retired": {
+    "input": 900,
+    "cached": 0,
+    "output": 120
+   }
+  },
+  {
+   "type": "draft",
+   "name": "orchestrator",
+   "text": "half-typed"
+  },
+  {
+   "type": "thinking",
+   "name": "tester",
+   "text": "Reading..."
+  },
+  {
+   "type": "health",
+   "name": "tester",
+   "health": {
+    "state": "waiting",
+    "lastOutputAt": 1700000001000,
+    "cpu": null,
+    "procs": [],
+    "output": "",
+    "checkedAt": 1700000002000,
+    "hint": "Proceed? (y/n)"
+   }
+  },
+  {
+   "type": "health",
+   "name": "tester",
+   "health": null
+  },
+  {
+   "type": "paused",
+   "paused": true
+  },
+  {
+   "type": "shared",
+   "shared": {
+    "text": "The wishlist lives in /src/wishlist.",
+    "rev": 3,
+    "by": "orchestrator",
+    "at": 1700000002500
+   }
+  },
+  {
+   "type": "board",
+   "board": {
+    "goal": "Ship the wishlist",
+    "tasks": [
+     {
+      "id": 1,
+      "title": "Task 1",
+      "owner": "",
+      "status": "todo",
+      "at": 1700000000000
+     },
+     {
+      "id": 2,
+      "title": "Task 2",
+      "owner": "tester",
+      "status": "doing",
+      "at": 1700000001000
+     },
+     {
+      "id": 3,
+      "title": "Task 3",
+      "owner": "",
+      "status": "done",
+      "at": 1700000002000
+     },
+     {
+      "id": 4,
+      "title": "Task 4",
+      "owner": "tester",
+      "status": "partial",
+      "at": 1700000003000
+     },
+     {
+      "id": 5,
+      "title": "Task 5",
+      "owner": "",
+      "status": "blocked",
+      "at": 1700000004000
+     },
+     {
+      "id": 6,
+      "title": "Task 6",
+      "owner": "tester",
+      "status": "failed",
+      "at": 1700000005000
+     }
+    ],
+    "rev": 2
+   }
+  },
+  {
+   "type": "turn",
+   "stat": {
+    "at": 1700000060000,
+    "session": "orchestrator",
+    "agent": "claude",
+    "model": "sonnet",
+    "effort": "high",
+    "ms": 1500,
+    "input": 1000,
+    "cached": 400,
+    "output": 90,
+    "outcome": "ok"
+   }
+  },
+  {
+   "type": "review",
+   "review": {
+    "id": 1700000005000,
+    "at": 1700000005000,
+    "dispatches": [
+     {
+      "to": "tester",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "shared": "on",
+      "body": "Run the checkout tests.",
+      "effective": {
+       "agent": "codex",
+       "model": "gpt-5",
+       "effort": "medium",
+       "isNew": false,
+       "shared": true
+      }
+     },
+     {
+      "to": "helper",
+      "body": "Look at the cart.",
+      "effective": {
+       "agent": "claude",
+       "model": "",
+       "effort": "",
+       "isNew": true,
+       "shared": false
+      }
+     }
+    ],
+    "plan": {
+     "goal": "Ship the wishlist",
+     "items": [
+      {
+       "owner": "tester",
+       "title": "Cover the wishlist"
+      },
+      {
+       "owner": "",
+       "title": "Plan"
+      }
+     ]
+    },
+    "shared": "The wishlist lives in /src/wishlist."
+   }
+  },
+  {
+   "type": "review",
+   "review": null
+  },
+  {
+   "type": "workspace",
+   "workspace": {
+    "name": "Sample storefront",
+    "cwd": "/work/sample-storefront",
+    "permission": "edit",
+    "allow": [
+     "git status",
+     "npm test"
+    ],
+    "instructions": "Keep the tests green.\nAsk before touching the checkout flow.",
+    "orchestrator": {
+     "agent": "claude",
+     "model": "sonnet",
+     "effort": "high"
+    },
+    "fallbacks": [
+     {
+      "agent": "codex",
+      "model": "",
+      "effort": ""
+     },
+     {
+      "agent": "api",
+      "model": "local-llm/qwen2.5-coder",
+      "effort": "low"
+     }
+    ],
+    "roster": [
+     {
+      "name": "tester",
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "shared": ""
+     },
+     {
+      "name": "designer",
+      "agent": "agy",
+      "model": "",
+      "effort": "",
+      "shared": "on"
+     },
+     {
+      "name": "scribe",
+      "agent": "api",
+      "model": "local-llm/tiny",
+      "effort": "",
+      "shared": "off"
+     }
+    ],
+    "agents": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ],
+    "budget": 2000000,
+    "maxWorkers": 4,
+    "review": true,
+    "id": "11111111-0000-4000-8000-000000000001",
+    "createdAt": 1700000000000
+   }
+  }
+ ],
+ "Session": [
+  {
+   "name": "orchestrator",
+   "role": "orchestrator",
+   "agent": "claude",
+   "model": "sonnet",
+   "effort": "high",
+   "cliSessionId": "00000000-0000-4000-8000-0000000000a1",
+   "status": "idle",
+   "shared": true,
+   "fallback": 1,
+   "usage": {
+    "input": 120000,
+    "cached": 90000,
+    "output": 8000
+   },
+   "turn": {
+    "model": "opus",
+    "effort": "max"
+   },
+   "rests": [
+    {
+     "until": 1700000600000,
+     "strikes": 1
+    },
+    {
+     "until": 0,
+     "strikes": 0
+    }
+   ],
+   "queued": 0
+  },
+  {
+   "name": "tester",
+   "role": "worker",
+   "agent": "codex",
+   "model": "gpt-5",
+   "effort": "medium",
+   "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+   "status": "running",
+   "shared": true,
+   "fallback": 0,
+   "usage": {
+    "input": 40000,
+    "cached": 10000,
+    "output": 2500
+   },
+   "startedAt": 1700000090000,
+   "retry": {
+    "at": 1700000120000,
+    "attempt": 2,
+    "kind": "quota"
+   },
+   "queued": 2
+  },
+  {
+   "name": "designer",
+   "role": "worker",
+   "agent": "agy",
+   "model": "",
+   "effort": "",
+   "cliSessionId": null,
+   "status": "error",
+   "shared": true,
+   "fallback": 0,
+   "usage": {
+    "input": 0,
+    "cached": 0,
+    "output": 0
+   },
+   "error": "agy exited with code 1",
+   "queued": 0
+  },
+  {
+   "name": "scribe",
+   "role": "worker",
+   "agent": "api",
+   "model": "local-llm/tiny",
+   "effort": "",
+   "cliSessionId": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+   "status": "idle",
+   "shared": false,
+   "fallback": 0,
+   "usage": {
+    "input": 900,
+    "cached": 0,
+    "output": 120
+   },
+   "queued": 0
+  },
+  {
+   "name": "tester",
+   "role": "worker",
+   "agent": "codex",
+   "model": "gpt-5",
+   "effort": "medium",
+   "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+   "status": "running",
+   "shared": true,
+   "fallback": 0,
+   "usage": {
+    "input": 40000,
+    "cached": 10000,
+    "output": 2500
+   },
+   "startedAt": 1700000090000,
+   "retry": {
+    "at": 1700000000000,
+    "attempt": 0,
+    "kind": "transient"
+   },
+   "queued": 2
+  },
+  {
+   "name": "tester",
+   "role": "worker",
+   "agent": "codex",
+   "model": "gpt-5",
+   "effort": "medium",
+   "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+   "status": "running",
+   "shared": true,
+   "fallback": 0,
+   "usage": {
+    "input": 40000,
+    "cached": 10000,
+    "output": 2500
+   },
+   "startedAt": 1700000090000,
+   "retry": {
+    "at": 1700000000000,
+    "attempt": 0,
+    "kind": "fatal"
+   },
+   "queued": 2
+  },
+  {
+   "name": "tester",
+   "role": "worker",
+   "agent": "codex",
+   "model": "gpt-5",
+   "effort": "medium",
+   "cliSessionId": "00000000-0000-4000-8000-0000000000a2",
+   "status": "running",
+   "shared": true,
+   "fallback": 0,
+   "usage": {
+    "input": 40000,
+    "cached": 10000,
+    "output": 2500
+   },
+   "startedAt": 1700000090000,
+   "retry": {
+    "at": 1700000000000,
+    "attempt": 0,
+    "kind": "unknown"
+   },
+   "queued": 2
+  }
+ ],
+ "Health": [
+  {
+   "state": "quiet",
+   "lastOutputAt": 1700000001000,
+   "cpu": 0.5,
+   "procs": [
+    {
+     "pid": 4242,
+     "name": "node",
+     "cmd": "node server.js"
+    }
+   ],
+   "output": "",
+   "checkedAt": 1700000002000
+  },
+  {
+   "state": "busy",
+   "lastOutputAt": 1700000001000,
+   "cpu": 2.25,
+   "procs": [
+    {
+     "pid": 4242,
+     "name": "node",
+     "cmd": "node server.js"
+    }
+   ],
+   "output": "compiling",
+   "checkedAt": 1700000002000
+  },
+  {
+   "state": "waiting",
+   "lastOutputAt": 1700000001000,
+   "cpu": null,
+   "procs": [],
+   "output": "",
+   "checkedAt": 1700000002000,
+   "hint": "Proceed? (y/n)"
+  },
+  {
+   "state": "stalled",
+   "lastOutputAt": 1700000001000,
+   "cpu": 0.125,
+   "procs": [
+    {
+     "pid": 4242,
+     "name": "node",
+     "cmd": "node server.js"
+    }
+   ],
+   "output": "",
+   "checkedAt": 1700000002000
+  }
+ ],
+ "Review": [
+  {
+   "id": 1700000005000,
+   "at": 1700000005000,
+   "dispatches": [
+    {
+     "to": "tester",
+     "agent": "codex",
+     "model": "gpt-5",
+     "effort": "medium",
+     "shared": "on",
+     "body": "Run the checkout tests.",
+     "effective": {
+      "agent": "codex",
+      "model": "gpt-5",
+      "effort": "medium",
+      "isNew": false,
+      "shared": true
+     }
+    },
+    {
+     "to": "helper",
+     "body": "Look at the cart.",
+     "effective": {
+      "agent": "claude",
+      "model": "",
+      "effort": "",
+      "isNew": true,
+      "shared": false
+     }
+    }
+   ],
+   "plan": {
+    "goal": "Ship the wishlist",
+    "items": [
+     {
+      "owner": "tester",
+      "title": "Cover the wishlist"
+     },
+     {
+      "owner": "",
+      "title": "Plan"
+     }
+    ]
+   },
+   "shared": "The wishlist lives in /src/wishlist."
+  }
+ ],
+ "BoardEdit": [
+  {
+   "op": "goal",
+   "goal": "Ship it"
+  },
+  {
+   "op": "add",
+   "title": "Write tests",
+   "owner": "tester"
+  },
+  {
+   "op": "status",
+   "id": 3,
+   "status": "blocked"
+  },
+  {
+   "op": "remove",
+   "id": 3
+  }
+ ],
+ "GitOp": [
+  {
+   "op": "init"
+  },
+  {
+   "op": "stageAll"
+  },
+  {
+   "op": "unstageAll"
+  },
+  {
+   "op": "abortMerge"
+  },
+  {
+   "op": "fetch"
+  },
+  {
+   "op": "pull"
+  },
+  {
+   "op": "push"
+  },
+  {
+   "op": "stage",
+   "paths": [
+    "a.ts"
+   ]
+  },
+  {
+   "op": "unstage",
+   "paths": [
+    "a.ts",
+    "b/c.ts"
+   ]
+  },
+  {
+   "op": "discard",
+   "paths": [
+    "d.md"
+   ]
+  },
+  {
+   "op": "commit",
+   "message": "feat: x"
+  },
+  {
+   "op": "commit",
+   "message": "fix: y",
+   "amend": true,
+   "all": true
+  },
+  {
+   "op": "switch",
+   "branch": "main"
+  },
+  {
+   "op": "merge",
+   "branch": "dev"
+  },
+  {
+   "op": "branch",
+   "name": "topic"
+  },
+  {
+   "op": "branch",
+   "name": "topic",
+   "from": "main",
+   "switch": true
+  },
+  {
+   "op": "deleteBranch",
+   "branch": "old"
+  },
+  {
+   "op": "deleteBranch",
+   "branch": "old",
+   "force": true
+  },
+  {
+   "op": "renameBranch",
+   "branch": "a",
+   "name": "b"
+  },
+  {
+   "op": "stash"
+  },
+  {
+   "op": "stash",
+   "message": "wip"
+  },
+  {
+   "op": "stashApply",
+   "ref": "stash@{0}"
+  },
+  {
+   "op": "stashPop",
+   "ref": "stash@{1}"
+  },
+  {
+   "op": "stashDrop",
+   "ref": "stash@{2}"
+  },
+  {
+   "op": "revert",
+   "sha": "abc1234"
+  }
+ ],
+ "GitOverview": [
+  {
+   "state": "ok",
+   "branch": "main",
+   "head": "abc1234",
+   "upstream": "origin/main",
+   "ahead": 1,
+   "behind": 2,
+   "merging": true,
+   "branches": [
+    {
+     "name": "main",
+     "remote": false,
+     "current": true,
+     "sha": "abc1234",
+     "subject": "feat: x",
+     "at": 1700000000000,
+     "upstream": "origin/main",
+     "ahead": 1,
+     "behind": 2
+    },
+    {
+     "name": "origin/main",
+     "remote": true,
+     "current": false,
+     "sha": "def5678",
+     "subject": "fix: y",
+     "at": 1699999999000
+    },
+    {
+     "name": "old",
+     "remote": false,
+     "current": false,
+     "sha": "0123abc",
+     "subject": "wip",
+     "at": 1699999998000,
+     "upstream": "origin/old",
+     "gone": true
+    }
+   ],
+   "remotes": [
+    "origin"
+   ],
+   "stashes": [
+    {
+     "ref": "stash@{0}",
+     "subject": "WIP on main"
+    }
+   ],
+   "log": [
+    {
+     "sha": "abc1234abc1234abc1234abc1234abc1234abc12",
+     "short": "abc1234",
+     "author": "Sam",
+     "at": 1700000000000,
+     "refs": "HEAD -> main, origin/main",
+     "subject": "feat: x"
+    }
+   ]
+  },
+  {
+   "state": "ok",
+   "branch": null,
+   "head": "",
+   "ahead": 0,
+   "behind": 0,
+   "merging": false,
+   "branches": [],
+   "remotes": [],
+   "stashes": [],
+   "log": []
+  },
+  {
+   "state": "nogit",
+   "branch": null,
+   "head": "",
+   "ahead": 0,
+   "behind": 0,
+   "merging": false,
+   "branches": [],
+   "remotes": [],
+   "stashes": [],
+   "log": []
+  }
+ ],
+ "WorkspaceChanges": [
+  {
+   "state": "ok",
+   "files": [
+    {
+     "path": "src/a.ts",
+     "kind": "modified",
+     "staged": true,
+     "unstaged": true,
+     "by": [
+      "tester"
+     ]
+    },
+    {
+     "path": "src/b.ts",
+     "kind": "added",
+     "staged": true,
+     "unstaged": false,
+     "by": []
+    },
+    {
+     "path": "src/c.ts",
+     "kind": "deleted",
+     "staged": false,
+     "unstaged": true
+    },
+    {
+     "path": "src/new.ts",
+     "from": "src/old.ts",
+     "kind": "renamed",
+     "staged": true,
+     "unstaged": false
+    },
+    {
+     "path": "notes.md",
+     "kind": "untracked",
+     "staged": false,
+     "unstaged": true,
+     "conflict": true
+    }
+   ],
+   "baselined": true,
+   "at": 1700000000000
+  },
+  {
+   "state": "norepo",
+   "files": [],
+   "baselined": false,
+   "at": 1700000000000
+  }
+ ],
+ "FileEntry": [
+  {
+   "name": "src",
+   "dir": true
+  },
+  {
+   "name": "link",
+   "dir": true,
+   "link": true
+  },
+  {
+   "name": "dist",
+   "dir": true,
+   "ignored": true
+  },
+  {
+   "name": "README.md",
+   "dir": false,
+   "size": 1234
+  }
+ ],
+ "FolderList": [
+  {
+   "path": "C:\\work",
+   "parent": "C:\\",
+   "home": "C:\\Users\\sam",
+   "roots": [
+    "C:\\",
+    "D:\\"
+   ],
+   "dirs": [
+    "a",
+    "b"
+   ],
+   "truncated": false
+  },
+  {
+   "path": "/",
+   "parent": null,
+   "home": "/home/sam",
+   "roots": [
+    "/"
+   ],
+   "dirs": [],
+   "truncated": true
+  }
+ ],
+ "Suggestions": [
+  {
+   "items": [
+    {
+     "label": "map",
+     "insert": "map",
+     "kind": 2,
+     "detail": "(fn) => T[]",
+     "from": 3
+    },
+    {
+     "label": "length",
+     "insert": "length"
+    }
+   ],
+   "incomplete": true
+  },
+  {
+   "items": [],
+   "incomplete": false
+  }
+ ],
+ "GraphNode": [
+  {
+   "name": "wishlist",
+   "knowledge": [
+    "Lists saved items.",
+    "Keyed by user id."
+   ],
+   "spans": [
+    {
+     "file": "src/wishlist.ts",
+     "from": 10,
+     "to": 40,
+     "head": "export function wishlist() {",
+     "tail": "}"
+    },
+    {
+     "file": "src/gone.ts",
+     "from": 1,
+     "to": 2,
+     "head": "x",
+     "tail": "y",
+     "stale": true
+    }
+   ],
+   "links": [
+    "cart"
+   ]
+  },
+  {
+   "name": "cart",
+   "knowledge": [],
+   "spans": [],
+   "links": []
+  }
+ ],
+ "FileView": [
+  {
+   "path": "src/a.ts",
+   "size": 10,
+   "mtime": 1700000000123.5,
+   "text": "const a = 1;\n"
+  },
+  {
+   "path": "big.log",
+   "size": 900000,
+   "mtime": 1700000000000.25,
+   "text": "...",
+   "truncated": true
+  },
+  {
+   "path": "app.exe",
+   "size": 5000000,
+   "mtime": 1700000000000.75,
+   "binary": true
+  },
+  {
+   "path": "logo.png",
+   "size": 4096,
+   "mtime": 1700000000001.5,
+   "image": true
+  }
+ ],
+ "FileDiff": [
+  {
+   "path": "src/a.ts",
+   "parts": [
+    {
+     "layer": "staged",
+     "text": "@@ -1 +1 @@\n-a\n+b\n"
+    },
+    {
+     "layer": "unstaged",
+     "text": ""
+    },
+    {
+     "layer": "new",
+     "text": "",
+     "binary": true
+    }
+   ],
+   "truncated": true
+  }
+ ],
+ "CliCommand": [
+  {
+   "name": "compact",
+   "description": "Free up context",
+   "kind": "command",
+   "source": "builtin",
+   "hint": "[instructions]"
+  },
+  {
+   "name": "tdd",
+   "description": "Test first",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "caveman",
+   "description": "Short replies",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "figma",
+   "description": "Figma",
+   "kind": "plugin",
+   "source": "plugin",
+   "id": "figma@openai-curated"
+  }
+ ],
+ "UpdateInfo": [
+  {
+   "current": "0.1.0",
+   "latest": "0.2.0",
+   "available": true,
+   "notes": "## 0.2.0\n- a fix",
+   "url": "https://example.test/r/0.2.0",
+   "canUpdate": true,
+   "reason": "",
+   "phase": "install"
+  },
+  {
+   "current": "0.1.0",
+   "latest": null,
+   "available": false,
+   "notes": "",
+   "url": "",
+   "canUpdate": false,
+   "reason": "Not a git clone.",
+   "phase": null
+  },
+  {
+   "current": "0.1.0",
+   "latest": "0.1.1",
+   "available": true,
+   "notes": "",
+   "url": "u",
+   "canUpdate": true,
+   "reason": "",
+   "phase": "fetch"
+  },
+  {
+   "current": "0.1.0",
+   "latest": "0.1.1",
+   "available": true,
+   "notes": "",
+   "url": "u",
+   "canUpdate": true,
+   "reason": "",
+   "phase": "merge"
+  },
+  {
+   "current": "0.1.0",
+   "latest": "0.1.1",
+   "available": true,
+   "notes": "",
+   "url": "u",
+   "canUpdate": true,
+   "reason": "",
+   "phase": "submodules"
+  },
+  {
+   "current": "0.1.0",
+   "latest": "0.1.1",
+   "available": true,
+   "notes": "",
+   "url": "u",
+   "canUpdate": true,
+   "reason": "",
+   "phase": "restart"
+  }
+ ],
+ "SkillInfo": [
+  {
+   "name": "tdd",
+   "description": "Test first",
+   "installed": [
+    "claude",
+    "codex"
+   ],
+   "everywhere": false
+  },
+  {
+   "name": "my-flow",
+   "description": "Drafted here",
+   "installed": [],
+   "learned": true,
+   "everywhere": true
+  }
+ ],
+ "Catalog": [
+  {
+   "claude": {
+    "models": [
+     {
+      "id": "sonnet",
+      "label": "Sonnet",
+      "efforts": [
+       "low",
+       "high"
+      ]
+     },
+     {
+      "id": "haiku",
+      "label": "Haiku",
+      "efforts": []
+     },
+     {
+      "id": "opus",
+      "label": "Opus"
+     }
+    ],
+    "efforts": [
+     "low",
+     "high",
+     "max"
+    ]
+   },
+   "codex": {
+    "models": [
+     {
+      "id": "gpt-5",
+      "label": "GPT-5"
+     }
+    ],
+    "efforts": [
+     "low",
+     "medium",
+     "high"
+    ]
+   },
+   "agy": {
+    "models": [],
+    "efforts": []
+   },
+   "api": {
+    "models": [
+     {
+      "id": "local-llm/tiny",
+      "label": "Local LLM · Tiny",
+      "efforts": []
+     }
+    ],
+    "efforts": []
+   }
+  }
+ ],
+ "Provider": [
+  {
+   "id": "local-llm",
+   "name": "Local LLM",
+   "baseUrl": "http://127.0.0.1:11434/v1",
+   "models": [
+    {
+     "id": "tiny",
+     "label": "",
+     "efforts": []
+    }
+   ],
+   "hasKey": false
+  },
+  {
+   "id": "cloud",
+   "name": "Cloud",
+   "baseUrl": "https://api.example.test/v1",
+   "models": [],
+   "hasKey": true
+  }
+ ],
+ "ProviderInput": [
+  {
+   "name": "Local LLM",
+   "baseUrl": "http://127.0.0.1:11434/v1",
+   "models": [
+    {
+     "id": "tiny",
+     "label": "Tiny",
+     "efforts": [
+      {
+       "name": "low",
+       "params": {
+        "reasoning_effort": "low"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cloud",
+   "baseUrl": "https://api.example.test/v1",
+   "apiKey": "",
+   "models": []
+  }
+ ],
+ "WorkspaceDefaults": [
+  {
+   "orchestrator": {
+    "agent": "claude",
+    "model": "",
+    "effort": ""
+   },
+   "agents": [
+    "claude",
+    "codex",
+    "agy",
+    "api"
+   ],
+   "permission": "edit",
+   "budget": 0,
+   "maxWorkers": 6,
+   "review": false
+  }
+ ]
+}
