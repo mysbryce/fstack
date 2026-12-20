@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import type { Subprocess } from "bun";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type {
@@ -75,7 +75,7 @@ export interface SessionRecord extends Omit<Session, "queued"> {
 
 /** A turn's CLI process and what the hang check knows about it. */
 export interface Running {
-  child: ChildProcess;
+  child: Subprocess;
   stopped: boolean;
   lastOutputAt: number;
   /** Plain text the CLI printed (stderr and non-event stdout), newest kept. */

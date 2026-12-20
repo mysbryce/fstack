@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { runAgent, type ApiEvent, type ApiTurn } from "./agent.ts";
-import { allowedCommand, pathIn, toolSet } from "./tools.ts";
+import { allowedCommand, fromClixml, pathIn, toolSet } from "./tools.ts";
 
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), "fstack-api-"));
 const tool = (cwd: string, name: string, permission: "read" | "edit" | "full" = "edit") =>
@@ -42,9 +41,9 @@ test("edit matches on \\n endings and keeps a CRLF file CRLF", async () => {
   const edit = tool(cwd, "edit");
   await edit.run({ path: "f.txt", edits: [{ oldText: "b\nc", newText: "B\nC" }, { oldText: "a", newText: "A" }] });
   assert.equal(readFileSync(path.join(cwd, "f.txt"), "utf8"), "A\r\nB\r\nC\r\nb2\r\n");
-  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "\n", newText: "x" }] }) as string, /more than once/);
-  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "A\nB", newText: "x" }, { oldText: "B\nC", newText: "y" }] }) as string, /overlap/);
-  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "zzz", newText: "x" }] }) as string, /not in f.txt/);
+  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "\n", newText: "x" }] }), /more than once/);
+  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "A\nB", newText: "x" }, { oldText: "B\nC", newText: "y" }] }), /overlap/);
+  assert.throws(() => edit.run({ path: "f.txt", edits: [{ oldText: "zzz", newText: "x" }] }), /not in f.txt/);
 });
 
 test("read, grep, find and ls work on a folder that is not a git repo", async () => {
@@ -59,28 +58,21 @@ test("read, grep, find and ls work on a folder that is not a git repo", async ()
 });
 
 /** A provider that answers each request with the next script entry: SSE chunks, or a status with a body. */
-async function mockProvider(script: ({ chunks: object[] } | { status: number; body: object; headers?: Record<string, string> })[]) {
+function mockProvider(script: ({ chunks: object[] } | { status: number; body: object; headers?: Record<string, string> })[]) {
   const requests: { body: any; auth?: string }[] = [];
-  const server = http.createServer(async (req, res) => {
-    let raw = "";
-    for await (const c of req) raw += c;
-    requests.push({ body: JSON.parse(raw), auth: req.headers.authorization });
-    const step = script[requests.length - 1];
-    if ("status" in step) {
-      res.writeHead(step.status, { "content-type": "application/json", ...step.headers });
-      return res.end(JSON.stringify(step.body));
-    }
-    res.writeHead(200, { "content-type": "text/event-stream" });
-    for (const c of step.chunks) res.write(`data: ${JSON.stringify(c)}\n\n`);
-    res.end("data: [DONE]\n\n");
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      requests.push({ body: await req.json(), auth: req.headers.get("authorization") ?? undefined });
+      const step = script[requests.length - 1];
+      if ("status" in step) return Response.json(step.body, { status: step.status, headers: step.headers });
+      const sse = step.chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+      return new Response(sse, { headers: { "content-type": "text/event-stream" } });
+    },
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  const port = (server.address() as { port: number }).port;
-  const close = () => {
-    server.closeAllConnections();
-    server.close();
-  };
-  return { requests, close, baseUrl: `http://127.0.0.1:${port}/v1` };
+  const close = () => void server.stop(true);
+  return { requests, close, baseUrl: `http://127.0.0.1:${server.port}/v1` };
 }
 
 async function run(turn: Partial<ApiTurn>, cwd: string, dir: string, baseUrl: string, params = {}) {
@@ -97,7 +89,7 @@ test("the agent runs a streamed tool call, sends its result back and ends on the
   const call = (args: string, head = {}, name?: string) => ({
     choices: [{ delta: { tool_calls: [{ index: 0, ...head, function: { ...(name ? { name } : {}), arguments: args } }] } }],
   });
-  const p = await mockProvider([
+  const p = mockProvider([
     { chunks: [call('{"path":"out.txt",', { id: "c1", type: "function" }, "write"), call('"content":"hi"}')] },
     {
       chunks: [
@@ -146,7 +138,7 @@ test("the agent runs a streamed tool call, sends its result back and ends on the
 });
 
 test("a provider error ends the turn with its status, so the retry rules can read it", async () => {
-  const p = await mockProvider([{ status: 429, body: { error: { message: "Rate limit reached" } }, headers: { "retry-after": "7" } }]);
+  const p = mockProvider([{ status: 429, body: { error: { message: "Rate limit reached" } }, headers: { "retry-after": "7" } }]);
   try {
     const events = await run({}, tmp(), tmp(), p.baseUrl);
     assert.deepEqual(events.at(-1), { type: "done", text: "", error: "HTTP 429 Too Many Requests: Rate limit reached (retry-after: 7)" });
@@ -164,7 +156,7 @@ test("read shows an image to the model, and a model that refuses images gets not
   const read = (id: string) => ({
     chunks: [{ choices: [{ delta: { tool_calls: [{ index: 0, id, type: "function", function: { name: "read", arguments: '{"path":"a.png"}' } }] } }] }],
   });
-  const p = await mockProvider([
+  const p = mockProvider([
     read("c1"),
     { status: 400, body: { error: { message: "image input is not supported" } } },
     read("c2"),
@@ -187,4 +179,12 @@ test("read shows an image to the model, and a model that refuses images gets not
   } finally {
     p.close();
   }
+});
+
+test("PowerShell's CLIXML errors read as their text, without progress records", () => {
+  const raw =
+    'out\r\n#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="x"><Obj S="progress" RefId="0"><TN RefId="0"><T>A</T></TN></Obj>' +
+    '<S S="Error">bad &amp; &lt;worse&gt;_x000D__x000A_</S><S S="Error">    + CategoryInfo : x_x000D__x000A_</S></Objs>';
+  assert.equal(fromClixml(raw), "out\r\nbad & <worse>\r\n    + CategoryInfo : x\r\n");
+  assert.equal(fromClixml("plain\n"), "plain\n");
 });

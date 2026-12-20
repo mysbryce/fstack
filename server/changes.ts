@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -26,33 +25,52 @@ export interface Run {
 }
 
 /** `timeout` (ms, 0 for none) kills a command that hangs, such as a push waiting on the network. */
-export function git(cwd: string, args: string[], max = 8_000_000, timeout = 0): Promise<Run> {
-  return new Promise((resolve) => {
-    // Bytes, not characters: the limit and the cut must agree for multibyte text. A character the cut splits is dropped.
-    execFile(
-      "git",
-      [...BASE, ...args],
-      { cwd, env: ENV, maxBuffer: max, windowsHide: true, encoding: "buffer", timeout },
-      (err, stdout, stderr) => {
-        const e = err as (NodeJS.ErrnoException & { code?: number | string; killed?: boolean }) | null;
-        const out = (stdout as Buffer | undefined) ?? Buffer.alloc(0);
-        const said = ((stderr as Buffer | undefined) ?? Buffer.alloc(0)).toString("utf8");
-        if (e?.code === "ENOENT") return resolve({ code: -1, out: "", err: "", missing: true });
-        if (e?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
-          return resolve({
-            code: 0,
-            out: new StringDecoder("utf8").write(out.subarray(0, max)),
-            err: said,
-            cut: true,
-          });
-        resolve({
-          code: typeof e?.code === "number" ? e.code : e ? 1 : 0,
-          out: out.toString("utf8"),
-          err: e?.killed ? `${said}\ngit took longer than ${timeout / 1000} s and was stopped.` : said,
-        });
-      },
-    );
-  });
+export async function git(cwd: string, args: string[], max = 8_000_000, timeout = 0): Promise<Run> {
+  let child: Bun.Subprocess<"ignore", "pipe", "pipe">;
+  try {
+    child = Bun.spawn(["git", ...BASE, ...args], {
+      cwd,
+      env: ENV,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { code: -1, out: "", err: "", missing: true };
+    throw err;
+  }
+  let timedOut = false;
+  const timer = timeout
+    ? setTimeout(() => {
+        timedOut = true;
+        child.kill();
+      }, timeout)
+    : null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let cut = false;
+  const readOut = async () => {
+    for await (const chunk of child.stdout) {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size > max) {
+        cut = true;
+        child.kill();
+        break;
+      }
+    }
+  };
+  const [code, , said] = await Promise.all([child.exited, readOut(), new Response(child.stderr).text()]);
+  if (timer) clearTimeout(timer);
+  const out = Buffer.concat(chunks);
+  // Bytes, not characters: the limit and the cut must agree for multibyte text. A character the cut splits is dropped.
+  if (cut) return { code: 0, out: new StringDecoder("utf8").write(out.subarray(0, max)), err: said, cut: true };
+  return {
+    code: timedOut && !code ? 1 : code,
+    out: out.toString("utf8"),
+    err: timedOut ? `${said}\ngit took longer than ${timeout / 1000} s and was stopped.` : said,
+  };
 }
 
 interface Raw {

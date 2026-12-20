@@ -1,4 +1,3 @@
-import { execFileSync, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Permission } from "../../shared/types.ts";
@@ -64,66 +63,78 @@ export function pathIn(root: string, p: unknown, anywhere: boolean): string {
 /** Files under `dir`, relative to it: git's list where there is one, so ignored files stay out. */
 function listFiles(dir: string): string[] {
   try {
-    const out = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {
+    const git = Bun.spawnSync(["git", "ls-files", "-co", "--exclude-standard", "-z"], {
       cwd: dir,
-      encoding: "utf8",
-      maxBuffer: 64 << 20,
-      stdio: ["ignore", "pipe", "ignore"],
+      stdout: "pipe",
+      stderr: "ignore",
       windowsHide: true,
     });
-    return out.split("\0").filter(Boolean);
+    if (git.success) return git.stdout.toString().split("\0").filter(Boolean);
   } catch {
-    const files: string[] = [];
-    const walk = (rel: string) => {
-      for (const d of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
-        if (files.length >= 100_000) return;
-        if (d.name === ".git" || d.name === "node_modules") continue;
-        const r = rel ? `${rel}/${d.name}` : d.name;
-        if (d.isDirectory()) walk(r);
-        else if (d.isFile()) files.push(r);
-      }
-    };
-    walk("");
-    return files;
+    // No git on this machine: walk the folder instead.
   }
+  const files: string[] = [];
+  const walk = (rel: string) => {
+    for (const d of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      if (files.length >= 100_000) return;
+      if (d.name === ".git" || d.name === "node_modules") continue;
+      const r = rel ? `${rel}/${d.name}` : d.name;
+      if (d.isDirectory()) walk(r);
+      else if (d.isFile()) files.push(r);
+    }
+  };
+  walk("");
+  return files;
 }
 
 /** A glob without "/" matches a file name at any depth, as `find -name` does. */
-const globMatch = (file: string, glob: string) =>
-  path.posix.matchesGlob(glob.includes("/") ? file : path.posix.basename(file), glob);
+function globMatch(glob: string): (file: string) => boolean {
+  const g = new Bun.Glob(glob);
+  return glob.includes("/") ? (f) => g.match(f) : (f) => g.match(path.posix.basename(f));
+}
 
-function runShell(cwd: string, command: string, seconds?: number): Promise<string> {
-  return new Promise((resolve) => {
-    const win = process.platform === "win32";
-    // Encoded, so quotes in the command reach PowerShell as written.
-    const script = `try{[Console]::OutputEncoding=[Text.Encoding]::UTF8}catch{};$ProgressPreference='SilentlyContinue';${command}`;
-    const child = win
-      ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], {
-          cwd,
-          stdio: ["ignore", "pipe", "pipe"],
-          windowsHide: true,
-        })
-      : spawn("sh", ["-c", command], { cwd, stdio: ["ignore", "pipe", "pipe"] });
-    let out = "";
-    const add = (b: Buffer) => (out = (out + b.toString()).slice(-MAX_CHARS * 4));
-    child.stdout.on("data", add);
-    child.stderr.on("data", add);
-    let timedOut = false;
-    const timer =
-      seconds && seconds > 0
-        ? setTimeout(() => {
-            timedOut = true;
-            if (win) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
-            else child.kill("SIGKILL");
-          }, seconds * 1000)
-        : null;
-    child.on("error", (err) => resolve(`could not run the command: ${err.message}`));
-    child.on("close", (code) => {
-      if (timer) clearTimeout(timer);
-      const status = timedOut ? `[stopped after ${seconds}s]` : code ? `[exit code ${code}]` : "";
-      resolve([tail(out.trimEnd()) || "(no output)", status].filter(Boolean).join("\n"));
-    });
-  });
+/** PowerShell writes errors to a redirected stderr as CLIXML: keep their text and drop progress records. */
+export const fromClixml = (text: string) =>
+  text.replace(/#< CLIXML\r?\n/g, "").replace(/<Objs [^>]*>([\s\S]*?)<\/Objs>/g, (_, body: string) =>
+    [...body.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)]
+      .map((m) => m[1].replace(/_x([0-9A-F]{4})_/g, (_x, hex: string) => String.fromCharCode(parseInt(hex, 16))))
+      .join("")
+      .replace(/&lt;|&gt;|&quot;|&apos;|&amp;/g, (e) => ({ "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" })[e]!),
+  );
+
+async function runShell(cwd: string, command: string, seconds?: number): Promise<string> {
+  const win = process.platform === "win32";
+  // Encoded, so quotes in the command reach PowerShell as written.
+  const script = `try{[Console]::OutputEncoding=[Text.Encoding]::UTF8}catch{};$ProgressPreference='SilentlyContinue';${command}`;
+  const cmd = win
+    ? ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]
+    : ["sh", "-c", command];
+  let child: Bun.Subprocess<"ignore", "pipe", "pipe">;
+  try {
+    child = Bun.spawn(cmd, { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true });
+  } catch (err) {
+    return `could not run the command: ${(err as Error).message}`;
+  }
+  let out = "";
+  // stdout and stderr land in one text in the order they arrive, as a terminal shows them.
+  const read = async (stream: ReadableStream<Uint8Array>) => {
+    const text = new TextDecoder();
+    for await (const chunk of stream) out = (out + text.decode(chunk, { stream: true })).slice(-MAX_CHARS * 4);
+  };
+  let timedOut = false;
+  const timer =
+    seconds && seconds > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          // PowerShell's own children die with it only through taskkill's tree kill.
+          if (win) Bun.spawn(["taskkill", "/pid", String(child.pid), "/T", "/F"], { stdout: "ignore", windowsHide: true });
+          else child.kill("SIGKILL");
+        }, seconds * 1000)
+      : null;
+  const [code] = await Promise.all([child.exited, read(child.stdout), read(child.stderr)]);
+  if (timer) clearTimeout(timer);
+  const status = timedOut ? `[stopped after ${seconds}s]` : code ? `[exit code ${code}]` : "";
+  return [tail((win ? fromClixml(out) : out).trimEnd()) || "(no output)", status].filter(Boolean).join("\n");
 }
 
 /** The tools a turn may use at this permission level. */
@@ -217,7 +228,7 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
       const pattern = str(a.pattern, "pattern");
       const dir = at(a.path || ".");
       const limit = Math.max(1, Number(a.limit) || 1000);
-      const hits = listFiles(dir).filter((f) => globMatch(f, pattern));
+      const hits = listFiles(dir).filter(globMatch(pattern));
       if (!hits.length) return "no files found";
       const list = hits.slice(0, limit).map((f) => shown(path.join(dir, f)));
       return list.join("\n") + (hits.length > limit ? `\n[${hits.length - limit} more]` : "");
@@ -253,9 +264,10 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
       const around = Math.max(0, Number(a.context) || 0);
       const out: string[] = [];
       let found = 0;
+      const wanted = a.glob ? globMatch(String(a.glob)) : () => true;
       for (const f of files) {
         if (found >= limit) break;
-        if (a.glob && !globMatch(f, a.glob)) continue;
+        if (!wanted(f)) continue;
         let buf: Buffer;
         try {
           buf = readFileSync(path.join(dir, f));

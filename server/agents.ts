@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
@@ -114,7 +113,7 @@ function describeTool(name: string, input: unknown): string {
   const o = (input ?? {}) as Record<string, unknown>;
   const detail = ["command", "file_path", "path", "Path", "pattern", "url", "query", "description", "CommandLine"]
     .map((k) => o[k])
-    .find((v) => typeof v === "string" && v);
+    .find((v): v is string => typeof v === "string" && v !== "");
   const line = detail ? `${name} ${detail}` : name;
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
@@ -243,13 +242,16 @@ export function agyModels(stdout: string): Catalog["agy"] {
   return { models, efforts: used.length ? used : AGY_EFFORTS };
 }
 
-function agyCatalog() {
-  return new Promise<Catalog["agy"]>((resolve) => {
-    execFile("agy", ["models"], { timeout: 30_000, windowsHide: true }, (err, stdout) => {
-      if (err) console.warn("agy model list unavailable:", err.message);
-      resolve(agyModels(stdout ?? ""));
-    });
-  });
+async function agyCatalog(): Promise<Catalog["agy"]> {
+  let out = "";
+  try {
+    const child = Bun.spawn(["agy", "models"], { stdin: "ignore", stderr: "ignore", timeout: 30_000, windowsHide: true });
+    [out] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    if (child.exitCode !== 0) console.warn(`agy model list unavailable: agy models ended with ${child.signalCode ?? child.exitCode}`);
+  } catch (err) {
+    console.warn("agy model list unavailable:", (err as Error).message);
+  }
+  return agyModels(out);
 }
 
 type CliCatalog = Omit<Catalog, "api">;

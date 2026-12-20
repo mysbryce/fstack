@@ -1,7 +1,6 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { createInterface } from "node:readline";
+import type { Subprocess } from "bun";
 import type { TurnStat } from "../../shared/types.ts";
 import { reportText } from "../../shared/types.ts";
 import { AGY_ARG_LIMIT, buildCommand, createParser, getCatalog } from "../agents.ts";
@@ -223,11 +222,14 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
     },
   );
 
-  let child: ChildProcess;
+  let child: Subprocess<"pipe", "pipe", "pipe">;
   try {
-    child = spawn(cmd.bin, cmd.args, {
+    child = Bun.spawn([cmd.bin, ...cmd.args], {
       cwd: ws.cwd,
       env: childEnv,
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     });
   } catch (err) {
@@ -313,8 +315,7 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
       }),
   });
 
-  child.stderr?.on("data", (chunk: Buffer) => heard(chunk.toString()));
-  createInterface({ input: child.stdout! }).on("line", (line) => {
+  const onLine = (line: string) => {
     // Only text, thinking and tool calls count as progress: heartbeats such as claude's tool_progress do not.
     if (!line.startsWith("{")) return heard(line + "\n");
     try {
@@ -322,18 +323,38 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
     } catch (err) {
       console.warn(`[${s.name}] unreadable stream line:`, (err as Error).message);
     }
-  });
-  child.stdin?.on("error", (err) => console.warn(`[${s.name}] stdin:`, err.message));
-  child.stdin?.end(cmd.stdin ?? undefined);
+  };
+  const readLines = async () => {
+    const text = new TextDecoder();
+    let buf = "";
+    for await (const chunk of child.stdout) {
+      buf += text.decode(chunk, { stream: true });
+      for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
+        onLine(buf.slice(0, i).replace(/\r$/, ""));
+        buf = buf.slice(i + 1);
+      }
+    }
+    buf += text.decode();
+    if (buf) onLine(buf);
+  };
+  const readErr = async () => {
+    const text = new TextDecoder();
+    for await (const chunk of child.stderr) heard(text.decode(chunk, { stream: true }));
+  };
+  try {
+    if (cmd.stdin) void child.stdin.write(cmd.stdin);
+    void Promise.resolve(child.stdin.end()).catch((err: Error) => console.warn(`[${s.name}] stdin:`, err.message));
+  } catch (err) {
+    console.warn(`[${s.name}] stdin:`, (err as Error).message);
+  }
 
-  // A failed spawn may emit "error" with or without a later "close"; finish exactly once.
   let finished = false;
   const finish = (error: string | undefined) => {
     if (finished) return;
     finished = true;
     if (draftTimer) clearTimeout(draftTimer);
     if (thinkingTimer) clearTimeout(thinkingTimer);
-    const r = result as { text: string; error?: string } | null;
+    const r = result;
     // The CLI may not have kept a turn that failed or was stopped, so resend the shared context next time.
     if (error || r?.error || proc.stopped) {
       s.sharedRev = seenRev;
@@ -342,11 +363,13 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
     }
     finishTurn(rt, s, batch, r?.text || draft.trim(), error || r?.error, proc.stopped);
   };
-  child.on("error", (err) => finish(`could not start ${cmd.bin}: ${err.message}`));
-  child.on("close", (code) =>
-    finish(
-      code !== 0 && !proc.stopped ? `${cmd.bin} exited with code ${code}\n${proc.output.trim()}`.trim() : undefined,
-    ),
+  // Finished once the process has exited and both of its outputs are read to the end.
+  Promise.all([child.exited, readLines(), readErr()]).then(
+    ([code]) =>
+      finish(
+        code !== 0 && !proc.stopped ? `${cmd.bin} exited with code ${code}\n${proc.output.trim()}`.trim() : undefined,
+      ),
+    (err: Error) => finish(`${cmd.bin} failed: ${err.message}`),
   );
 }
 
@@ -529,11 +552,11 @@ function finishTurn(
   pumpAll(rt);
 }
 
-export function killTree(child: ChildProcess) {
-  if (!child.pid) return;
-  if (process.platform === "win32") {
-    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
-      windowsHide: true,
-    }).on("error", (err) => console.warn("taskkill failed:", err.message));
-  } else child.kill("SIGTERM");
+export function killTree(child: Subprocess) {
+  if (process.platform !== "win32") return child.kill("SIGTERM");
+  try {
+    Bun.spawn(["taskkill", "/pid", String(child.pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore", windowsHide: true });
+  } catch (err) {
+    console.warn("taskkill failed:", (err as Error).message);
+  }
 }
