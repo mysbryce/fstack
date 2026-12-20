@@ -1,0 +1,14 @@
+{
+  "config": { "review": true },
+  "script": [
+    { "for": "claude", "match": ["[from user]\nbuild it"], "reply": "Sending it to alpha.\n<dispatch to=\"alpha\">\nGoal: Write it\nWrite the thing.\n</dispatch>", "usage": [100, 60, 20] },
+    { "for": "codex", "match": ["[from orchestrator]\nGoal: Write it"], "reply": "Wrote it.\n<report status=\"done\">\nchanged: thing.txt\n</report>", "usage": [50, 0, 10] },
+    { "for": "claude", "match": ["[from alpha]"], "reply": "All done: the thing is written.", "usage": [120, 100, 8] }
+  ],
+  "steps": [
+    { "send": ["orchestrator", "build it"] },
+    { "waitReview": true },
+    { "review": true },
+    { "settle": true }
+  ]
+}

@@ -405,3 +405,42 @@ fn a_cli_installed_as_a_cmd_shim_is_found_and_run() {
     );
     lab.stop();
 }
+
+fn alive(pid: u32) -> bool {
+    use sysinfo::{ProcessesToUpdate, System};
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::Some(&[sysinfo::Pid::from_u32(pid)]));
+    system.process(sysinfo::Pid::from_u32(pid)).is_some()
+}
+
+#[test]
+fn stopping_a_cli_stops_everything_it_started() {
+    let mut lab = Lab::new(json!([
+        { "for": "claude", "match": ["[from user]\nbuild it"], "reply": DISPATCH },
+        { "for": "codex", "child": true, "hang": true },
+    ]));
+    lab.start();
+    let ws = lab.create(json!({}));
+    lab.rt().send(&ws.id, "orchestrator", "build it", None, false).unwrap();
+    let pid_file = lab.bin.join("child.pid");
+    let start = std::time::Instant::now();
+    while !pid_file.exists() {
+        assert!(start.elapsed().as_secs() < 10, "the worker's child did not start");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    // Written before the child's id may be read whole.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    assert!(alive(child));
+    lab.rt().stop(&ws.id, Some("alpha")).unwrap();
+    lab.settle(&ws.id);
+    let start = std::time::Instant::now();
+    while alive(child) {
+        assert!(
+            start.elapsed().as_secs() < 10,
+            "the process the CLI started is still running"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    lab.stop();
+}

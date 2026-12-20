@@ -1,0 +1,8 @@
+{
+  "config": { "fallbacks": [{ "agent": "codex", "model": "", "effort": "" }] },
+  "script": [
+    { "for": "claude", "error": "Invalid API key. Please run /login" },
+    { "for": "codex", "match": ["[from user]\nhello"], "reply": "Hi from codex.", "usage": [30, 0, 4] }
+  ],
+  "steps": [{ "send": ["orchestrator", "hello"] }, { "settle": true }]
+}
