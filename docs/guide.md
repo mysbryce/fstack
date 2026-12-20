@@ -380,6 +380,24 @@ The page covers the screen with the steps while this runs and cannot be closed. 
 
 On Windows, checked with Bun 1.5: the restarted server survives the old one's exit and opens no window; and git and `bun install` can replace files while the server runs, under `client/` too, also with `bun run dev` watching them and a native `.node` file loaded. Only renaming `client/` or `client/src` yourself is refused (Access denied) while `bun run dev` runs. `bun start` holds none of this.
 
+### Updating the desktop app
+
+The desktop app asks for the same release, the same way (the check is kept for an hour, and a failed check gives no notice), and compares its tag with the app's own version, the `version` in `desktop/Cargo.toml`. It updates itself from the release's Windows build: `fstack-windows-x64.zip`, which holds `fstack.exe` and `fgraph.exe`, and `fstack-windows-x64.zip.sha256` beside it. It refuses, and shows the reason instead of the Update button, when:
+
+- the release has no zip and checksum, or lists them anywhere but on the release's own GitHub address;
+- any session in any workspace is running a turn. Stop them first. This is asked again once the download is done.
+
+Otherwise it runs, in order:
+
+1. Download the checksum and the zip into `fstack-update/` beside the program.
+2. Compare the zip's SHA-256 with the checksum. A difference stops the update, and nothing is unpacked.
+3. Unpack the two files and swap them in. Windows cannot overwrite a program that runs, but it can rename it: `fstack.exe` and `fgraph.exe` become `fstack.exe.old` and `fgraph.exe.old`, and the new files take their names.
+4. Save every workspace, start the new `fstack.exe` hidden with the same arguments, and exit.
+
+If step 1, 2 or 3 fails, the files are as they were (a failed swap puts back the ones it had moved) and the error names the step. If the new program cannot start in step 4, the files are put back too. If going back fails, the error names the `.old` files to rename by hand. At every start the program deletes the `.old` files and `fstack-update/` beside it, waiting up to 5 seconds for the old program to exit. A release that breaks on start cannot be rolled back by the updater, which has already gone: unpack the old release's zip over the folder.
+
+`fstack update --check` prints what the update notice shows as one line of JSON, and `fstack update --apply` updates and restarts, with no window. They are for the checks of an update (below), and do not see turns that another fstack runs.
+
 ### Cutting a release
 
 The version users run is the `version` in `package.json` at the tag, so it must equal the tag.
@@ -387,6 +405,11 @@ The version users run is the `version` in `package.json` at the tag, so it must 
 1. Set `version` in `package.json` to the new number, commit it, and push.
 2. Tag that commit `vX.Y.Z` (semver, with the `v`) and push the tag: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 3. Publish the release for the tag, with notes written as Markdown: `gh release create vX.Y.Z --title "fstack X.Y.Z" --notes-file notes.md`. A draft or a pre-release is not the "latest release" GitHub reports, so it reaches no one.
+
+The desktop app's version is the `version` in `desktop/Cargo.toml`, which must equal `package.json`'s (a test checks it), so set both in step 1. Once the release exists, add the desktop app's Windows build to it:
+
+4. `powershell -File desktop/tools/release.ps1 -Tag vX.Y.Z -Publish` builds `fstack.exe` and `fgraph.exe` in release mode, zips them as `fstack-windows-x64.zip` with its `.sha256` in `desktop/target/dist` (`-Out <folder>` puts them elsewhere), and runs `gh release upload` for both to the existing release. It refuses when the tag is not `v` and the version. Without `-Publish` it only builds, and `-DryRun` prints the `gh` commands instead of running them.
+5. To try an update before publishing, build two versions with `-Out` (for the second, set both versions one higher and do not commit that), then run `bun desktop/tools/update-e2e.ts <old folder> <new folder> <new version>`. It updates the old program to the new one against a stand-in releases server on 127.0.0.1, and also tries a bad checksum, a swap that fails, and the clean-up at the next start. No window opens.
 
 ## Permissions
 
