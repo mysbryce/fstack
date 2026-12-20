@@ -5,6 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import type { AgentKind, Catalog, Permission, Usage } from "../shared/types.ts";
 import { rememberCommands } from "./commands.ts";
+import { apiCatalog } from "./providers.ts";
+
+/** fstack's own agent for OpenAI-compatible providers, run with the same Node as the server. */
+const API_MAIN = path.join(import.meta.dirname, "api", "main.ts");
 
 export interface TurnSpec {
   agent: AgentKind;
@@ -101,6 +105,8 @@ export function buildCommand(spec: TurnSpec, writePromptFile: (text: string) => 
         stdin: null,
       };
     }
+    case "api":
+      return { bin: process.execPath, args: [API_MAIN], stdin: JSON.stringify({ model, effort, permission, allow: allowed, resumeId, prompt }) };
   }
 }
 
@@ -187,6 +193,16 @@ export function createParser(agent: AgentKind, h: TurnHandlers): (event: any) =>
         }
       };
     }
+    case "api":
+      return (e) => {
+        if (e.type === "session") h.sessionId(e.id);
+        else if (e.type === "model") h.model?.(e.id);
+        else if (e.type === "text") h.append(e.text);
+        else if (e.type === "thinking") h.thinking(e.text);
+        else if (e.type === "tool") h.activity(e.text);
+        else if (e.type === "usage") h.usage({ input: e.input, cached: e.cached, output: e.output });
+        else if (e.type === "done") h.done(e.text, e.error);
+      };
   }
 }
 
@@ -236,13 +252,15 @@ function agyCatalog() {
   });
 }
 
-let catalog: Promise<Catalog> | null = null;
-let loaded: Catalog | null = null;
+type CliCatalog = Omit<Catalog, "api">;
+let catalog: Promise<CliCatalog> | null = null;
+let loaded: CliCatalog | null = null;
 
 /** The catalog once it has loaded, for checks that cannot wait for it. */
-export const catalogNow = () => loaded;
+export const catalogNow = (): Catalog | null => loaded && { ...loaded, api: apiCatalog() };
 
-export function getCatalog(): Promise<Catalog> {
+/** The CLIs' lists load once; the API agent's follow Settings. */
+export async function getCatalog(): Promise<Catalog> {
   catalog ??= Promise.all([codexCatalog(), agyCatalog()]).then(([codex, agy]) => ({
     claude: {
       models: [
@@ -256,5 +274,5 @@ export function getCatalog(): Promise<Catalog> {
     codex,
     agy,
   })).then((c) => (loaded = c));
-  return catalog;
+  return { ...(await catalog), api: apiCatalog() };
 }

@@ -214,7 +214,7 @@ function pump(rt: Runtime, s: SessionRecord) {
  * goes with the next turn.
  */
 export function isSlash(s: SessionRecord, m: Msg): boolean {
-  return m.from === "user" && s.agent !== "codex" && /^\/[\w][\w:.-]*(\s|$)/.test(m.text);
+  return m.from === "user" && s.agent !== "codex" && s.agent !== "api" && /^\/[\w][\w:.-]*(\s|$)/.test(m.text);
 }
 
 /** Records file changes up to now as made by `active`; reads run in turn order. `active`: who ran up to now. Sessions that started while this waited its turn in the queue are added when it reads. */

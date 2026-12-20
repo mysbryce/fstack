@@ -372,6 +372,7 @@ function describeConfig(model: string, effort: string, fixed: boolean) {
 function catalogLines(catalog: Catalog, agents: AgentKind[]) {
   return agents.map((agent) => {
     const { models, efforts } = catalog[agent];
+    if (agent === "api" && !models.length) return "- api: no provider is set up in Settings, so it cannot run";
     // A model whose efforts differ from the CLI's list says which it takes.
     const name = (m: (typeof models)[number]) =>
       !m.efforts || m.efforts.join() === efforts.join()
@@ -391,13 +392,13 @@ export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: s
     : ["- (empty: start whatever sessions the work needs)"];
   return [
     `You are the orchestrator of the workspace "${ws.name}" in the folder ${ws.cwd}.`,
-    "You coordinate worker sessions. Each worker is a separate coding-agent CLI (claude, codex or agy) running in the same folder. Workers cannot see this conversation, so give each one a complete, self-contained task.",
+    "You coordinate worker sessions. Each worker is a separate coding agent running in the same folder: the claude, codex or agy CLI, or api, fstack's own agent on a model provider the user set up. Workers cannot see this conversation, so give each one a complete, self-contained task.",
     "",
     "Prefer handing hands-on work to workers. Use your own tools to look around the folder and to check what workers report. Do not use your CLI's own subagent or task tools: give the work to a worker with a dispatch block.",
     "",
     "To message a worker, write a dispatch block as plain text in your reply (it is not a tool). The app removes the blocks from what the user reads and delivers them when your turn ends:",
     "",
-    '<dispatch to="NICKNAME" agent="claude|codex|agy" model="MODEL" effort="EFFORT" shared="yes|no">',
+    `<dispatch to="NICKNAME" agent="${AGENTS.join("|")}" model="MODEL" effort="EFFORT" shared="yes|no">`,
     "the task or message",
     "</dispatch>",
     "",
@@ -437,7 +438,7 @@ export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: s
     "",
     "Managing workers, with one tag per worker, outside dispatch blocks:",
     '- <member to="NICKNAME" action="stop"/> stops its current turn and drops the messages queued for it. It stays in the team.',
-    '- <member to="NICKNAME" action="reset"/> starts its conversation over: its turns cost less, but it forgets everything, so brief it again. Add agent="claude|codex|agy" to move it to another CLI, for example when its CLI keeps failing. Its model and effort go back to that CLI\'s default.',
+    `- <member to="NICKNAME" action="reset"/> starts its conversation over: its turns cost less, but it forgets everything, so brief it again. Add agent="${AGENTS.join("|")}" to move it to another CLI, for example when its CLI keeps failing. Its model and effort go back to that CLI's default.`,
     '- <member to="NICKNAME" action="remove"/> takes it out of the team, for example when its part is done. The nickname is free again.',
     "- A busy worker is stopped first. Tags apply before the reply's dispatch blocks, so a reset worker gets a dispatch in the same reply in its new conversation.",
     "- Text outside dispatch blocks goes to the user. When the work is finished, report to the user without any dispatch block.",

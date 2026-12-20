@@ -171,6 +171,7 @@ export function rememberCommands(agent: AgentKind, cwd: unknown, names: unknown)
 
 /** Commands, skills and plugins the CLI can use in this folder, first one of each name wins. */
 export function listCommands(agent: AgentKind, cwd: string): CliCommand[] {
+  if (agent === "api") return [];
   const all = agent === "claude" ? claude(cwd, reported[folderKey("claude", cwd)] ?? []) : agent === "codex" ? codex(cwd) : agy(cwd);
   const seen = new Set<string>();
   return all.filter((c) => !seen.has(`${c.kind}:${c.name}`) && seen.add(`${c.kind}:${c.name}`));

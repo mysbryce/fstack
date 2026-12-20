@@ -7,6 +7,7 @@ import {
   type AgentConfig,
   type AgentKind,
   type BoardEdit,
+  type ProviderInput,
   type WorkspaceConfig,
 } from "../shared/types.ts";
 import { translate, type MessageKey, type Params } from "../shared/i18n.ts";
@@ -93,6 +94,35 @@ export function budget(v: unknown): number {
   if (v === undefined || v === null || v === "") return 0;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 1e12) throw new HttpError(400, "err.budget");
   return v;
+}
+
+const EFFORT_RE = /^[A-Za-z0-9._-]{1,32}$/;
+
+/** A provider from Settings: each model names its own efforts, each with the JSON object it adds to a request. */
+export function parseProvider(b: any): ProviderInput {
+  const name = str(b?.name, "name", 80).trim();
+  if (!name) throw new HttpError(400, "err.providerName");
+  const baseUrl = str(b.baseUrl, "baseUrl", 500).trim();
+  if (!/^https?:\/\/\S+$/i.test(baseUrl) || !URL.canParse(baseUrl)) throw new HttpError(400, "err.baseUrl");
+  const apiKey = b.apiKey === undefined ? undefined : str(b.apiKey, "apiKey", 4000).trim();
+  if (!Array.isArray(b.models) || b.models.length > 200) throw new HttpError(400, "err.list", { field: "models" });
+  const models = b.models.map((m: any, i: number) => {
+    const id = str(m?.id, `models[${i}].id`, 200).trim();
+    if (!id || /\s/.test(id)) throw new HttpError(400, "err.modelId", { field: `models[${i}].id` });
+    if (!Array.isArray(m.efforts) || m.efforts.length > 20) throw new HttpError(400, "err.list", { field: `models[${i}].efforts` });
+    const efforts = m.efforts.map((e: any, j: number) => {
+      const effort = str(e?.name, `models[${i}].efforts[${j}].name`, 32).trim();
+      if (!EFFORT_RE.test(effort)) throw new HttpError(400, "err.effortName", { name: effort });
+      if (!e.params || typeof e.params !== "object" || Array.isArray(e.params)) throw new HttpError(400, "err.effortParams", { name: effort });
+      return { name: effort, params: e.params };
+    });
+    const dup = efforts.find((e: { name: string }, j: number) => efforts.findIndex((x: { name: string }) => x.name === e.name) !== j);
+    if (dup) throw new HttpError(400, "err.duplicate", { name: dup.name });
+    return { id, label: str(m.label ?? "", `models[${i}].label`, 120).trim(), efforts };
+  });
+  const dup = models.find((m: { id: string }, i: number) => models.findIndex((x: { id: string }) => x.id === m.id) !== i);
+  if (dup) throw new HttpError(400, "err.duplicate", { name: dup.id });
+  return { name, baseUrl, ...(apiKey === undefined ? {} : { apiKey }), models };
 }
 
 export function parseBoardEdit(b: any): BoardEdit {

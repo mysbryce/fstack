@@ -10,6 +10,8 @@ import type {
   FolderList,
   GitOp,
   GitOverview,
+  Provider,
+  ProviderInput,
   SkillInfo,
   Workspace,
   WorkspaceChanges,
@@ -30,6 +32,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   catalog: () => request<Catalog>("GET", "/catalog"),
+  providers: () => request<Provider[]>("GET", "/providers"),
+  addProvider: (p: ProviderInput) => request<Provider>("POST", "/providers", p),
+  updateProvider: (id: string, p: ProviderInput) => request<Provider>("PUT", `/providers/${id}`, p),
+  removeProvider: (id: string) => request<void>("DELETE", `/providers/${id}`),
   folders: (path: string) => request<FolderList>("GET", `/folders?path=${encodeURIComponent(path)}`),
   workspaces: () => request<Workspace[]>("GET", "/workspaces"),
   create: (cfg: WorkspaceConfig) => request<Workspace>("POST", "/workspaces", cfg),

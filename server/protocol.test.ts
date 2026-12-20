@@ -91,7 +91,7 @@ test("reports every format mistake and keeps the text readable", () => {
 
   // Errors name the block they are about, and the good blocks are still parsed for the caller to hold back.
   const mixed = parseDispatches('<dispatch to="a">ok</dispatch>\n<dispatch to="b" agent="x">no</dispatch>');
-  assert.deepEqual(mixed.errors, ['Block 2 (to="b"): agent must be claude, codex, agy']);
+  assert.deepEqual(mixed.errors, ['Block 2 (to="b"): agent must be claude, codex, agy, api']);
   assert.equal(mixed.dispatches.length, 2);
 });
 
@@ -413,12 +413,16 @@ test("reads member tags and refuses malformed ones", () => {
 test("the preamble lists only the allowed CLIs and which of them make images", () => {
   const ws = { id: "w", createdAt: 0, name: "w", cwd: "C:/w", permission: "edit" as const, allow: [], instructions: "", orchestrator: { agent: "claude" as const, model: "", effort: "" }, fallbacks: [], roster: [], agents: ["claude" as const, "codex" as const], budget: 0, maxWorkers: 0, review: false };
   const one = { models: [{ id: "m1", label: "M1" }], efforts: ["low"] };
-  const text = orchestratorPreamble(ws, { claude: one, codex: one, agy: one }, "");
+  const none = { models: [], efforts: [] };
+  const text = orchestratorPreamble(ws, { claude: one, codex: one, agy: one, api: none }, "");
   assert.match(text, /^- claude: models m1; efforts low$/m);
   assert.match(text, /^- codex: models m1; efforts low; can generate images$/m);
   assert.doesNotMatch(text, /^- agy:/m);
   assert.match(text, /^Images: codex workers can generate images/m);
-  assert.doesNotMatch(orchestratorPreamble({ ...ws, agents: ["claude"] }, { claude: one, codex: one, agy: one }, ""), /^Images:/m);
+  assert.doesNotMatch(orchestratorPreamble({ ...ws, agents: ["claude"] }, { claude: one, codex: one, agy: one, api: none }, ""), /^Images:/m);
+  // The API agent with no provider set up is listed as one that cannot run.
+  const api = orchestratorPreamble({ ...ws, agents: ["claude", "api"] }, { claude: one, codex: one, agy: one, api: none }, "");
+  assert.match(api, /^- api: no provider is set up in Settings, so it cannot run$/m);
   // A model that takes fewer efforts than its CLI, or none, says so.
   const agy = {
     models: [
@@ -428,6 +432,6 @@ test("the preamble lists only the allowed CLIs and which of them make images", (
     ],
     efforts: ["low", "high"],
   };
-  const mixed = orchestratorPreamble({ ...ws, agents: ["claude", "agy"] }, { claude: one, codex: one, agy }, "");
+  const mixed = orchestratorPreamble({ ...ws, agents: ["claude", "agy"] }, { claude: one, codex: one, agy, api: none }, "");
   assert.match(mixed, /^- agy: models neon, carbon \(efforts low\), orch \(no effort\); efforts low, high; can generate images$/m);
 });
