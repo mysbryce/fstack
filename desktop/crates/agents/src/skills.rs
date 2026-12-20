@@ -6,7 +6,8 @@
 //! git submodules a skill bundles (`skills/*/vendor/`) are in the binary only if they were checked out when it was built.
 
 use crate::commands::frontmatter;
-use crate::learn::{LEARNED_DIR, within};
+use crate::learn::LEARNED_DIR;
+use fstack_folder::files::within;
 use fstack_core::{AgentKind, SkillInfo};
 use std::fs;
 use std::io;

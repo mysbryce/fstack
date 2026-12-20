@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 fstack-core.workspace = true
+fstack-folder.workspace = true
 markdown.workspace = true
 regex.workspace = true
 serde.workspace = true
