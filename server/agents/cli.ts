@@ -43,9 +43,12 @@ export interface TurnHandlers {
 // agy only takes the prompt as an argument; Windows caps a command line at 32767 chars.
 export const AGY_ARG_LIMIT = 24_000;
 
+/** The fgraph commands that only read the code graph, which a read-only session may run too. */
+export const GRAPH_READS = ["fgraph find", "fgraph show", "fgraph file"];
+
 export function buildCommand(spec: TurnSpec, writePromptFile: (text: string) => string): Command {
   const { model, effort, permission, allow, resumeId, prompt } = spec;
-  const allowed = permission === "edit" ? allow : [];
+  const allowed = { read: GRAPH_READS, edit: [...allow, "fgraph"], full: [] }[permission];
   switch (spec.agent) {
     case "claude":
       return {

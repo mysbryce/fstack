@@ -5,6 +5,7 @@ import type { TurnStat } from "../../shared/types.ts";
 import { reportText } from "../../shared/types.ts";
 import { AGY_ARG_LIMIT, buildCommand, createParser, getCatalog } from "../agents/cli.ts";
 import { takeBaseline } from "../folder/changes.ts";
+import { loadGraph } from "../folder/graph.ts";
 import {
   boardBlock,
   formatMessages,
@@ -36,6 +37,7 @@ import {
 } from "./routing.ts";
 import {
   addLog,
+  BIN_DIR,
   emit,
   HANDOFF_ASK,
   HANDOFF_MAX,
@@ -69,6 +71,8 @@ const PARENT_ENV_KEYS = [
 ];
 const childEnv = { ...process.env };
 for (const k of PARENT_ENV_KEYS) delete childEnv[k];
+// Windows spells it Path.
+const PATH_KEY = Object.keys(childEnv).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
 
 /** `granted`: the turn got past an exhausted budget on a resume's extra turn. `auto`: it counted toward the auto-turn limit. */
 type StartToken = { stopped: boolean; granted?: number; auto: boolean };
@@ -226,7 +230,12 @@ export async function runTurn(rt: Runtime, s: SessionRecord, batch: Msg[], token
   try {
     child = Bun.spawn([cmd.bin, ...cmd.args], {
       cwd: ws.cwd,
-      env: childEnv,
+      // fgraph comes first on the PATH, and finds the workspace folder from wherever the session runs it.
+      env: {
+        ...childEnv,
+        [PATH_KEY]: [BIN_DIR, childEnv[PATH_KEY]].filter(Boolean).join(path.delimiter),
+        FSTACK_CWD: ws.cwd,
+      },
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
@@ -435,7 +444,15 @@ function finishTurn(
   if (retrying) stat.outcome = "retry";
   recordTurn(rt, stat);
   if (proc?.health) setHealth(rt, s.name, proc);
-  if (proc) void trackFiles(rt, runningNames(rt));
+  if (proc) {
+    // The code graph follows lines the turn moved, before git reads the folder.
+    try {
+      loadGraph(proc.cwd, true);
+    } catch {
+      // A folder that is gone or cannot be written keeps its graph as it was.
+    }
+    void trackFiles(rt, runningNames(rt));
+  }
   if (proc) rt.lastRan.set(s.name, { at: Date.now(), cwd: proc.cwd });
   rt.procs.delete(s.name);
   rt.drafts.delete(s.name);

@@ -427,6 +427,7 @@ export function toolSet(cwd: string, permission: Permission, allow: string[]): T
     },
   };
 
-  if (permission === "read") return [read, grep, find, ls];
+  // At the read level, `allow` holds only commands that read, such as fgraph find.
+  if (permission === "read") return [read, grep, find, ls, ...(allow.length ? [shell] : [])];
   return [read, write, edit, ...(permission === "full" || allow.length ? [shell] : []), grep, find, ls];
 }

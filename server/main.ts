@@ -9,6 +9,7 @@ import * as rt from "./runtime/index.ts";
 import { installSkill, listSkills } from "./agents/skills.ts";
 import { listCommands } from "./agents/commands.ts";
 import { inside } from "./folder/changes.ts";
+import { FSTACK_IGNORE, loadGraph } from "./folder/graph.ts";
 import { listDir, listFolders, readImage, readView, writeText } from "./folder/files.ts";
 import { GitError, overview, parseOp, runOp, show } from "./folder/git.ts";
 import { addProvider, deleteProvider, listProviders, updateProvider } from "./agents/api/providers.ts";
@@ -48,7 +49,7 @@ function saveAttachment(cwd: string, name: string, base64: string): string {
   if (!inside(cwd, ".fstack/attachments/file")) throw new HttpError(400, "err.attachOutside");
   // "wx" never follows a link already there, also a broken one.
   try {
-    writeFileSync(path.join(root, ".gitignore"), "*\n", { flag: "wx" });
+    writeFileSync(path.join(root, ".gitignore"), FSTACK_IGNORE, { flag: "wx" });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
   }
@@ -179,7 +180,15 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
     const view = writeText(workspaceFor(id).workspace.cwd, file, str(body.text, "text", 3_000_000), body.mtime);
     if (view === "changed") throw new HttpError(409, "err.fileChanged", { path: file });
     if (!view) throw new HttpError(404, "err.noEdit", { path: file });
+    // The code graph follows lines the edit moved.
+    try {
+      loadGraph(workspaceFor(id).workspace.cwd, true);
+    } catch {
+      // A graph that cannot be written stays as it is; the file is saved.
+    }
     return send(200, view);
+  } else if (action === "graph" && m === "GET") {
+    return send(200, loadGraph(workspaceFor(id).workspace.cwd));
   } else if (action === "raw" && m === "GET") {
     const file = url.searchParams.get("path") ?? "";
     const img = readImage(workspaceFor(id).workspace.cwd, file);
