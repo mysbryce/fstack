@@ -1,0 +1,4 @@
+{"event":"init","conversation_id":"c-2"}
+{"event":"result","result":{"status":"FAILURE","response":"","error":"RESOURCE_EXHAUSTED: quota exceeded"}}
+{"event":"result","result":{"status":"CANCELLED","response":"x"}}
+{"event":"result","result":{"response":"no status"}}

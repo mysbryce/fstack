@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"t-2"}
+{"type":"item.completed","item":{"type":"agent_message","text":"Half done."}}
+{"type":"turn.failed","error":{"message":"You've hit your usage limit. Try again in 2 hours."}}
+{"type":"turn.failed"}

@@ -1,0 +1,10 @@
+{ "agent": "claude", "events": [
+ {"sessionId":"cc8f73f0-8c45-4eea-9dff-038c1a78fd3f"},
+ {"commands":{"cwd":"C:\\scratch","names":["compact","clear","usage","context","config","init","model","security-review"]}},
+ {"model":"claude-opus-5-5"},
+ {"append":"ok"},
+ {"append":"\n\n"},
+ {"usage":{"input":46057,"cached":0,"output":4}},
+ {"done":{"text":"ok"}}
+]
+}

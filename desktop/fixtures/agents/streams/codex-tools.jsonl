@@ -1,0 +1,19 @@
+{"type":"thread.started","thread_id":"t-1"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"i0","type":"command_execution","command":"ls -la","status":"in_progress"}}
+{"type":"item.started","item":{"id":"i1","type":"agent_message"}}
+{"type":"item.completed","item":{"id":"i0","type":"command_execution","command":"ls -la","aggregated_output":"x","exit_code":0}}
+{"type":"item.completed","item":{"id":"i2","type":"reasoning","text":"Plan the fix"}}
+{"type":"item.completed","item":{"id":"i3","type":"reasoning","text":""}}
+{"type":"item.completed","item":{"id":"i4","type":"file_change","changes":[{"path":"a.ts","kind":"update"},{"path":"b.ts"},{}]}}
+{"type":"item.completed","item":{"id":"i5","type":"file_change"}}
+{"type":"item.completed","item":{"id":"i6","type":"mcp_tool_call","server":"docs","tool":"search"}}
+{"type":"item.completed","item":{"id":"i7","type":"web_search","query":"rust gpui"}}
+{"type":"item.completed","item":{"id":"i8","type":"web_search"}}
+{"type":"item.completed","item":{"id":"i9","type":"error","message":"bad"}}
+{"type":"item.completed","item":{"id":"i10","type":"agent_message","text":"Fixed."}}
+{"type":"item.completed","item":{"id":"i11","type":"agent_message"}}
+{"type":"item.completed","item":{"id":"i12","type":"todo_list"}}
+{"type":"error","message":"stream dropped"}
+{"type":"turn.completed","usage":{"input_tokens":200,"cached_input_tokens":150,"output_tokens":20}}
+{"type":"turn.completed"}

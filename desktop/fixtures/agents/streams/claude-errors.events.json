@@ -1,0 +1,12 @@
+{ "agent": "claude", "events": [
+ {"sessionId":"s-2"},
+ {"usage":{"input":1,"cached":0,"output":2}},
+ {"done":{"text":"Claude AI usage limit reached|1734567890","error":"Claude AI usage limit reached|1734567890"}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":"","error":"error_max_turns"}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":"","error":"error"}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":""}}
+]
+}

@@ -1,0 +1,19 @@
+{ "agent": "codex", "events": [
+ {"sessionId":"t-1"},
+ {"activity":"$ ls -la"},
+ {"thinking":"Plan the fix\n\n"},
+ {"activity":"edit a.ts, b.ts, "},
+ {"activity":"edit "},
+ {"activity":"docs.search"},
+ {"activity":"web_search rust gpui"},
+ {"activity":"web_search "},
+ {"activity":"error bad"},
+ {"append":"Fixed.\n\n"},
+ {"append":"\n\n"},
+ {"activity":"error stream dropped"},
+ {"usage":{"input":200,"cached":150,"output":20}},
+ {"done":{"text":""}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":""}}
+]
+}

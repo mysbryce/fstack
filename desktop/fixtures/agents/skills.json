@@ -1,0 +1,210 @@
+{
+ "before": [
+  {
+   "name": "audier",
+   "description": "Turn speech in an audio or video file into a timestamped transcript on this computer, and map where it is loud, quiet or silent. Use when the user shares or names a recording, voice note, meeting, podcast, song or video and asks what is said, when something is said, for subtitles, or about sounds and silence. Works offline in about 100 languages, Thai included.",
+   "installed": []
+  },
+  {
+   "name": "cost-saver",
+   "description": "Work on this project with fewer tokens and tool calls while still hitting the target. Use at the start of every coding task here (bug fix, feature, refactor, tests, review, or a question about the code), even small ones. Covers finding code without reading everything, batching tool calls, small diffs, cheap but complete verification, a short project notes file, and short reports.",
+   "installed": []
+  },
+  {
+   "name": "vidder",
+   "description": "Look inside a video on this computer, with any model. Use when the user attaches, links or names a video, screen recording or animation, or refers back to a clip, and asks for a recap with timestamps, what happens at a moment, feedback, counts of events, text on screen, or where to cut. Gives a short overview when they share only the video.",
+   "installed": []
+  },
+  {
+   "name": "fx-learned",
+   "description": "Drafted by /learn-my-flow. Second line.",
+   "installed": [],
+   "learned": true
+  }
+ ],
+ "installs": {
+  "audier": {
+   "skill": {
+    "name": "audier",
+    "description": "Turn speech in an audio or video file into a timestamped transcript on this computer, and map where it is loud, quiet or silent. Use when the user shares or names a recording, voice note, meeting, podcast, song or video and asks what is said, when something is said, for subtitles, or about sounds and silence. Works offline in about 100 languages, Thai included.",
+    "installed": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ]
+   },
+   "paths": [
+    ".claude/skills/audier",
+    ".agents/skills/audier"
+   ]
+  },
+  "cost-saver": {
+   "skill": {
+    "name": "cost-saver",
+    "description": "Work on this project with fewer tokens and tool calls while still hitting the target. Use at the start of every coding task here (bug fix, feature, refactor, tests, review, or a question about the code), even small ones. Covers finding code without reading everything, batching tool calls, small diffs, cheap but complete verification, a short project notes file, and short reports.",
+    "installed": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ]
+   },
+   "paths": [
+    ".claude/skills/cost-saver",
+    ".agents/skills/cost-saver"
+   ]
+  },
+  "vidder": {
+   "skill": {
+    "name": "vidder",
+    "description": "Look inside a video on this computer, with any model. Use when the user attaches, links or names a video, screen recording or animation, or refers back to a clip, and asks for a recap with timestamps, what happens at a moment, feedback, counts of events, text on screen, or where to cut. Gives a short overview when they share only the video.",
+    "installed": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ]
+   },
+   "paths": [
+    ".claude/skills/vidder",
+    ".agents/skills/vidder"
+   ]
+  },
+  "fx-learned": {
+   "skill": {
+    "name": "fx-learned",
+    "description": "Drafted by /learn-my-flow. Second line.",
+    "installed": [
+     "claude",
+     "codex",
+     "agy",
+     "api"
+    ],
+    "learned": true
+   },
+   "paths": [
+    ".claude/skills/fx-learned",
+    ".agents/skills/fx-learned"
+   ]
+  }
+ },
+ "after": [
+  {
+   "name": "audier",
+   "description": "Turn speech in an audio or video file into a timestamped transcript on this computer, and map where it is loud, quiet or silent. Use when the user shares or names a recording, voice note, meeting, podcast, song or video and asks what is said, when something is said, for subtitles, or about sounds and silence. Works offline in about 100 languages, Thai included.",
+   "installed": [
+    "claude",
+    "codex",
+    "agy",
+    "api"
+   ]
+  },
+  {
+   "name": "cost-saver",
+   "description": "Work on this project with fewer tokens and tool calls while still hitting the target. Use at the start of every coding task here (bug fix, feature, refactor, tests, review, or a question about the code), even small ones. Covers finding code without reading everything, batching tool calls, small diffs, cheap but complete verification, a short project notes file, and short reports.",
+   "installed": [
+    "claude",
+    "codex",
+    "agy",
+    "api"
+   ]
+  },
+  {
+   "name": "vidder",
+   "description": "Look inside a video on this computer, with any model. Use when the user attaches, links or names a video, screen recording or animation, or refers back to a clip, and asks for a recap with timestamps, what happens at a moment, feedback, counts of events, text on screen, or where to cut. Gives a short overview when they share only the video.",
+   "installed": [
+    "claude",
+    "codex",
+    "agy",
+    "api"
+   ]
+  },
+  {
+   "name": "fx-learned",
+   "description": "Drafted by /learn-my-flow. Second line.",
+   "installed": [
+    "claude",
+    "codex",
+    "agy",
+    "api"
+   ],
+   "learned": true
+  }
+ ],
+ "installed": [
+  {
+   "path": ".agents/skills/audier/SKILL.md",
+   "size": 3300
+  },
+  {
+   "path": ".agents/skills/audier/scripts/audier.py",
+   "size": 8401
+  },
+  {
+   "path": ".agents/skills/cost-saver/SKILL.md",
+   "size": 3143
+  },
+  {
+   "path": ".agents/skills/fx-learned/SKILL.md",
+   "size": 91
+  },
+  {
+   "path": ".agents/skills/fx-learned/notes/a.md",
+   "size": 5
+  },
+  {
+   "path": ".agents/skills/fx-learned/tests/kept.md",
+   "size": 35
+  },
+  {
+   "path": ".agents/skills/vidder/SKILL.md",
+   "size": 4555
+  },
+  {
+   "path": ".agents/skills/vidder/scripts/describe.py",
+   "size": 3492
+  },
+  {
+   "path": ".agents/skills/vidder/scripts/vidder.py",
+   "size": 11760
+  },
+  {
+   "path": ".claude/skills/audier/SKILL.md",
+   "size": 3300
+  },
+  {
+   "path": ".claude/skills/audier/scripts/audier.py",
+   "size": 8401
+  },
+  {
+   "path": ".claude/skills/cost-saver/SKILL.md",
+   "size": 3143
+  },
+  {
+   "path": ".claude/skills/fx-learned/SKILL.md",
+   "size": 91
+  },
+  {
+   "path": ".claude/skills/fx-learned/notes/a.md",
+   "size": 5
+  },
+  {
+   "path": ".claude/skills/fx-learned/tests/kept.md",
+   "size": 35
+  },
+  {
+   "path": ".claude/skills/vidder/SKILL.md",
+   "size": 4555
+  },
+  {
+   "path": ".claude/skills/vidder/scripts/describe.py",
+   "size": 3492
+  },
+  {
+   "path": ".claude/skills/vidder/scripts/vidder.py",
+   "size": 11760
+  }
+ ],
+ "unknown": null
+}

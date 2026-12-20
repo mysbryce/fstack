@@ -1,0 +1,12 @@
+{ "agent": "agy", "events": [
+ {"sessionId":"c-1"},
+ {"append":"Looking. "},
+ {"activity":"view_file a.ts"},
+ {"activity":"run_command npm test"},
+ {"activity":"think"},
+ {"activity":"no_index"},
+ {"append":"Done."},
+ {"usage":{"input":10894,"cached":12,"output":161}},
+ {"done":{"text":"Looking. Done."}}
+]
+}

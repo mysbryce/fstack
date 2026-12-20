@@ -1,0 +1,7 @@
+{ "agent": "codex", "events": [
+ {"sessionId":"01a29540-4a76-77c0-a555-59b34cdf1016"},
+ {"append":"ok\n\n"},
+ {"usage":{"input":15518,"cached":0,"output":5}},
+ {"done":{"text":"ok"}}
+]
+}

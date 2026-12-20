@@ -1,0 +1,10 @@
+{ "agent": "agy", "events": [
+ {"sessionId":"c-2"},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":"","error":"RESOURCE_EXHAUSTED: quota exceeded"}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":"x","error":"CANCELLED"}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":"no status"}}
+]
+}
