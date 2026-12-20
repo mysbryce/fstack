@@ -5,7 +5,7 @@
 mod blocks;
 #[cfg(test)]
 mod golden;
-mod js;
+pub(crate) mod js;
 mod parse;
 mod preamble;
 
