@@ -9,12 +9,20 @@ import { useFormat, useT } from "@/lib/prefs";
 import type { FileChange, GitOp, WorkspaceChanges } from "@shared/types";
 import { cn } from "@/lib/utils";
 
-const LETTER: Record<FileChange["kind"], string> = {
+export const LETTER: Record<FileChange["kind"], string> = {
   modified: "M",
   added: "A",
   deleted: "D",
   renamed: "R",
   untracked: "U",
+};
+/** Git's usual colors, so a change reads at a glance: changed amber, new green, gone red, moved blue. */
+export const TONE: Record<FileChange["kind"], string> = {
+  modified: "text-warn",
+  added: "text-ok",
+  deleted: "text-bad",
+  renamed: "text-info",
+  untracked: "text-ok",
 };
 
 /** Changed files, read again after every finished turn (`lastTurn`) and when the folder changes. */
@@ -53,9 +61,9 @@ function Diff({ workspaceId, file, at }: { workspaceId: string; file: string; at
                 key={i}
                 className={cn(
                   "px-3 whitespace-pre",
-                  l.startsWith("+") && "bg-foreground/10",
-                  l.startsWith("-") && "text-muted-foreground line-through decoration-foreground/30",
-                  l.startsWith("@@") && "pt-1 text-muted-foreground",
+                  l.startsWith("+") && "bg-ok/15",
+                  l.startsWith("-") && "bg-bad/15",
+                  l.startsWith("@@") && "pt-1 text-info",
                 )}
               >
                 {l || " "}
@@ -117,7 +125,7 @@ function Row({
           <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
           <span
             aria-label={t(f.conflict ? "git.conflict" : `files.kind.${f.kind}`)}
-            className="w-3 shrink-0 font-mono font-semibold"
+            className={cn("w-3 shrink-0 font-mono font-semibold", f.conflict ? "text-bad" : TONE[f.kind])}
           >
             {f.conflict ? "!" : LETTER[f.kind]}
           </span>

@@ -190,11 +190,9 @@ export function ShowDialog({
                   className={cn(
                     "px-3 whitespace-pre",
                     l.startsWith("diff --git") && "mt-2 border-t pt-2 font-semibold",
-                    l.startsWith("+") && !l.startsWith("+++") && "bg-foreground/10",
-                    l.startsWith("-") &&
-                      !l.startsWith("---") &&
-                      "text-muted-foreground line-through decoration-foreground/30",
-                    l.startsWith("@@") && "text-muted-foreground",
+                    l.startsWith("+") && !l.startsWith("+++") && "bg-ok/15",
+                    l.startsWith("-") && !l.startsWith("---") && "bg-bad/15",
+                    l.startsWith("@@") && "text-info",
                   )}
                 >
                   {l || " "}

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { api } from "@/lib/api";
 import { useT } from "@/lib/prefs";
 import { parseTaskLine, TASK_STATUSES, type Board, type BoardEdit, type Session, type TaskStatus } from "@shared/types";
-import { cn } from "@/lib/utils";
+import { cn, OUTCOME_TONE } from "@/lib/utils";
 
 export const TASK_ICON: Record<TaskStatus, typeof Circle> = {
   todo: Circle,
@@ -113,9 +113,7 @@ export function TaskBoard({
                       title={t(`task.${task.status}`)}
                       className="h-7 shrink-0 border-0 px-1.5 shadow-none dark:bg-transparent [&>svg:last-child]:hidden"
                     >
-                      <Icon
-                        className={cn("size-4", task.status === "done" ? "text-foreground" : "text-muted-foreground")}
-                      />
+                      <Icon className={cn("size-4", OUTCOME_TONE[task.status] ?? "text-muted-foreground")} />
                     </SelectTrigger>
                     <SelectContent>
                       {TASK_STATUSES.map((st) => {

@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useFormat, useT } from "@/lib/prefs";
 import type { MessageKey } from "@shared/i18n";
 import type { TurnStat } from "@shared/types";
-import { cn } from "@/lib/utils";
+import { cn, OUTCOME_TONE } from "@/lib/utils";
 
 const tokens = (s: TurnStat) => s.input + s.output;
 
@@ -34,7 +34,8 @@ export function TurnMeta({ stat }: { stat: TurnStat }) {
   const f = useTurnText();
   return (
     <span className="tabular-nums" title={f.detail(stat)}>
-      {f.tokens(stat)} · {f.time(stat)} · {f.config(stat)} · {f.outcome(stat)}
+      {f.tokens(stat)} · {f.time(stat)} · {f.config(stat)} ·{" "}
+      <span className={OUTCOME_TONE[stat.outcome]}>{f.outcome(stat)}</span>
     </span>
   );
 }
@@ -111,11 +112,7 @@ export function UsageDialog({
                       {f.tokens(s)}
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">{f.time(s)}</td>
-                    <td
-                      className={cn("px-2 py-2", ["error", "failed", "blocked"].includes(s.outcome) && "font-semibold")}
-                    >
-                      {f.outcome(s)}
-                    </td>
+                    <td className={cn("px-2 py-2", OUTCOME_TONE[s.outcome])}>{f.outcome(s)}</td>
                     <td className="px-2 py-2 text-right text-muted-foreground tabular-nums">{time.format(s.at)}</td>
                   </tr>
                 ))}
