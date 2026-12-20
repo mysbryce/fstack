@@ -52,6 +52,7 @@ export const api = {
     request<void>("POST", `/workspaces/${id}/messages`, { to, text, agent, bound }),
   stop: (id: string, name?: string) => request<void>("POST", `/workspaces/${id}/stop`, { name }),
   resume: (id: string) => request<void>("POST", `/workspaces/${id}/resume`, {}),
+  learn: (id: string, to: string, focus: string) => request<void>("POST", `/workspaces/${id}/learn`, { to, focus }),
   setShared: (id: string, text: string) => request<void>("PUT", `/workspaces/${id}/shared`, { text }),
   editBoard: (id: string, edit: BoardEdit) => request<void>("POST", `/workspaces/${id}/board`, edit),
   usePrimary: (id: string) => request<void>("POST", `/workspaces/${id}/primary`, {}),
@@ -66,7 +67,8 @@ export const api = {
     request<FileDiff>("GET", `/workspaces/${id}/diff?path=${encodeURIComponent(path)}`),
   resetBaseline: (id: string) => request<void>("POST", `/workspaces/${id}/baseline`, {}),
   skills: (id: string) => request<SkillInfo[]>("GET", `/workspaces/${id}/skills`),
-  installSkill: (id: string, name: string) => request<SkillInfo>("POST", `/workspaces/${id}/skills`, { name }),
+  installSkill: (id: string, name: string, everywhere = false) =>
+    request<SkillInfo>("POST", `/workspaces/${id}/skills`, { name, everywhere }),
   tree: (id: string, dir: string) =>
     request<{ entries: FileEntry[]; truncated: boolean }>(
       "GET",
