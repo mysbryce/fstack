@@ -8,7 +8,7 @@
 //! any executor, the others take a brief lock and return at once. Every route of `server/main.ts` has a method; where
 //! the route parsed a body, the method takes the same `serde_json::Value` and checks it as `server/validate.ts` did, and
 //! refuses with an [`ApiError`] (the HTTP status, and the locale key and parameters of the message: `message(locale)`
-//! translates it). The update routes are not here: the update goes in with the release (Phase 12).
+//! translates it). The update routes are the updater crate's; it asks [`Runtime::busy`] whether a turn is running.
 //!
 //! | route                                   | method                                                           |
 //! |-----------------------------------------|------------------------------------------------------------------|
@@ -530,6 +530,25 @@ impl Runtime {
     pub fn use_primary(&self, id: &str) -> Reply<()> {
         workspaces::use_primary(&mut self.ws(id)?.lock());
         Ok(())
+    }
+
+    /// A session in some workspace is running a turn: what the updater refuses an update for.
+    pub fn busy(&self) -> bool {
+        let all: Vec<Arc<Ws>> = self
+            .shared
+            .workspaces
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .values()
+            .cloned()
+            .collect();
+        all.iter().any(|ws| {
+            ws.lock()
+                .saved
+                .sessions
+                .iter()
+                .any(|s| s.status == fstack_core::SessionStatus::Running)
+        })
     }
 
     /// The hang watch's pass, measured against `now` (milliseconds since the epoch). It runs by itself every 15 s.
