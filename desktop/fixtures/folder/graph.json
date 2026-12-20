@@ -1,0 +1,964 @@
+{
+  "spans": [
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 2,
+      "to": 6,
+      "out": {
+        "file": "x.ts",
+        "from": 3,
+        "to": 5,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 1,
+      "to": 1,
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 1,
+        "head": "a",
+        "tail": "a"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 3,
+      "to": 5,
+      "out": {
+        "file": "x.ts",
+        "from": 3,
+        "to": 5,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 7,
+      "to": 7,
+      "out": {
+        "file": "x.ts",
+        "from": 7,
+        "to": 7,
+        "head": "b",
+        "tail": "b"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 8,
+      "to": 9,
+      "out": {
+        "file": "x.ts",
+        "from": 9,
+        "to": 9,
+        "head": "indented",
+        "tail": "indented"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 3,
+      "to": 10,
+      "out": {
+        "file": "x.ts",
+        "from": 3,
+        "to": 10,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 0,
+      "to": 2,
+      "error": {
+        "message": "lines 0-2 are not in x.ts, which has 10 lines"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 5,
+      "to": 3,
+      "error": {
+        "message": "lines 5-3 are not in x.ts, which has 10 lines"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 1.5,
+      "to": 2,
+      "error": {
+        "message": "lines 1.5-2 are not in x.ts, which has 10 lines"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 1,
+      "to": 2.5,
+      "error": {
+        "message": "lines 1-2.5 are not in x.ts, which has 10 lines"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": -1,
+      "to": 3,
+      "error": {
+        "message": "lines -1-3 are not in x.ts, which has 10 lines"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 1,
+      "to": 10,
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 10,
+        "head": "a",
+        "tail": "}"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 4,
+      "to": 4,
+      "out": {
+        "file": "x.ts",
+        "from": 4,
+        "to": 4,
+        "head": "return 1;",
+        "tail": "return 1;"
+      }
+    },
+    {
+      "file": "x.ts",
+      "lines": [
+        "a",
+        "",
+        "function total() {",
+        "  return 1;",
+        "}",
+        "",
+        "b",
+        "  ",
+        "\tindented  ",
+        "}"
+      ],
+      "from": 6,
+      "to": 8,
+      "out": {
+        "file": "x.ts",
+        "from": 7,
+        "to": 7,
+        "head": "b",
+        "tail": "b"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "// a",
+        "// b",
+        "function total() {",
+        "  const n = 1;",
+        "  return n;",
+        "}"
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 3,
+        "to": 6,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 5,
+        "to": 6,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "function total() {",
+        "}",
+        "x",
+        "x",
+        "x",
+        "function total() {",
+        "}"
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 6,
+        "to": 7,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "function sum() {",
+        "}"
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}",
+        "stale": true
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}",
+        "stale": true
+      },
+      "lines": [
+        "function total() {",
+        "}"
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 2,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "function total() {",
+        "  return 1;",
+        ""
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 2,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "function total() {",
+        "  return 1;",
+        "}",
+        "}",
+        "}"
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 40,
+        "to": 42,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "x",
+        "function total() {",
+        ""
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 2,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "function total() {\r",
+        "  return 1;\r",
+        "}\r",
+        ""
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        "﻿function total() {",
+        "}"
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 2,
+        "head": "function total() {",
+        "tail": "}"
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": [
+        ""
+      ],
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}",
+        "stale": true
+      }
+    },
+    {
+      "span": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}"
+      },
+      "lines": null,
+      "out": {
+        "file": "x.ts",
+        "from": 1,
+        "to": 3,
+        "head": "function total() {",
+        "tail": "}",
+        "stale": true
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "name": "checkout",
+      "knowledge": [
+        "charges the cart"
+      ],
+      "spans": [
+        {
+          "file": "src/pay.ts",
+          "from": 1,
+          "to": 1,
+          "head": "",
+          "tail": ""
+        }
+      ],
+      "links": []
+    },
+    {
+      "name": "cart-total",
+      "knowledge": [
+        "sums the cart with discounts"
+      ],
+      "spans": [
+        {
+          "file": "src/cart.ts",
+          "from": 1,
+          "to": 1,
+          "head": "",
+          "tail": ""
+        }
+      ],
+      "links": []
+    },
+    {
+      "name": "discount",
+      "knowledge": [
+        "percent off"
+      ],
+      "spans": [
+        {
+          "file": "src/cart.ts",
+          "from": 1,
+          "to": 1,
+          "head": "",
+          "tail": ""
+        }
+      ],
+      "links": []
+    },
+    {
+      "name": "a10",
+      "knowledge": [
+        "Ten  words"
+      ],
+      "spans": [
+        {
+          "file": "src/Z.ts",
+          "from": 1,
+          "to": 1,
+          "head": "",
+          "tail": ""
+        }
+      ],
+      "links": []
+    },
+    {
+      "name": "a2",
+      "knowledge": [
+        "two"
+      ],
+      "spans": [
+        {
+          "file": "SRC/z.ts",
+          "from": 1,
+          "to": 1,
+          "head": "",
+          "tail": ""
+        }
+      ],
+      "links": []
+    },
+    {
+      "name": "ab",
+      "knowledge": [
+        "ภาษาไทย"
+      ],
+      "spans": [
+        {
+          "file": "x",
+          "from": 1,
+          "to": 1,
+          "head": "",
+          "tail": ""
+        }
+      ],
+      "links": []
+    }
+  ],
+  "finds": [
+    {
+      "query": "",
+      "out": [
+        "checkout",
+        "cart-total",
+        "discount",
+        "a10",
+        "a2",
+        "ab"
+      ]
+    },
+    {
+      "query": "cart",
+      "out": [
+        "cart-total",
+        "discount",
+        "checkout"
+      ]
+    },
+    {
+      "query": "cart discounts",
+      "out": [
+        "cart-total",
+        "discount",
+        "checkout"
+      ]
+    },
+    {
+      "query": "nothing",
+      "out": []
+    },
+    {
+      "query": "CART",
+      "out": [
+        "cart-total",
+        "discount",
+        "checkout"
+      ]
+    },
+    {
+      "query": "src",
+      "out": [
+        "a10",
+        "a2",
+        "cart-total",
+        "checkout",
+        "discount"
+      ]
+    },
+    {
+      "query": "src/z.ts",
+      "out": [
+        "a10",
+        "a2"
+      ]
+    },
+    {
+      "query": "a",
+      "out": [
+        "cart-total",
+        "a10",
+        "a2",
+        "ab",
+        "checkout",
+        "discount"
+      ]
+    },
+    {
+      "query": "a a",
+      "out": [
+        "cart-total",
+        "a10",
+        "a2",
+        "ab",
+        "checkout",
+        "discount"
+      ]
+    },
+    {
+      "query": "  cart   total ",
+      "out": [
+        "cart-total",
+        "discount",
+        "checkout"
+      ]
+    },
+    {
+      "query": "ภาษา",
+      "out": [
+        "ab"
+      ]
+    },
+    {
+      "query": "\tx",
+      "out": [
+        "ab"
+      ]
+    },
+    {
+      "query": "10 two",
+      "out": [
+        "a10",
+        "a2"
+      ]
+    },
+    {
+      "query": "z",
+      "out": [
+        "a10",
+        "a2"
+      ]
+    }
+  ],
+  "loader": {
+    "tree": {
+      "src/a.ts": "// top\n\nexport function total() {\n  return 1;\n}\n\nexport const x = 1;\n",
+      "src/crlf.ts": "function f() {\r\n  return 1;\r\n}\r\n",
+      "src/bom.ts": "﻿const a = 1;\nconst b = 2;\n",
+      ".fstack/graph/ok.json": "{\"knowledge\":[\"fine\",3,\"also fine\"],\"spans\":[{\"file\":\"src/a.ts\",\"from\":3,\"to\":5,\"head\":\"export function total() {\",\"tail\":\"}\"}],\"links\":[\"other\",\"BAD NAME\",7]}",
+      ".fstack/graph/moved.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/a.ts\",\"from\":1,\"to\":3,\"head\":\"export function total() {\",\"tail\":\"}\"}],\"links\":[]}",
+      ".fstack/graph/stale.json": "{\"knowledge\":[\"gone\"],\"spans\":[{\"file\":\"src/a.ts\",\"from\":1,\"to\":2,\"head\":\"function missing() {\",\"tail\":\"}\"},{\"file\":\"src/nope.ts\",\"from\":1,\"to\":2,\"head\":\"a\",\"tail\":\"b\"}],\"links\":[]}",
+      ".fstack/graph/spans.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/a.ts\",\"from\":7,\"to\":7,\"head\":\"export const x = 1;\",\"tail\":\"export const x = 1;\"},{\"file\":\"src/a.ts\",\"from\":3,\"to\":5,\"head\":\"export function total() {\",\"tail\":\"}\"},{\"file\":\"src/a.ts\",\"from\":5,\"to\":3,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":0,\"to\":3,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":\"3\",\"to\":5,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":1.5,\"to\":5,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":1,\"to\":2,\"tail\":\"b\"},{\"file\":4,\"from\":1,\"to\":2,\"head\":\"a\",\"tail\":\"b\"},null,\"span\"],\"links\":[]}",
+      ".fstack/graph/crlf.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/crlf.ts\",\"from\":1,\"to\":3,\"head\":\"function f() {\",\"tail\":\"}\"}],\"links\":[]}",
+      ".fstack/graph/bom.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/bom.ts\",\"from\":1,\"to\":2,\"head\":\"const a = 1;\",\"tail\":\"const b = 2;\"}],\"links\":[]}",
+      ".fstack/graph/a10.json": "{\"knowledge\":[\"ten\"]}",
+      ".fstack/graph/a2.json": "{\"knowledge\":[\"two\"]}",
+      ".fstack/graph/a1.json": "{\"spans\":[]}",
+      ".fstack/graph/bad.json": "{not json",
+      ".fstack/graph/null.json": "null",
+      ".fstack/graph/number.json": "5",
+      ".fstack/graph/array.json": "[1,2]",
+      ".fstack/graph/Upper.json": "{\"knowledge\":[\"skipped\"]}",
+      ".fstack/graph/notes.txt": "not a node",
+      ".fstack/graph/-dash.json": "{\"knowledge\":[\"skipped\"]}",
+      ".fstack/graph/x.y_z.json": "{\"knowledge\":[\"dots and underscores\"]}"
+    },
+    "loaded": [
+      {
+        "name": "a1",
+        "knowledge": [],
+        "spans": [],
+        "links": []
+      },
+      {
+        "name": "a10",
+        "knowledge": [
+          "ten"
+        ],
+        "spans": [],
+        "links": []
+      },
+      {
+        "name": "a2",
+        "knowledge": [
+          "two"
+        ],
+        "spans": [],
+        "links": []
+      },
+      {
+        "name": "array",
+        "knowledge": [],
+        "spans": [],
+        "links": []
+      },
+      {
+        "name": "bom",
+        "knowledge": [],
+        "spans": [
+          {
+            "file": "src/bom.ts",
+            "from": 1,
+            "to": 2,
+            "head": "const a = 1;",
+            "tail": "const b = 2;"
+          }
+        ],
+        "links": []
+      },
+      {
+        "name": "crlf",
+        "knowledge": [],
+        "spans": [
+          {
+            "file": "src/crlf.ts",
+            "from": 1,
+            "to": 3,
+            "head": "function f() {",
+            "tail": "}"
+          }
+        ],
+        "links": []
+      },
+      {
+        "name": "moved",
+        "knowledge": [],
+        "spans": [
+          {
+            "file": "src/a.ts",
+            "from": 3,
+            "to": 5,
+            "head": "export function total() {",
+            "tail": "}"
+          }
+        ],
+        "links": []
+      },
+      {
+        "name": "number",
+        "knowledge": [],
+        "spans": [],
+        "links": []
+      },
+      {
+        "name": "ok",
+        "knowledge": [
+          "fine",
+          "also fine"
+        ],
+        "spans": [
+          {
+            "file": "src/a.ts",
+            "from": 3,
+            "to": 5,
+            "head": "export function total() {",
+            "tail": "}"
+          }
+        ],
+        "links": [
+          "other"
+        ]
+      },
+      {
+        "name": "spans",
+        "knowledge": [],
+        "spans": [
+          {
+            "file": "src/a.ts",
+            "from": 7,
+            "to": 7,
+            "head": "export const x = 1;",
+            "tail": "export const x = 1;"
+          },
+          {
+            "file": "src/a.ts",
+            "from": 3,
+            "to": 5,
+            "head": "export function total() {",
+            "tail": "}"
+          }
+        ],
+        "links": []
+      },
+      {
+        "name": "stale",
+        "knowledge": [
+          "gone"
+        ],
+        "spans": [
+          {
+            "file": "src/a.ts",
+            "from": 1,
+            "to": 2,
+            "head": "function missing() {",
+            "tail": "}",
+            "stale": true
+          },
+          {
+            "file": "src/nope.ts",
+            "from": 1,
+            "to": 2,
+            "head": "a",
+            "tail": "b",
+            "stale": true
+          }
+        ],
+        "links": []
+      },
+      {
+        "name": "x.y_z",
+        "knowledge": [
+          "dots and underscores"
+        ],
+        "spans": [],
+        "links": []
+      }
+    ],
+    "saved": {
+      "-dash.json": "{\"knowledge\":[\"skipped\"]}",
+      "Upper.json": "{\"knowledge\":[\"skipped\"]}",
+      "a1.json": "{\"spans\":[]}",
+      "a10.json": "{\"knowledge\":[\"ten\"]}",
+      "a2.json": "{\"knowledge\":[\"two\"]}",
+      "array.json": "[1,2]",
+      "bad.json": "{not json",
+      "bom.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/bom.ts\",\"from\":1,\"to\":2,\"head\":\"const a = 1;\",\"tail\":\"const b = 2;\"}],\"links\":[]}",
+      "crlf.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/crlf.ts\",\"from\":1,\"to\":3,\"head\":\"function f() {\",\"tail\":\"}\"}],\"links\":[]}",
+      "moved.json": "{\n  \"knowledge\": [],\n  \"spans\": [\n    {\n      \"file\": \"src/a.ts\",\n      \"from\": 3,\n      \"to\": 5,\n      \"head\": \"export function total() {\",\n      \"tail\": \"}\"\n    }\n  ],\n  \"links\": []\n}\n",
+      "notes.txt": "not a node",
+      "null.json": "null",
+      "number.json": "5",
+      "ok.json": "{\"knowledge\":[\"fine\",3,\"also fine\"],\"spans\":[{\"file\":\"src/a.ts\",\"from\":3,\"to\":5,\"head\":\"export function total() {\",\"tail\":\"}\"}],\"links\":[\"other\",\"BAD NAME\",7]}",
+      "spans.json": "{\"knowledge\":[],\"spans\":[{\"file\":\"src/a.ts\",\"from\":7,\"to\":7,\"head\":\"export const x = 1;\",\"tail\":\"export const x = 1;\"},{\"file\":\"src/a.ts\",\"from\":3,\"to\":5,\"head\":\"export function total() {\",\"tail\":\"}\"},{\"file\":\"src/a.ts\",\"from\":5,\"to\":3,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":0,\"to\":3,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":\"3\",\"to\":5,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":1.5,\"to\":5,\"head\":\"a\",\"tail\":\"b\"},{\"file\":\"src/a.ts\",\"from\":1,\"to\":2,\"tail\":\"b\"},{\"file\":4,\"from\":1,\"to\":2,\"head\":\"a\",\"tail\":\"b\"},null,\"span\"],\"links\":[]}",
+      "stale.json": "{\"knowledge\":[\"gone\"],\"spans\":[{\"file\":\"src/a.ts\",\"from\":1,\"to\":2,\"head\":\"function missing() {\",\"tail\":\"}\"},{\"file\":\"src/nope.ts\",\"from\":1,\"to\":2,\"head\":\"a\",\"tail\":\"b\"}],\"links\":[]}",
+      "x.y_z.json": "{\"knowledge\":[\"dots and underscores\"]}"
+    }
+  }
+}
