@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { all, createLowlight } from "lowlight";
 import { ChevronRight, Eye, File, FileImage, Folder, FolderOpen, MessageSquarePlus, RefreshCw } from "lucide-react";
 import { LETTER, TONE } from "@/components/rail/changes-panel";
 import { keepComposerFocus, PathMenu, promptPath } from "@/components/rail/path-menu";
@@ -12,6 +13,27 @@ import type { FileChange, FileEntry } from "@shared/types";
 import { cn } from "@/lib/utils";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
+const lowlight = createLowlight(all);
+
+/** A file's grammar by extension, then by whole name (Dockerfile, Makefile); none for kinds highlight.js lacks. */
+function grammar(file: string): string | undefined {
+  const name = (file.split("/").at(-1) ?? "").toLowerCase();
+  return [name.split(".").at(-1), name].find((x) => x && lowlight.registered(x));
+}
+
+type Hast = ReturnType<typeof lowlight.highlight>["children"][number];
+/** lowlight's tree holds only spans with classes and text. */
+function render(nodes: readonly Hast[]): ReactNode[] {
+  return nodes.map((n, i) =>
+    n.type === "text" ? (
+      n.value
+    ) : n.type === "element" ? (
+      <span key={i} className={n.properties.className?.join(" ")}>
+        {render(n.children)}
+      </span>
+    ) : null,
+  );
+}
 
 interface Ctx {
   workspaceId: string;
@@ -211,7 +233,12 @@ function FilePreview({
     queryKey: ["file", workspaceId, file, at],
     queryFn: () => api.file(workspaceId, file),
   });
-  const lines = data?.text?.replace(/\n$/, "").split("\n") ?? [];
+  const text = data?.text?.replace(/\n$/, "") ?? "";
+  const lines = text.split("\n").length;
+  const code = useMemo(() => {
+    const lang = grammar(file);
+    return lang ? render(lowlight.highlight(lang, text).children) : text;
+  }, [file, text]);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -236,13 +263,11 @@ function FilePreview({
             />
           )}
           {data?.text !== undefined && (
-            <pre className="py-2 font-mono text-[0.6875rem] leading-relaxed">
-              {lines.map((l, i) => (
-                <div key={i} className="flex">
-                  <span className="w-12 shrink-0 pr-3 text-right text-muted-foreground select-none">{i + 1}</span>
-                  <span className="pr-3 whitespace-pre">{l || " "}</span>
-                </div>
-              ))}
+            <pre className="flex w-fit min-w-full py-2 font-mono text-[0.6875rem] leading-relaxed">
+              <span aria-hidden className="w-12 shrink-0 pr-3 text-right text-muted-foreground select-none">
+                {Array.from({ length: lines }, (_, i) => i + 1).join("\n")}
+              </span>
+              <code className="hljs pr-3">{code}</code>
             </pre>
           )}
           {data?.truncated && <p className="px-3 pb-2 text-xs text-muted-foreground">{t("files.truncated")}</p>}
