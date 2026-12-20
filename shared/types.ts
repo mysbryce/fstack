@@ -165,6 +165,24 @@ export interface FolderList {
   truncated: boolean;
 }
 
+/** One completion a language server offers in the editor. */
+export interface Suggestion {
+  label: string;
+  /** What replaces the word before the caret. */
+  insert: string;
+  /** LSP's CompletionItemKind: function, variable, class and so on. */
+  kind?: number;
+  detail?: string;
+  /** The column the replacement starts at, when it starts before the word, such as `.` becoming `?.`. */
+  from?: number;
+}
+
+/** The completions for the word before the caret. Incomplete: typing more must ask the server again. */
+export interface Suggestions {
+  items: Suggestion[];
+  incomplete: boolean;
+}
+
 /** Lines of one file that a node of the code graph covers. `head` and `tail`: the text of its first and last line, which find it again after lines move. */
 export interface GraphSpan {
   file: string;
