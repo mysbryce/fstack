@@ -11,6 +11,7 @@ export const SKILL_PATHS: Record<AgentKind, string> = {
   claude: ".claude/skills",
   codex: ".agents/skills",
   agy: ".agents/skills",
+  api: ".agents/skills",
 };
 
 const frontmatter = (file: string) => parseFrontmatter(readFileSync(file, "utf8"));

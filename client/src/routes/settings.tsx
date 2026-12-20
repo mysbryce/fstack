@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Bell, Palette, SquarePlus } from "lucide-react";
+import { ArrowLeft, Bell, Palette, Plug, SquarePlus } from "lucide-react";
 import { useTitle } from "@/components/page";
+import { ProviderSettings } from "@/components/provider-settings";
 import { Button } from "@/components/ui/button";
 import { AiChoice, LimitFields, PermissionChoice } from "@/components/workspace-fields";
 import { BLANK_WORKSPACE } from "@/components/workspace-form";
@@ -8,11 +9,11 @@ import { LOCALE_NAMES, LOCALES } from "@shared/i18n";
 import { setPrefs, TEXT_SIZES, usePrefs, useT, type Prefs, type ThemePref } from "@/lib/prefs";
 import type { WorkspaceConfig, WorkspaceDefaults } from "@shared/types";
 
-export const SETTINGS_TABS = ["general", "appearance", "workspace"] as const;
+export const SETTINGS_TABS = ["general", "appearance", "workspace", "providers"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 export const isSettingsTab = (v: string): v is SettingsTab => SETTINGS_TABS.includes(v as SettingsTab);
 
-const TAB_ICON = { general: Bell, appearance: Palette, workspace: SquarePlus };
+const TAB_ICON = { general: Bell, appearance: Palette, workspace: SquarePlus, providers: Plug };
 
 /** A row of radio buttons drawn as one pill per option. */
 function Segmented<K extends "locale" | "theme" | "textSize">({
@@ -171,6 +172,7 @@ export function SettingsView({ tab }: { tab: SettingsTab }) {
             </>
           )}
           {tab === "workspace" && <WorkspaceDefaultsForm />}
+          {tab === "providers" && <ProviderSettings />}
         </section>
       </main>
     </div>

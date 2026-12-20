@@ -10,7 +10,8 @@ import { listCommands } from "./commands.ts";
 import { inside } from "./changes.ts";
 import { listDir, listFolders, readImage, readView } from "./files.ts";
 import { GitError, overview, parseOp, runOp, show } from "./git.ts";
-import { HttpError, parseBoardEdit, parseConfig, readJson, str } from "./validate.ts";
+import { addProvider, deleteProvider, listProviders, updateProvider } from "./providers.ts";
+import { HttpError, parseBoardEdit, parseConfig, parseProvider, readJson, str } from "./validate.ts";
 
 const PORT = Number(process.env.PORT) || 4317;
 const HOST = "127.0.0.1";
@@ -107,6 +108,14 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse) {
     const list = listFolders(dir);
     if (!list) throw new HttpError(400, "err.folder", { path: dir });
     return send(res, 200, list);
+  }
+  if (resource === "providers") {
+    if (!id && m === "GET") return send(res, 200, listProviders());
+    if (!id && m === "POST") return send(res, 201, addProvider(parseProvider(await readJson(req))));
+    const p = id && m === "PUT" ? updateProvider(id, parseProvider(await readJson(req))) : null;
+    if (p) return send(res, 200, p);
+    if (id && m === "DELETE" && deleteProvider(id)) return send(res, 200, { ok: true });
+    throw new HttpError(404, "err.notFound");
   }
   if (resource !== "workspaces") throw new HttpError(404, "err.notFound");
 

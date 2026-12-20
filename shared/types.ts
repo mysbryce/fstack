@@ -2,7 +2,8 @@ import type { MessageKey, Params } from "./i18n.ts";
 
 // Shared between the browser and server/ (server imports these as types only).
 
-export const AGENTS = ["claude", "codex", "agy"] as const;
+// "api" is fstack's own agent: it calls an OpenAI-compatible provider the user added in Settings.
+export const AGENTS = ["claude", "codex", "agy", "api"] as const;
 export type AgentKind = (typeof AGENTS)[number];
 /** CLIs whose agents can generate images: codex with its image_gen tool, agy with its built-in image tool. */
 export const IMAGE_AGENTS: readonly AgentKind[] = ["codex", "agy"];
@@ -404,6 +405,38 @@ export interface AgentCatalog {
 }
 
 export type Catalog = Record<AgentKind, AgentCatalog>;
+
+/** One effort level of a provider's model: its name, and the JSON merged into each request sent with it. */
+export interface ProviderEffort {
+  name: string;
+  params: Record<string, unknown>;
+}
+
+export interface ProviderModel {
+  /** The id the provider knows the model by. */
+  id: string;
+  label: string;
+  efforts: ProviderEffort[];
+}
+
+/** An OpenAI-compatible endpoint added in Settings; the API agent runs its models. */
+export interface Provider {
+  /** Made from the name when added, then fixed: workspaces name its models "<id>/<model id>". */
+  id: string;
+  name: string;
+  baseUrl: string;
+  models: ProviderModel[];
+  /** Whether a key is saved: the key itself stays on the server. */
+  hasKey: boolean;
+}
+
+/** What Settings sends: an `apiKey` left out keeps the saved one, "" removes it. */
+export interface ProviderInput {
+  name: string;
+  baseUrl: string;
+  apiKey?: string;
+  models: ProviderModel[];
+}
 
 export interface SkillInfo {
   name: string;

@@ -63,7 +63,7 @@ export function checkDispatches(rt: Runtime, from: SessionRecord, dispatches: Di
     // A reset in the same reply moves the worker first.
     const reset = members.find((m) => m.to === d.to && m.action === "reset");
     const existing = (target && (reset?.agent ?? nextAgent(target))) ?? fixed?.agent;
-    if (!existing && !d.agent) fail('a new session needs agent="claude", agent="codex" or agent="agy"');
+    if (!existing && !d.agent) fail(`a new session needs one of ${rt.workspace.agents.map((a) => `agent="${a}"`).join(", ")}`);
     if (existing && d.agent && d.agent !== existing) {
       fail(`"${d.to}" runs on ${existing}: leave agent out, or start a ${d.agent} session under a new nickname`);
     }
@@ -78,6 +78,10 @@ export function checkDispatches(rt: Runtime, from: SessionRecord, dispatches: Di
     }
     const c = agent && catalog?.[agent];
     if (!c || target?.role === "orchestrator") continue;
+    if (agent === "api" && !c.models.length) {
+      fail("api has no provider set up in Settings: use another agent");
+      continue;
+    }
     const knownModel = (m: string) => c.models.some((x) => x.id === m);
     // With no list for this CLI (its cache missing), only its default can be named, by leaving the attribute out.
     // Checked even when the roster fixes it: a reply that names a wrong value is wrong, whatever runs.
