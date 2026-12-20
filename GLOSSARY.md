@@ -153,6 +153,9 @@ fstack's look at a CLI that has gone silent, which names it quiet, working in ba
 **Skill**:
 A packaged set of instructions a CLI loads on demand. fstack ships some and installs them into a workspace folder.
 
+**Learned skill**:
+A skill an agent drafts from the user's past chats with /learn-my-flow, describing how the user works so an agent can stand in for them.
+
 **Composer**:
 The message box, with menus for fstack's commands and the target CLI's commands and skills.
 

@@ -47,7 +47,7 @@ The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server im
   - `board.ts`, `review.ts`, `team.ts`: the task board, changed files and review, and changes to workers.
   - `checks.ts`: the token budget and checks of the orchestrator's member and dispatch blocks. `failures.ts`: retries and fallbacks. `health.ts`: the hang watch.
   - `retry.ts` and `watch.ts` hold the pure parts of retries and the hang watch.
-- `server/agents/`: `cli.ts` builds each agent's command line and reads its output and model list. `protocol.ts` writes the preambles and parses reply blocks. `skills.ts` installs fstack's skills into a workspace; `commands.ts` lists each CLI's / commands and skills.
+- `server/agents/`: `cli.ts` builds each agent's command line and reads its output and model list. `protocol.ts` writes the preambles and parses reply blocks. `skills.ts` installs fstack's and learned skills into a workspace or the user's home; `learn.ts` gathers past chats for /learn-my-flow; `commands.ts` lists each CLI's / commands and skills.
 - `server/agents/api/` is the `api` agent: `main.ts` runs one turn as its own process, `agent.ts` the request loop and history, `tools.ts` its tools. `providers.ts` keeps the providers in `data/providers.json`.
 
 ## Conventions
