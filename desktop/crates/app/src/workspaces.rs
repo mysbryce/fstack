@@ -1,5 +1,6 @@
 //! The workspace list: the names found in the data folder.
 
+use crate::fonts;
 use crate::thai::breakable;
 use fstack_core::WorkspaceSummary;
 use gpui_kit::component::{ActiveTheme, StyledExt, label::Label, v_flex};
@@ -33,7 +34,13 @@ impl Render for Workspaces {
             .font_family(theme.font_family.clone())
             .text_size(theme.font_size)
             .line_height(relative(1.6))
-            .child(Label::new(HEADING).id("heading").text_xl().font_semibold())
+            .child(
+                Label::new(HEADING)
+                    .id("heading")
+                    .font_family(fonts::sans(20.))
+                    .text_xl()
+                    .font_semibold(),
+            )
             .child(body)
     }
 }

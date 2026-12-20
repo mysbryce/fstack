@@ -2,8 +2,11 @@
 
 GPUI on Windows (DirectWrite) cannot set variation axes, and it falls back only to system fonts, so the page's CSS font
 stack (Google Sans Flex, then Sarabun for Thai) becomes one static family per weight: the variable font cut at that
-weight, with Sarabun's Thai glyphs merged in. The same goes for JetBrains Mono. The sources are the files the page's
-CSS loads (`...-wght-normal.woff2`: only the weight axis varies, the others stay at the font's defaults).
+weight, with Sarabun's Thai glyphs merged in. The same goes for JetBrains Mono.
+
+The page loads Google Sans Flex's `full` files and Chrome sets its optical-size axis (opsz) to the font size, which makes
+12px text about 6% wider than 18px text. GPUI cannot vary an axis per size, so each size the page uses gets its own
+family, `fstack Sans <size>`, cut at that opsz. Keep SIZES in step with `SIZES` in crates/app/src/fonts.rs.
 
     pip install fonttools brotli
     python desktop/tools/fonts.py
@@ -25,11 +28,13 @@ NODE = ROOT / "node_modules"
 OUT = ROOT / "desktop" / "crates" / "app" / "fonts"
 
 WEIGHTS = {400: "Regular", 500: "Medium", 600: "SemiBold"}  # the weights the page uses
+# Font sizes in px the page sets text in (Tailwind text-xs to text-xl and the arbitrary sizes, to the nearest px).
+SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20]
 
 SANS = "fstack Sans"
 MONO = "fstack Mono"
 SARABUN_THAI = NODE / "@fontsource/sarabun/files/sarabun-thai-{w}-normal.woff2"
-GSF = NODE / "@fontsource-variable/google-sans-flex/files/google-sans-flex-{s}-wght-normal.woff2"
+GSF = NODE / "@fontsource-variable/google-sans-flex/files/google-sans-flex-{s}-full-normal.woff2"
 JBM = NODE / "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-{s}-wght-normal.woff2"
 GSF_SUBSETS = ["latin", "latin-ext", "vietnamese", "symbols"]
 JBM_SUBSETS = ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext", "greek"]
@@ -75,11 +80,26 @@ def rename(font: ttLib.TTFont, family: str, weight: int) -> None:
     font["head"].macStyle = 0
 
 
+def drop_thai_locl(font: ttLib.TTFont) -> None:
+    """The merge leaves Sarabun's Thai `locl` (it swaps the space for Sarabun's) on the Thai script. Chrome takes the
+    space from the first font that has it, so the Latin face's space stays and so do the line widths."""
+    table = font["GSUB"].table
+    locl = {i for i, rec in enumerate(table.FeatureList.FeatureRecord) if rec.FeatureTag == "locl"}
+    for rec in table.ScriptList.ScriptRecord:
+        if rec.ScriptTag != "thai":
+            continue
+        for lang in [rec.Script.DefaultLangSys, *(r.LangSys for r in rec.Script.LangSysRecord)]:
+            if lang:
+                lang.FeatureIndex = [i for i in lang.FeatureIndex if i not in locl]
+                lang.FeatureCount = len(lang.FeatureIndex)
+
+
 def build(family: str, sources: list[Path], weight: int, axes: dict[str, float], tmp: Path, out: Path) -> None:
     parts = [instance(src, axes, tmp) for src in sources]
     upem = ttLib.TTFont(parts[0])["head"].unitsPerEm
     parts.append(thai(weight, upem, tmp))
     merged = merge.Merger(merge.Options(drop_tables=["DSIG"])).merge([str(p) for p in parts])
+    drop_thai_locl(merged)
     rename(merged, family, weight)
     merged.save(out)
     print(out.relative_to(ROOT), out.stat().st_size // 1024, "KB")
@@ -95,7 +115,9 @@ def main() -> None:
         tmp = Path(t)
         for w, style in WEIGHTS.items():
             gsf = [Path(str(GSF).format(s=s)) for s in GSF_SUBSETS]
-            build(SANS, gsf, w, {"wght": w}, tmp, OUT / f"fstack-sans-{style}.ttf")
+            for size in SIZES:
+                axes = {"wght": w, "opsz": size, "wdth": 100, "ROND": 0, "slnt": 0}
+                build(f"{SANS} {size}", gsf, w, axes, tmp, OUT / f"fstack-sans-{size}-{style}.ttf")
             jbm = [Path(str(JBM).format(s=s)) for s in JBM_SUBSETS]
             build(MONO, jbm, w, {"wght": w}, tmp, OUT / f"fstack-mono-{style}.ttf")
     for name, src in LICENSES.items():

@@ -1,5 +1,6 @@
 //! A page of text in every family, size and weight the page uses, to check the embedded fonts against the browser.
 
+use fstack_app::fonts;
 use fstack_app::thai::breakable;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::*;
@@ -43,7 +44,7 @@ impl Render for Specimen {
         let theme = cx.theme();
         let wrapped = div()
             .w(px(320.))
-            .font_family(theme.font_family.clone())
+            .font_family(fonts::sans(14.))
             .text_size(px(14.))
             .line_height(relative(1.6))
             .child(breakable(THAI_LONG).into_owned());
@@ -55,12 +56,12 @@ impl Render for Specimen {
             .child(wrapped)
             .children(ROWS.map(|(text, size, weight, mono)| {
                 let family = if mono {
-                    &theme.mono_font_family
+                    theme.mono_font_family.clone()
                 } else {
-                    &theme.font_family
+                    fonts::sans(size)
                 };
                 div()
-                    .font_family(family.clone())
+                    .font_family(family)
                     .font_weight(FontWeight(weight))
                     .text_size(px(size))
                     .line_height(relative(1.6))
