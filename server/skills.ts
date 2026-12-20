@@ -14,6 +14,9 @@ export const SKILL_PATHS: Record<AgentKind, string> = {
   api: ".agents/skills",
 };
 
+/** Left out of a copy: git metadata, and the tests, benchmarks and docker files of a project bundled under vendor/. */
+const SKIP = /(^|[\\/])\.git$|[\\/]vendor[\\/][^\\/]+[\\/](tests|benchmark|docker)$/;
+
 const frontmatter = (file: string) => parseFrontmatter(readFileSync(file, "utf8"));
 
 function bundled(): { name: string; description: string }[] {
@@ -38,6 +41,9 @@ export function installSkill(cwd: string, name: string): { skill: SkillInfo; pat
   const skill = bundled().find((s) => s.name === name);
   if (!skill) return null;
   const paths = [...new Set(Object.values(SKILL_PATHS))].map((dir) => path.join(dir, skill.name));
-  for (const p of paths) cpSync(path.join(SKILLS_DIR, skill.name), path.join(cwd, p), { recursive: true, force: true });
+  for (const p of paths) {
+    const filter = (src: string) => !SKIP.test(src);
+    cpSync(path.join(SKILLS_DIR, skill.name), path.join(cwd, p), { recursive: true, force: true, filter });
+  }
   return { skill: info(cwd, skill), paths };
 }
