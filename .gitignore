@@ -3,3 +3,4 @@ dist
 data
 *.tsbuildinfo
 .claude/
+desktop/target/
