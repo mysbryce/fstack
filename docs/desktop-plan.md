@@ -37,6 +37,8 @@ desktop/
     fonts.py        the page's font files to the static fonts in app/fonts/ (`python desktop/tools/fonts.py`, needs fonttools and brotli)
     snapshot/       the snapshot tool: a view to a PNG, offscreen (`cargo run -p fstack-snapshot -- workspaces out.png --theme dark --data desktop/fixtures/data`); specimen.html is the page's side of the font check
     smoke.ps1       runs the real `fstack.exe` on a hidden Win32 desktop and saves its window as a PNG
+    release.ps1     builds `fstack.exe` and `fgraph.exe` in release mode, zips them with a `.sha256`; `-Publish` uploads both to an existing release
+    update-e2e.ts   an update from one local test release to the next, on a stand-in releases API (`bun desktop/tools/update-e2e.ts <old> <new> <version>`)
 ```
 
 The `fstack` binary also answers the subcommands that the Bun app runs as separate scripts: `fstack fgraph ...` (the command sessions run) and `fstack api-turn ...` (one `api` agent turn as its own process, so stop, the hang watch, retries and usage work as for a CLI).
@@ -136,6 +138,13 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - **Restart.** A queued inbox waits for the next event, as in Bun; running sessions become idle with `note.serverStopped`.
 - **Hang watch.** `sysinfo` has no cumulative CPU time, so `watch.rs` sums each read into seconds.
 - **Parity.** `bun desktop/tools/runtime-diff.ts` runs six scenarios (dispatch round trip, fallback, member stop, no reply, review, user stop) on stand-in CLIs through a scratch Bun server and the Rust runtime, and compares events and saved files without times and ids: all the same. Not covered there: the api agent under the runtime, learn and interrogate, and CPU readings of a real busy tree.
+
+## What Phase 12 found about updates
+
+- **Done so far.** The updater crate and `release.ps1`; the update notice waits for the app shell. `bun desktop/tools/update-e2e.ts` passes all 28 checks on two local release builds: update and restart as the new version, a bad checksum refused with nothing changed, a held `fgraph.exe` rolled back, `.old` files cleaned on the next start, quiet failed checks.
+- **What the notice calls.** One `Updater::new()` per app. `info(locale, runtime.busy())` off the UI thread when the window opens and each day; on Update, `apply(|| runtime.busy())` on a worker thread, showing `updater.phase()`'s `Phase::key()`. On `Ok(applied)`, save and `shutdown()` the runtime, then `applied.restart(args)`, which returns only on failure, with the files put back. Errors show with `err.message(locale)`. The app calls `fstack_updater::cleanup()` once at start, off the UI thread.
+- **The swap.** A running exe can be renamed but not overwritten: both files become `.old`, the new ones take their names, and the next start deletes the `.old` files.
+- **Downloads.** Only from `github.com/mysbryce/fstack/releases/download/`, or the stand-in's own address when `FSTACK_RELEASES_URL` is set. Not tried: an HTTPS download through rustls, an install folder the user cannot write to, other antivirus locks.
 
 ## Working rules for each phase
 
