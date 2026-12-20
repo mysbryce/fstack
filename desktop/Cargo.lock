@@ -2053,6 +2053,24 @@ dependencies = [
 [[package]]
 name = "fstack-runtime"
 version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dirs 7.0.0",
+ "fstack-agents",
+ "fstack-api",
+ "fstack-core",
+ "fstack-folder",
+ "indexmap",
+ "jiff 0.2.46",
+ "regex",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tempfile",
+ "tokio",
+ "uuid",
+ "which",
+]
 
 [[package]]
 name = "fstack-snapshot"
