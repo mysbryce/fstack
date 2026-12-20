@@ -53,6 +53,7 @@ export const api = {
   stop: (id: string, name?: string) => request<void>("POST", `/workspaces/${id}/stop`, { name }),
   resume: (id: string) => request<void>("POST", `/workspaces/${id}/resume`, {}),
   learn: (id: string, to: string, focus: string) => request<void>("POST", `/workspaces/${id}/learn`, { to, focus }),
+  interrogate: (id: string, focus: string) => request<void>("POST", `/workspaces/${id}/interrogate`, { focus }),
   setShared: (id: string, text: string) => request<void>("PUT", `/workspaces/${id}/shared`, { text }),
   editBoard: (id: string, edit: BoardEdit) => request<void>("POST", `/workspaces/${id}/board`, edit),
   usePrimary: (id: string) => request<void>("POST", `/workspaces/${id}/primary`, {}),
