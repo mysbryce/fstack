@@ -151,7 +151,7 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
       body: JSON.stringify(body),
     });
   } catch (err) {
-    throw new Error(`could not reach ${target.baseUrl}: ${causeOf(err)}`);
+    throw new Error(`could not reach ${target.baseUrl}: ${causeOf(err)}`, { cause: err });
   }
   if (!res.ok) {
     const raw = await res.text().catch(() => "");
@@ -159,7 +159,9 @@ async function complete(target: ApiTarget, messages: Message[], tools: Tool[], e
     try {
       const j = JSON.parse(raw);
       msg = j.error?.message ?? (typeof j.error === "string" ? j.error : j.message) ?? raw;
-    } catch {}
+    } catch {
+      // Not JSON: the raw text is the message.
+    }
     const after = res.headers.get("retry-after");
     const text = `HTTP ${res.status} ${res.statusText}: ${String(msg).slice(0, 2000)}${after ? ` (retry-after: ${after})` : ""}`;
     throw Object.assign(new Error(text), { status: res.status });

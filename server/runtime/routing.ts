@@ -97,7 +97,7 @@ export function deliver(rt: Runtime, from: string, d: Dispatch, pinned?: ReviewD
     turn.effort = pinned.effort;
     turn.pin = { agent: pinned.agent, shared: pinned.shared };
   } else if (from === "orchestrator" && target.role === "worker") {
-    const fixed = rt.workspace.roster.find((r) => r.name === target!.name);
+    const fixed = rt.workspace.roster.find((r) => r.name === target.name);
     if (d.model && !fixed?.model) turn.model = d.model;
     if (d.effort && !fixed?.effort) turn.effort = d.effort;
   }

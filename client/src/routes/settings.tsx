@@ -41,7 +41,7 @@ function Segmented<K extends "locale" | "theme" | "textSize">({
               name={name}
               value={o.value}
               checked={value === o.value}
-              onChange={() => setPrefs({ [name]: o.value } as Partial<Prefs>)}
+              onChange={() => setPrefs({ [name]: o.value })}
               className="sr-only"
             />
             {o.label}

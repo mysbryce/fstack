@@ -124,6 +124,7 @@ export function parseDispatches(text: string): Parsed {
   const hidden: string[] = [];
   const blocks = new Set<number>();
   const hide = (s: string) => `\u0000${hidden.push(s) - 1}\u0000`;
+  // eslint-disable-next-line no-control-regex -- NUL marks a masked span: it cannot occur in reply text.
   const unhide = (s: string) => s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => hidden[Number(i)]);
   let masked = "";
   let at = 0;
@@ -257,6 +258,7 @@ export function parseDispatches(text: string): Parsed {
   // Spaces inside a tag (< /shared>, </ plan >) make it unmatched too.
   if (/<\s*\/?\s*shared(?![\w-])/i.test(rest)) errors.push("a <shared> tag has no matching pair");
   if (/<\s*\/?\s*plan(?![\w-])/i.test(rest)) errors.push("a <plan> tag has no matching pair");
+  // eslint-disable-next-line no-control-regex -- the NUL markers of masked spans, as above.
   for (const m of rest.matchAll(/\u0000(\d+)\u0000/g)) {
     const piece = hidden[Number(m[1])];
     // Fenced, or inline code over several lines: a block there is shown, not sent, which is likely not what was meant.
