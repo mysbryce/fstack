@@ -87,25 +87,31 @@ test("translate fills params and keeps unknown placeholders", () => {
   assert.equal(translate("en", "note.stopped"), "Stopped {name}");
 });
 
-test("allowed commands reach claude and agy at the edit level only", () => {
+test("allowed commands and fgraph reach claude and agy; read only gets fgraph's reads alone", () => {
   const spec = { model: "", effort: "", allow: ["npm test", "git status"], resumeId: null, prompt: "hi" };
   const claude = buildCommand({ ...spec, agent: "claude", permission: "edit" }, () => "").args;
   const at = claude.indexOf("--allowedTools");
-  assert.deepEqual(claude.slice(at + 1, at + 5), [
+  assert.deepEqual(claude.slice(at + 1, at + 7), [
     "Bash(npm test:*)",
     "PowerShell(npm test:*)",
     "Bash(git status:*)",
     "PowerShell(git status:*)",
+    "Bash(fgraph:*)",
+    "PowerShell(fgraph:*)",
   ]);
   const agy = buildCommand({ ...spec, agent: "agy", permission: "edit" }, () => "").args;
   assert.deepEqual(JSON.parse(agy[agy.indexOf("--settings") + 1]), {
-    permissions: { allow: ["command(npm test)", "command(git status)"] },
+    permissions: { allow: ["command(npm test)", "command(git status)", "command(fgraph)"] },
   });
-  // Read only stays read only, and full needs no list.
-  for (const permission of ["read", "full"] as const) {
-    assert.ok(!buildCommand({ ...spec, agent: "claude", permission }, () => "").args.includes("--allowedTools"));
-    assert.ok(!buildCommand({ ...spec, agent: "agy", permission }, () => "").args.includes("--settings"));
-  }
+  const read = buildCommand({ ...spec, agent: "claude", permission: "read" }, () => "").args;
+  assert.deepEqual(read.slice(read.indexOf("--allowedTools") + 1, read.indexOf("--allowedTools") + 3), [
+    "Bash(fgraph find:*)",
+    "PowerShell(fgraph find:*)",
+  ]);
+  assert.ok(!read.includes("Bash(npm test:*)"));
+  // Full needs no list.
+  assert.ok(!buildCommand({ ...spec, agent: "claude", permission: "full" }, () => "").args.includes("--allowedTools"));
+  assert.ok(!buildCommand({ ...spec, agent: "agy", permission: "full" }, () => "").args.includes("--settings"));
 });
 
 test("agy's per-effort model lines become one model with the efforts it takes", () => {

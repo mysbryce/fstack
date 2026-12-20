@@ -165,6 +165,25 @@ export interface FolderList {
   truncated: boolean;
 }
 
+/** Lines of one file that a node of the code graph covers. `head` and `tail`: the text of its first and last line, which find it again after lines move. */
+export interface GraphSpan {
+  file: string;
+  from: number;
+  to: number;
+  head: string;
+  tail: string;
+  /** Its first line or its file is gone: what the node says must be checked. */
+  stale?: boolean;
+}
+
+/** A named part of the code in the code graph: what is known about it, the lines it covers, and the nodes it links to. */
+export interface GraphNode {
+  name: string;
+  knowledge: string[];
+  spans: GraphSpan[];
+  links: string[];
+}
+
 export interface FileView {
   path: string;
   size: number;

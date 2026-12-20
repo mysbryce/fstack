@@ -38,7 +38,9 @@ test("file tools stay in the workspace folder below full permission", () => {
 test("each permission level gets its own tools", () => {
   const cwd = tmp();
   const names = (p: "read" | "edit" | "full", allow: string[]) => toolSet(cwd, p, allow).map((t) => t.name);
-  assert.deepEqual(names("read", ["npm test"]), ["read", "grep", "find", "ls"]);
+  assert.deepEqual(names("read", []), ["read", "grep", "find", "ls"]);
+  // Read only gets a shell for commands that only read, such as fgraph find.
+  assert.deepEqual(names("read", ["fgraph find"]), ["read", "grep", "find", "ls", "shell"]);
   assert.deepEqual(names("edit", []), ["read", "write", "edit", "grep", "find", "ls"]);
   assert.deepEqual(names("edit", ["npm test"]), ["read", "write", "edit", "shell", "grep", "find", "ls"]);
   assert.deepEqual(names("full", []), ["read", "write", "edit", "shell", "grep", "find", "ls"]);

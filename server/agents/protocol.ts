@@ -393,6 +393,22 @@ function catalogLines(catalog: Catalog, agents: AgentKind[]) {
   });
 }
 
+/** How a session reads the code graph, and at the edit levels keeps it true. */
+function graphLines(ws: Workspace): string[] {
+  return [
+    "",
+    "Code graph. The folder keeps a map of its code in .fstack/graph: named nodes, each with what it is and does, the file lines it covers and links to related nodes. Look there before you search the tree:",
+    "- fgraph find WORDS lists the nodes that match with their files and lines. fgraph show NODE gives one node whole. fgraph file PATH lists the nodes in a file.",
+    ...(ws.permission === "read"
+      ? []
+      : [
+          '- When you write or change code, keep the graph true, so the next session finds its way without reading everything: fgraph add NODE --file PATH --lines FROM-TO --know "what it is, what it does, what to know before changing it" --link OTHER. Repeat a flag to give more. add merges into the node, and a span replaces the node\'s span in that file. Make one node per part someone would look for: a feature, a module, a flow, an API.',
+          "- fgraph rm NODE --know N, --file PATH or --link OTHER takes off what no longer holds; fgraph rm NODE removes the node.",
+          "- Before you end a turn that changed files, run fgraph check and fix each node it lists.",
+        ]),
+  ];
+}
+
 export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: string): string {
   const roster = ws.roster.length
     ? ws.roster.map(
@@ -468,6 +484,8 @@ export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: s
     "- Each session that may see it gets the latest version at the start of its next turn whenever it changes. You always see it. The user can edit it too.",
     "- To replace it, write <shared>the complete new text</shared> in your reply. Each block replaces the whole document, so keep it short and complete.",
     '- Sessions see it by default. Add shared="no" to a dispatch to hide it from that session from then on, for example for an independent reviewer; shared="yes" shows it again.',
+    ...graphLines(ws),
+    "- Give workers the nodes and lines a task touches, from the graph, so they start in the right place.",
     "",
     "Roster set by the user:",
     ...roster,
@@ -521,6 +539,7 @@ export function workerPreamble(ws: Workspace, name: string, others: string[]): s
     "Write it as plain text, not in a code fence. to is its only attribute, and each session gets at most one block per reply. A malformed block is not delivered and the app tells you why.",
     "Messages start with [from NAME]; [from user] is the person running the workspace and [from app] is a note from the app.",
     "A [shared context] block, when you get one, is the agreed state of the work. Only the orchestrator changes it: if something in it is wrong or missing, tell the orchestrator.",
+    ...graphLines(ws),
     "",
     "---",
   ].join("\n");

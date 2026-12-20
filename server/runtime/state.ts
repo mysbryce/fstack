@@ -24,6 +24,8 @@ import { wake } from "./routing.ts";
 const DATA_DIR = path.resolve(import.meta.dirname, "..", "..", "data");
 export const WS_DIR = path.join(DATA_DIR, "workspaces");
 export const PROMPT_DIR = path.join(DATA_DIR, "prompts");
+/** Commands fstack puts first on its sessions' PATH. */
+export const BIN_DIR = path.join(DATA_DIR, "bin");
 mkdirSync(WS_DIR, { recursive: true });
 mkdirSync(PROMPT_DIR, { recursive: true });
 
