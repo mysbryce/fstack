@@ -159,15 +159,15 @@ impl Shared {
 }
 
 /// `fgraph` for the sessions' PATH: a script for sh and bash, a .cmd for PowerShell and cmd. They run `fgraph.exe` beside
-/// the app: a console program, so a shell waits for it and reads what it prints (the app itself is a window program, and a
-/// shell neither waits for one nor gives it a console). Without that file, as in a debug build, they run the app's own.
-pub fn write_shims(data: &Path) -> io::Result<()> {
+/// the app (`exe`): a console program, so a shell waits for it and reads what it prints (the app itself is a window
+/// program, and a shell neither waits for one nor gives it a console). Without that file, as in a debug build, they run
+/// the app's own `fgraph` subcommand.
+pub fn write_shims(data: &Path, exe: &Path) -> io::Result<()> {
     let dir = bin_dir(data);
     std::fs::create_dir_all(&dir)?;
-    let exe = std::env::current_exe()?;
     let console = exe.with_file_name(if cfg!(windows) { "fgraph.exe" } else { "fgraph" });
     let (program, arg) = if console.exists() {
-        (console, "")
+        (console.as_path(), "")
     } else {
         (exe, " fgraph")
     };
@@ -181,4 +181,39 @@ pub fn write_shims(data: &Path) -> io::Result<()> {
     }
     let program = program.to_string_lossy().replace('%', "%%");
     std::fs::write(dir.join("fgraph.cmd"), format!("@\"{program}\"{arg} %*\r\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fgraph_command_runs_the_console_program_beside_the_app_or_else_the_app() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let app = dir.path().join("it's app.exe");
+        let console = dir.path().join(if cfg!(windows) { "fgraph.exe" } else { "fgraph" });
+
+        write_shims(&data, &app).unwrap();
+        let sh = std::fs::read_to_string(data.join("bin/fgraph")).unwrap();
+        assert!(
+            sh.starts_with("#!/bin/sh\nexec '") && sh.contains("it'\\''s app.exe' fgraph \"$@\""),
+            "{sh}"
+        );
+        let cmd = std::fs::read_to_string(data.join("bin/fgraph.cmd")).unwrap();
+        assert!(cmd.ends_with("app.exe\" fgraph %*\r\n"), "{cmd}");
+
+        std::fs::write(&console, "").unwrap();
+        write_shims(&data, &app).unwrap();
+        let sh = std::fs::read_to_string(data.join("bin/fgraph")).unwrap();
+        assert!(
+            sh.contains(&format!("fgraph{} \"$@\"", if cfg!(windows) { ".exe'" } else { "'" })),
+            "{sh}"
+        );
+        let cmd = std::fs::read_to_string(data.join("bin/fgraph.cmd")).unwrap();
+        assert!(
+            cmd.ends_with(&format!("{}\" %*\r\n", console.file_name().unwrap().to_string_lossy())),
+            "{cmd}"
+        );
+    }
 }
