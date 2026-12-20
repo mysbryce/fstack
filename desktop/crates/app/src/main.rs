@@ -1,6 +1,16 @@
 // A release build is a window app with no console; a debug build keeps it for logs.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-fn main() {
-    fstack_app::run();
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        // The command sessions run to read and keep the code graph.
+        Some("fgraph") => fstack_folder::fgraph::main(&args[1..]),
+        _ => {
+            fstack_app::run();
+            ExitCode::SUCCESS
+        }
+    }
 }
