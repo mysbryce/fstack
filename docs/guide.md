@@ -279,7 +279,7 @@ The network button in the Files tab opens the graph in a tab: drag to move, scro
 
 ### Alerts
 
-When something needs you while the tab is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the tab title counts it, like `(2) my workspace · fstack`. Each failure alerts, also one that happened while the page was disconnected. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the tab clears the count and closes the desktop notifications. Desktop notifications are off until you turn them on in Display, which is when the browser asks for permission. They carry only the workspace name and the reason, never message text.
+When something needs you while the tab is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the tab title counts it, like `(2) my workspace · fstack`. Each failure alerts, also one that happened while the page was disconnected. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the tab clears the count and closes the desktop notifications. Desktop notifications are off until you turn them on in General, which is when the browser asks for permission. They carry only the workspace name and the reason, never message text.
 
 ## Composer
 
@@ -333,7 +333,7 @@ The command needs the edit or full permission, since the session writes the skil
 
 The Settings button at the bottom of the sidebar opens a page of its own (`/settings/general`) with three tabs:
 
-- **General**: language and desktop alerts.
+- **General**: language, desktop alerts and the check for updates.
 - **Appearance**: theme and text size.
 - **Providers**: the model providers the api agent can use (see API agent). These are stored on the server.
 - **New workspaces**: what a new workspace starts with: the main AI, the allowed CLIs, permission level, token budget, most workers and review. The create form starts from these and can still change them; existing workspaces stay as they are.
@@ -341,6 +341,52 @@ The Settings button at the bottom of the sidebar opens a page of its own (`/sett
 The other tabs are stored in the browser.
 
 All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.ts` picks one. To add a language, copy `locales/en.ts` and translate it, then in `i18n.ts` add its code to `LOCALES`, a name to `LOCALE_NAMES`, a tag to `LOCALE_TAGS`, and the dictionary to `messages`. Each dictionary is typed by the keys of `th.ts`: the type check fails until every key is translated. The server stores system notices as keys, so old history shows in whatever language is selected.
+
+## Updates
+
+fstack looks for a newer release on GitHub. The page asks the server when it opens and then every 24 hours while it stays open. The server asks `api.github.com` (`GET /repos/mysbryce/fstack/releases/latest`, with `Accept: application/vnd.github+json` and `User-Agent: fstack`, nothing about you) and keeps the answer for an hour, so any number of pages cost one request an hour. A release that does not exist yet (404) or a check that fails gives no notice: a failure is one line in the server log, and the server does not ask again before the hour is up.
+
+"Check for updates" in Settings, General turns the check off. It is on by default. With it off the page never calls `/api/update`, so fstack makes no network call of its own.
+
+The release's tag, `v0.2.0` without its `v`, is compared as semver with `version` in `package.json`. When it is newer, a slim bar at the top of every page says "fstack 0.2.0 is out", with:
+
+- **What's new**: the release notes, as Markdown, in a dialog.
+- **Update**: updates this copy and restarts the server (below). When it cannot, the bar shows the reason instead of the button.
+- A close button. The closed version is kept in the browser's preferences: the bar stays away for that version and comes back for the next.
+
+`GET /api/update` returns `current`, `latest`, `available`, `notes`, `url`, `canUpdate`, `reason` (in the page's language) and `phase` (the step an update is on, or null).
+
+### Updating
+
+`POST /api/update` goes through the same local-only guard as every other POST. It refuses, with the reason as the error, when:
+
+- fstack is not a git clone: its folder is not the top of a git repository, or the repository has no `origin`;
+- the working tree has changes, anything `git status --porcelain` lists;
+- HEAD is not an ancestor of the release's tag, that is, the copy has commits the release does not have. The tag is only known after step 1, so this refusal comes after the fetch;
+- any session in any workspace is running a turn. Stop them first.
+
+Otherwise it runs, in order:
+
+1. `git fetch --tags origin`
+2. a fast-forward to the tag: `git merge --ff-only` on a branch, `git checkout --detach` on a detached HEAD
+3. `git submodule update --init --recursive`
+4. `bun install`
+
+If step 2, 3 or 4 fails, fstack goes back to the commit it started from with `git reset --hard` (safe: the tree was clean), runs `git submodule update --init --recursive` again, runs `bun install` again if that was the step that failed, and answers with the error, the last lines of the failing command's output. If going back fails too, the error says so and names the commands to run by hand. Nothing is changed by a failed step 1.
+
+Then it restarts. It writes every workspace's saved state, starts the same server again (the same `bun`, flags, script, arguments, folder, environment and so the same `PORT`) as a detached process with no console window, and exits. At start the server retries its port for about 15 seconds, so the new one waits for the old one to let go of it. A session's saved state is what the new server loads, as after any stop.
+
+The page covers the screen with the steps while this runs and cannot be closed. Once the server answers again with the new version, the page reloads. If it has not answered in two minutes, the dialog says so and the server has to be started by hand (`bun start`). A release that breaks the server on start cannot be rolled back by the updater, which has already gone: `git checkout <old tag>` and `bun install` bring the old version back.
+
+On Windows, checked with Bun 1.5: the restarted server survives the old one's exit and opens no window; and git and `bun install` can replace files while the server runs, under `client/` too, also with `bun run dev` watching them and a native `.node` file loaded. Only renaming `client/` or `client/src` yourself is refused (Access denied) while `bun run dev` runs. `bun start` holds none of this.
+
+### Cutting a release
+
+The version users run is the `version` in `package.json` at the tag, so it must equal the tag.
+
+1. Set `version` in `package.json` to the new number, commit it, and push.
+2. Tag that commit `vX.Y.Z` (semver, with the `v`) and push the tag: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+3. Publish the release for the tag, with notes written as Markdown: `gh release create vX.Y.Z --title "fstack X.Y.Z" --notes-file notes.md`. A draft or a pre-release is not the "latest release" GitHub reports, so it reaches no one.
 
 ## Permissions
 
