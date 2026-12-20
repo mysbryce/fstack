@@ -66,7 +66,7 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - [x] **3. Agents.** `cli.ts` (command lines for each CLI and permission level, reading each CLI's streamed output, model lists), `commands.ts`, `skills.ts` (fstack's skills ship with the app), `learn.ts`. _Done when_ command lines and parsed outputs match goldens recorded from real runs of all three CLIs.
 - [x] **4. Folder.** Files and paths (with the same refusals of paths that lead out), git, changes and the baseline, the code graph and `fstack fgraph`, the language-server client. _Done when_ the ported tests pass and `fstack fgraph` answers as the Bun one does on this repository.
 - [ ] **5. Runtime.** Workspaces, sessions, inboxes and routing, turns, the board, review, team changes, the token budget, block checks, retries, fallbacks and rests, the hang watch (CPU per process tree via `sysinfo`), handoff notes, and the `StreamEvent` stream. _Done when_ stand-in-CLI tests cover a dispatch round trip, review, a retry and a fallback, a stop, a stuck worker, and a restart that reloads a workspace mid-queue.
-- [ ] **6. The api agent.** Providers in `providers.json`, the OpenAI-compatible streaming loop, effort levels, its tools, `fstack api-turn`. _Done when_ a turn against a local stand-in OpenAI-compatible server runs tool calls and streams the reply, and the ported tests pass.
+- [x] **6. The api agent.** Providers in `providers.json`, the OpenAI-compatible streaming loop, effort levels, its tools, `fstack api-turn`. _Done when_ a turn against a local stand-in OpenAI-compatible server runs tool calls and streams the reply, and the ported tests pass.
 - [ ] **7. App shell.** The frame, workspace list, create, edit and delete, Settings (workspace form, providers, Display: theme, text size, language, alerts), switching language at run time. _Done when_ each screen matches the page side by side (method 4), both themes, both languages.
 - [ ] **8. Feed and composer.** Feed entries, report cards, the review card, markdown, the usage table, shared context. The composer with the `/` and `$` menus, attachments, fstack's own commands. _Done when_ a real workspace's history matches the page side by side, and every composer command works.
 - [ ] **9. Right rail.** Sessions and the team, the task board, the file explorer, changes, git with its dialogs. _Done when_ every action in the guide's rail sections works and each panel matches the page side by side.
@@ -119,6 +119,14 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - **Language servers.** The TypeScript server is found by walking up from the binary to `node_modules/@typescript/...`; the others on PATH. Phase 10 decides how to ship them.
 - **Known limits.** Message and `text()` limits count chars, not UTF-16 units; the baseline does not reorder integer-like keys as JavaScript does; per-key gate locks in `changes` are never dropped.
 - **Goldens.** `desktop/tools/folder.ts` writes `desktop/fixtures/folder/`, which depends on the local git's output format. `bun desktop/tools/fgraph-diff.ts` runs 128 queries through both fgraphs on copies of this repository: no difference.
+
+## What Phase 6 found about the api agent
+
+- **Launch.** `fstack api-turn` reads the turn JSON on stdin (`model, effort, permission, allow, resumeId, prompt`) and writes the same event lines as `server/agents/api/main.ts`; the agents parser can read them as `fstack_api::Event`. It inherits `FSTACK_DATA`, finds its own provider, and exits 0 even when the turn failed (1 only for unreadable stdin). The runtime kills its tree on stop.
+- **Providers.** `list_providers`, `add_provider`, `update_provider`, `delete_provider`, `api_catalog` and `parse_provider` take the data folder and read the file on every call, so the app takes its own lock around edits. `parse_provider` errors carry a locale key and params. "No provider" is `api_catalog(data)?.models.is_empty()`.
+- **HTTP.** `reqwest` on rustls with the OS root certificates, async on a current-thread tokio runtime. Never tried against a real HTTPS provider, HTTP/2 or a proxy.
+- **Tools.** `grep` uses the `regex` crate: no lookaround or backreferences, and `\d`/`\w` are Unicode; its description still says JavaScript syntax so requests stay byte-equal. `prompt.rs` has a private `frontmatter` copy marked `shortcut`: swap in the agents crate's.
+- **Parity.** `bun desktop/tools/api-compare.ts` runs 9 scripted turns through both agents against a Bun stand-in that splits the stream mid-character: events, requests, history and files are identical.
 
 ## Working rules for each phase
 
