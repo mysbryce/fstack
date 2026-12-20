@@ -264,7 +264,7 @@ When something needs you while the tab is in the background (the team finished, 
 
 Type `/` at the start of a message for commands:
 
-- fstack's own: `/stop` (this session), `/stop-all`, `/resume`, `/goal text`, `/task @owner title`. These run in the app and send nothing to a CLI.
+- fstack's own: `/stop` (this session), `/stop-all`, `/resume`, `/goal text`, `/task @owner title`, `/learn-my-flow [focus]` (see [Learned skills](#learned-skills)). These run in the app and send nothing to a CLI as you typed it.
 - The target session's CLI: for `claude`, its project, user and plugin commands and skills, plus the built-in commands it reported on its last turn in that folder; for `agy`, its skills. A message that starts with `/name` goes to `claude` or `agy` exactly as typed, so the CLI expands it, also as the first message of a session (the role instructions then go with the next message). `codex exec` does not run slash commands, so codex gets none here. agy takes a slash command only inline, so one over 24,000 characters is refused when you send it, and nothing runs.
 
 A CLI command with the same name as one of fstack's (a project `/task`, say) is listed under the CLI too: picking it from the menu, or pressing Enter while it is highlighted, sends that message to the CLI. Typed by hand and sent without the menu, the name runs fstack's command. A slash command is for the CLI the menu showed: if the session switched CLI before you sent it, the send is refused, and if it switches before the turn starts (a fallback ending), the command is dropped with a note instead of reaching the other CLI as text.
@@ -297,6 +297,16 @@ api has no slash commands, and images attached to a message do not reach it. Its
 - `audier` turns speech in an audio or video file into a timestamped transcript, or subtitles, with Whisper models through faster-whisper, and maps where the sound is silent, quiet or loud. It runs `large-v3-turbo` on an NVIDIA GPU and `small` on a CPU.
 
 vidder and audier are Python scripts run with `uv run`, which installs what each needs on first use; the models download once to the Hugging Face cache. Nothing leaves the machine. A session runs them only with Full permission, or with `uv run` in the workspace's allowed commands. audier's faster-whisper is bundled as a git submodule in `skills/audier/vendor/`, so clone fstack with `--recursive` or run `git submodule update --init`. An install copies a skill without git metadata or a bundled project's tests, benchmarks and docker files.
+
+### Learned skills
+
+`/learn-my-flow` turns your past chats into skills, so an agent can work the way you do and decide as you would where it can. Anything typed after it (say, `/learn-my-flow how I review`) goes along as a focus.
+
+1. fstack gathers what you typed to coding agents on this machine, newest conversation first: every fstack workspace's messages, Claude Code's transcripts (`~/.claude/projects/`) and Codex's sessions (`~/.codex/sessions/`), from every project. Each message keeps the last 300 characters of the reply it answered, and your answers to an agent's multiple-choice questions count as messages. Conversations a program ran (`claude -p` and `codex exec`, which is how fstack runs both), Codex subagent threads, harness notes and compaction summaries are left out. agy keeps its history in a binary format and is left out. A message keeps its first 2,000 characters, a conversation its newest 12,000 and the whole history 150,000; API keys of common shapes (`sk-`, `ghp_`, `AKIA`, `xox`, `AIza`) are masked.
+2. It writes that to `.fstack/learned/history.md` in the workspace folder, with a `.gitignore` of `*` there, and sends the session you typed to a message from the app asking it to draft skills from it in `.fstack/learned/<name>/SKILL.md`: `my-flow` for every task (how you scope, check, ship and want replies, and a "Deciding for them" section of the choices you make again and again), plus one skill per kind of work with habits of its own, each with a description of when it applies.
+3. The drafts show up under Skills in the workspace's settings, marked Learned, beside fstack's own. Read them, edit them if you like, then install each into this workspace, or for every project: that copies it into `~/.claude/skills/`, `~/.agents/skills/` (codex) and `~/.gemini/config/skills/` (agy), which those CLIs read in any folder, inside fstack or not.
+
+The command needs the edit or full permission, since the session writes the skills. The history is read by that session's CLI, so it goes to the model provider behind it, like any file a session reads; nothing else leaves the machine. A learned skill with the same name as one of fstack's is hidden behind it. Limits: the api agent reads only the workspace's `.agents/skills/`, so a skill installed for every project does not reach it; and gathering reads the newest transcripts in full, which takes a few seconds.
 
 ## Settings and languages
 
