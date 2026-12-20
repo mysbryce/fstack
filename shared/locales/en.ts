@@ -98,6 +98,9 @@ export const en: Record<keyof typeof th, string> = {
   "err.slashTooLong":
     "agy takes a slash command of at most {max} characters. Shorten it, or send it without the leading /.",
   "err.attachOutside": "The .fstack/attachments folder leads outside the workspace folder, so the file was not saved.",
+  "err.learnOutside": "The .fstack/learned folder leads outside the workspace folder, so the history was not saved.",
+  "err.learnReadOnly":
+    "/learn-my-flow needs the edit or full permission: the session writes the skills into the folder.",
   "err.mixedCli": "This message has commands or skills for two CLIs. One message goes to one CLI: remove one of them.",
   "err.agentChanged":
     "{name} now runs on {agent}. This command belongs to the CLI it used before: open the menu and pick again.",
@@ -327,6 +330,7 @@ export const en: Record<keyof typeof th, string> = {
   "cmd.goal": "Set the board goal: /goal text",
   "cmd.task": "Add a task: /task @name title",
   "cmd.taskUsage": "Use: /task @name what to do",
+  "cmd.learn-my-flow": "Learn how you work from your past chats and draft skills: /learn-my-flow [focus]",
   "cmd.source.project": "Project",
   "cmd.source.user": "User",
   "cmd.source.plugin": "Plugin",
@@ -494,12 +498,15 @@ export const en: Record<keyof typeof th, string> = {
 
   "skills.title": "Skills",
   "skills.hint":
-    "Skills that ship with fstack. Installing copies them into this workspace's folder so claude, codex and agy working there can use them.",
+    "Skills that ship with fstack, and the ones /learn-my-flow drafted here. Installing copies one into this workspace's folder so claude, codex and agy working there can use it; for every project copies it into your home folder's skill folders, which they read in any project.",
   "skills.install": "Install",
   "skills.reinstall": "Reinstall",
   "skills.installed": "Installed",
   "skills.partial": "Partly installed",
   "skills.none": "No skills ship with fstack yet.",
+  "skills.learned": "Learned",
+  "skills.everywhere": "Every project",
+  "skills.installEverywhere": "For every project",
 
   "md.copy": "Copy",
   "md.copied": "Copied",

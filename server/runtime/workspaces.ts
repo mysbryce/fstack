@@ -3,6 +3,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import type { AgentKind, StreamEvent, Workspace, WorkspaceConfig, WorkspaceState } from "../../shared/types.ts";
 import { AGY_ARG_LIMIT } from "../agents/cli.ts";
+import { gatherHistory, learnPrompt, writeHistory } from "../agents/learn.ts";
 import { FOREVER } from "./retry.ts";
 import { checkBudget, overBudget } from "./checks.ts";
 import { enqueue, isSlash, pumpAll } from "./routing.ts";
@@ -127,6 +128,25 @@ export function sendUserMessage(
   if (s.rests?.length && s.rests.every((r) => r.until >= FOREVER)) s.rests = [];
   // Bound to this CLI: a fallback switch before the turn starts drops it instead of sending it to another as text.
   enqueue(rt, s, "user", text, tied ? { forAgent: s.agent } : {});
+  pumpAll(rt);
+  return "ok";
+}
+
+/** /learn-my-flow: gathers what the user typed to agents into the folder and asks session `to` to draft skills from it. */
+export async function learnMyFlow(
+  rt: Runtime,
+  to: string,
+  focus: string,
+): Promise<"ok" | "noSession" | "readOnly" | "outside"> {
+  const s = rt.sessions.find((x) => x.name === to);
+  if (!s) return "noSession";
+  // The session writes the skills into the folder.
+  if (rt.workspace.permission === "read") return "readOnly";
+  const all = [...runtimes.values()].map((r) => ({ name: r.workspace.name, cwd: r.workspace.cwd, log: r.log }));
+  if (!writeHistory(rt.workspace.cwd, await gatherHistory(all))) return "outside";
+  rt.autoTurns = 0;
+  if (rt.paused) setPaused(rt, false);
+  enqueue(rt, s, "app", learnPrompt(focus));
   pumpAll(rt);
   return "ok";
 }
