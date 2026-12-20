@@ -28,7 +28,7 @@ client/            the page: React, which Bun bundles from index.html when the s
 server/            Bun: `bun server/main.ts` runs the TypeScript as it is
   agents/          talking to each agent: command lines, output, reply blocks, skills, / commands
     api/           the api agent and its providers
-  folder/          reading the workspace folder: files, git, changes, the code graph and its fgraph command
+  folder/          reading the workspace folder: files, git, changes, the code graph and its fgraph command, language servers
   runtime/         workspaces and their sessions
 shared/            types and UI text that both the page and the server import
   locales/         one file per language

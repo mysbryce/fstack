@@ -209,7 +209,27 @@ Right-click a file or folder (or press the menu key) to put its path in the mess
 
 The middle of the page holds tabs, as in a code editor: one for each workspace you open and one for each file you open from it. They stay open across reloads. The cross or a middle click closes a tab; a dot in place of the cross marks a file with unsaved edits, and closing it asks first, as does leaving the page.
 
-A file tab shows images as they are and binary files as a note. A text file opens in fstack's own editor: line numbers, highlighting by extension, Tab and Shift+Tab to indent or outdent the lines a selection touches (in the file's own indent), a new line keeping the indent of the one above, and completion from the words already in the file (arrows to move, Enter or Tab to take one, Escape to close). Ctrl+S or Save writes the file. Lines keep the file's line endings. Escape then Tab moves focus out of the editor.
+A file tab shows images as they are and binary files as a note. A text file opens in fstack's own editor: line numbers, highlighting by extension, Tab and Shift+Tab to indent or outdent the lines a selection touches (in the file's own indent), a new line keeping the indent of the one above, and completion (arrows to move, Enter or Tab to take one, Escape to close). Ctrl+S or Save writes the file. Lines keep the file's line endings. Escape then Tab moves focus out of the editor.
+
+Completion comes from the language server for the file's kind, the program a code editor asks for what is valid at the caret: the members of a value after `.`, `::` or `->`, the names in scope as you type a word, with an icon for each kind (function, variable, type, module, keyword). Ctrl+Space opens it anywhere. The server reads the editor's text, saved or not, and the rest of the folder from disk.
+
+| Files                                       | Language server                                      |
+| ------------------------------------------- | ---------------------------------------------------- |
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` ... | TypeScript 7's own (`tsc --lsp`), comes with fstack  |
+| `.py` `.pyi`                                | pyright, comes with fstack                           |
+| `.rs`                                       | rust-analyzer (`rustup component add rust-analyzer`) |
+| `.go`                                       | gopls                                                |
+| `.c` `.h` `.cpp` `.hpp` ...                 | clangd                                               |
+| `.java`                                     | jdtls                                                |
+| `.cs`                                       | csharp-ls                                            |
+| `.kt`                                       | kotlin-language-server                               |
+| `.swift`                                    | sourcekit-lsp                                        |
+| `.dart`                                     | dart language-server                                 |
+| `.lua`                                      | lua-language-server                                  |
+| `.php`                                      | intelephense                                         |
+| `.rb`                                       | solargraph                                           |
+
+fstack runs one server per workspace folder and kind of file, started when an editor first takes focus and stopped after 10 idle minutes, so later completions come from memory: TypeScript answers in a few milliseconds. While a word grows, its menu is filtered from the last answer without asking again. A kind of file with no server installed completes from the words already in the file. A server installed while fstack runs is used after fstack restarts.
 
 A save goes through only if the file is as it was when the edits began. If an agent or another program changed it since, the tab says so and offers to save over it or to drop the edits. Files over 300 KB, or not UTF-8 text, open read only.
 
