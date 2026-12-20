@@ -1,0 +1,167 @@
+//! `components/ui/button.tsx`: the page's button variants and sizes.
+
+use super::{Size, Tw, Ui};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Variant {
+    Default,
+    Outline,
+    Ghost,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BtnSize {
+    Default,
+    Sm,
+    Icon,
+    IconSm,
+}
+
+type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+/// A shadcn `Button`. Children are its label and icons, laid out as the page's inline-flex.
+#[derive(IntoElement)]
+pub struct Button {
+    id: ElementId,
+    ui: Ui,
+    variant: Variant,
+    size: BtnSize,
+    pill: bool,
+    full: bool,
+    start: bool,
+    disabled: bool,
+    on_click: Option<Click>,
+    children: Vec<AnyElement>,
+}
+
+impl Button {
+    pub fn new(id: impl Into<ElementId>, ui: &Ui) -> Self {
+        Button {
+            id: id.into(),
+            ui: ui.clone(),
+            variant: Variant::Default,
+            size: BtnSize::Default,
+            pill: false,
+            full: false,
+            start: false,
+            disabled: false,
+            on_click: None,
+            children: Vec::new(),
+        }
+    }
+
+    pub fn variant(mut self, variant: Variant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    pub fn size(mut self, size: BtnSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// `rounded-full`.
+    pub fn pill(mut self) -> Self {
+        self.pill = true;
+        self
+    }
+
+    /// `w-full justify-start`.
+    pub fn block_start(mut self) -> Self {
+        self.full = true;
+        self.start = true;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Box::new(f));
+        self
+    }
+}
+
+impl ParentElement for Button {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Button {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let ui = &self.ui;
+        let tk = ui.tk;
+        let (h, gap, px_, text, rounded) = match self.size {
+            BtnSize::Default => (2., 0.375, 0.625, Size::Sm, ui.radius(1.)),
+            BtnSize::Sm => (1.75, 0.25, 0.625, Size::Rem(0.8), ui.radius(0.8).min(px(12.))),
+            BtnSize::Icon => (2., 0., 0., Size::Sm, ui.radius(1.)),
+            BtnSize::IconSm => (1.75, 0., 0., Size::Sm, ui.radius(0.8).min(px(12.))),
+        };
+        let square = matches!(self.size, BtnSize::Icon | BtnSize::IconSm);
+        let (bg, fg, border, hover_bg) = match self.variant {
+            Variant::Default => (
+                tk.primary,
+                tk.primary_foreground,
+                transparent_black(),
+                tk.primary.opacity(0.8),
+            ),
+            Variant::Outline => (
+                if tk.dark { tk.input.opacity(0.3) } else { tk.background },
+                tk.foreground,
+                if tk.dark { tk.input } else { tk.border },
+                if tk.dark { tk.input.opacity(0.5) } else { tk.muted },
+            ),
+            Variant::Ghost => (
+                transparent_black(),
+                tk.foreground,
+                transparent_black(),
+                if tk.dark { tk.muted.opacity(0.5) } else { tk.muted },
+            ),
+        };
+        // Muted text on a ghost or outline button is the caller's: `text_color` on the parent wins over `fg`.
+        let focus = window.use_keyed_state((self.id.clone(), "focus"), cx, |_, cx| cx.focus_handle());
+        let focus = focus.read(cx).clone();
+        let on_click = self.on_click;
+        let disabled = self.disabled;
+        let ring = tk.ring;
+        let radius = if self.pill { px(9999.) } else { rounded };
+        // `focus-visible`: the ring of a button shows for the keyboard, not for a click.
+        let focused = !disabled && focus.is_focused(window) && window.last_input_was_keyboard();
+        div()
+            .id(self.id)
+            .track_focus(&focus)
+            .tab_stop(!disabled)
+            .relative()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .when(!self.start, |d| d.justify_center())
+            .when(self.full, |d| d.w_full())
+            .h(ui.r(h))
+            .when(square, |d| d.w(ui.r(h)))
+            .gap(ui.r(gap))
+            .px(ui.r(px_))
+            .rounded(radius)
+            .border_1()
+            .border_color(if focused { ring } else { border })
+            .bg(bg)
+            .text_color(fg)
+            .text(ui, text)
+            .medium()
+            .whitespace_nowrap()
+            .when(disabled, |d| d.opacity(0.5))
+            .when(!disabled, |d| {
+                d.cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg))
+                    .active(|s| s.top(px(1.)))
+                    .when_some(on_click, |d, f| d.on_click(f))
+            })
+            .children(focused.then(|| super::focus_ring(ui, radius)))
+            .children(self.children)
+    }
+}

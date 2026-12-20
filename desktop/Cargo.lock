@@ -2023,6 +2023,7 @@ dependencies = [
 name = "fstack-app"
 version = "0.1.0"
 dependencies = [
+ "fstack-agents",
  "fstack-api",
  "fstack-core",
  "fstack-folder",
@@ -2031,6 +2032,9 @@ dependencies = [
  "icu_segmenter",
  "serde",
  "serde_json",
+ "sys-locale",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]
