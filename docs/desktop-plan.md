@@ -64,7 +64,7 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - [x] **1. Core.** Every type that is saved to disk or crosses the server-page line, with serde matching the TypeScript names and optional fields. Locales: a tool writes `shared/locales/*.ts` to JSON that `core` embeds, so the TypeScript files stay the one source until the Bun app goes. The data folder, atomic saves, the debounced save. _Done when_ every file in `data/` round-trips unchanged (same JSON after load and save), and every locale key resolves in both languages.
 - [x] **2. Protocol.** `server/agents/protocol.ts` and its tests: preambles, the team, shared and board blocks, reply block parsing, block format checks, reports, the messages to the orchestrator. _Done when_ golden outputs match for every exported function.
 - [x] **3. Agents.** `cli.ts` (command lines for each CLI and permission level, reading each CLI's streamed output, model lists), `commands.ts`, `skills.ts` (fstack's skills ship with the app), `learn.ts`. _Done when_ command lines and parsed outputs match goldens recorded from real runs of all three CLIs.
-- [ ] **4. Folder.** Files and paths (with the same refusals of paths that lead out), git, changes and the baseline, the code graph and `fstack fgraph`, the language-server client. _Done when_ the ported tests pass and `fstack fgraph` answers as the Bun one does on this repository.
+- [x] **4. Folder.** Files and paths (with the same refusals of paths that lead out), git, changes and the baseline, the code graph and `fstack fgraph`, the language-server client. _Done when_ the ported tests pass and `fstack fgraph` answers as the Bun one does on this repository.
 - [ ] **5. Runtime.** Workspaces, sessions, inboxes and routing, turns, the board, review, team changes, the token budget, block checks, retries, fallbacks and rests, the hang watch (CPU per process tree via `sysinfo`), handoff notes, and the `StreamEvent` stream. _Done when_ stand-in-CLI tests cover a dispatch round trip, review, a retry and a fallback, a stop, a stuck worker, and a restart that reloads a workspace mid-queue.
 - [ ] **6. The api agent.** Providers in `providers.json`, the OpenAI-compatible streaming loop, effort levels, its tools, `fstack api-turn`. _Done when_ a turn against a local stand-in OpenAI-compatible server runs tool calls and streams the reply, and the ported tests pass.
 - [ ] **7. App shell.** The frame, workspace list, create, edit and delete, Settings (workspace form, providers, Display: theme, text size, language, alerts), switching language at run time. _Done when_ each screen matches the page side by side (method 4), both themes, both languages.
@@ -109,6 +109,16 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - **/ commands.** The parser hands claude's listed names over as `TurnEvent::Commands` (the TypeScript now does the same through a `commands` handler); the runtime passes them to `remember_commands`.
 - **Folder helpers.** `learn.rs` keeps private copies of `within` and `write_ignored`, marked `shortcut`: swap in the folder crate's.
 - **Goldens.** Command lines (269 cases), streams (real turns of claude, codex and agy, scrubbed, plus hand-made ones), / commands, skills and learn, written by Bun scripts in `desktop/tools/`.
+
+## What Phase 4 found about the folder
+
+- **Async.** The folder crate runs on tokio: `list_dir`, `current`, `track`, `list_changes`, the git ops and `complete` are async. `track` takes an `FnOnce() -> Vec<String>`, `list_changes` an `FnOnce() -> Attribution`, `parse_op` a `serde_json::Value`. `GitError { key, params }` translates through `fstack_core::translate`.
+- **Hidden processes.** `exec::command()` builds a command with `CREATE_NO_WINDOW`: reuse it for every child. Call `lsp::stop_servers()` on quit, or language servers keep running.
+- **fgraph in a release build.** The release binary is a GUI-subsystem app, so `fstack fgraph` run from a session's shim may print nothing. Phase 5 needs a console-subsystem `fgraph` binary or `AttachConsole`; the shim sets `FSTACK_CWD` as `turn.ts` does.
+- **Paths.** Rust refuses `.GIT/config` on Windows and links into `.git`, which the TypeScript `within` lets through.
+- **Language servers.** The TypeScript server is found by walking up from the binary to `node_modules/@typescript/...`; the others on PATH. Phase 10 decides how to ship them.
+- **Known limits.** Message and `text()` limits count chars, not UTF-16 units; the baseline does not reorder integer-like keys as JavaScript does; per-key gate locks in `changes` are never dropped.
+- **Goldens.** `desktop/tools/folder.ts` writes `desktop/fixtures/folder/`, which depends on the local git's output format. `bun desktop/tools/fgraph-diff.ts` runs 128 queries through both fgraphs on copies of this repository: no difference.
 
 ## Working rules for each phase
 
