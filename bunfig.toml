@@ -5,7 +5,7 @@
 plugins = ["bun-plugin-tailwind"]
 
 [test]
-root = "server"
+root = "."
 
 [lint]
 typeAware = true
