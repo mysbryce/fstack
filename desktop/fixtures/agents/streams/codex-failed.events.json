@@ -1,0 +1,7 @@
+{ "agent": "codex", "events": [
+ {"sessionId":"t-2"},
+ {"append":"Half done.\n\n"},
+ {"done":{"text":"Half done.","error":"You've hit your usage limit. Try again in 2 hours."}},
+ {"done":{"text":"Half done.","error":"turn failed"}}
+]
+}

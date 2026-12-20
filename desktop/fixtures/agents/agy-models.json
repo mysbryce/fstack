@@ -1,0 +1,148 @@
+[
+ {
+  "stdout": "gemini-4-neon-high\tGemini Neon (High)\ngemini-4-neon-xhigh\tGemini Neon (XHigh)\ngemini-4-neon-medium\tGemini Neon (Medium)\ngemini-4-neon-low\tGemini Neon (Low)\ngemini-4-carbon-medium\tGemini Carbon (Medium)\ngemini-4-carbon-high\tGemini Carbon (High)\ngemini-4-carbon-low\tGemini Carbon (Low)\ngemini-helium-high\tGemini Helium (High)\ngemini-helium-xhigh\tGemini Helium (XHigh)\ngemini-helium-medium\tGemini Helium (Medium)\ngemini-helium-low\tGemini Helium (Low)\ngemini-4-hydrogen-high\tGemini Hydrogen (High)\ngemini-4-hydrogen-xhigh\tGemini Hydrogen (XHigh)\ngemini-4-hydrogen-medium\tGemini Hydrogen (Medium)\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)\ngemini-pro-orchestrator-neon\tOrchestrator (Neon)\ngemini-pro-orchestrator\tOrchestrator (Carbon)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\nclaude-opus-5-5-medium\tClaude Opus 5.5 (Medium)\nclaude-opus-5-5-high\tClaude Opus 5.5 (High)\nclaude-sonnet-5-5-low\tClaude Sonnet 5.5 (Low)\nclaude-sonnet-5-5-medium\tClaude Sonnet 5.5 (Medium)\nclaude-sonnet-5-5-high\tClaude Sonnet 5.5 (High)\n",
+  "catalog": {
+   "models": [
+    {
+     "id": "gemini-4-neon",
+     "label": "Gemini Neon",
+     "efforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+     ]
+    },
+    {
+     "id": "gemini-4-carbon",
+     "label": "Gemini Carbon",
+     "efforts": [
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "id": "gemini-helium",
+     "label": "Gemini Helium",
+     "efforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+     ]
+    },
+    {
+     "id": "gemini-4-hydrogen",
+     "label": "Gemini Hydrogen",
+     "efforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+     ]
+    },
+    {
+     "id": "gemini-pro-orchestrator-neon",
+     "label": "Orchestrator (Neon)",
+     "efforts": []
+    },
+    {
+     "id": "gemini-pro-orchestrator",
+     "label": "Orchestrator (Carbon)",
+     "efforts": []
+    },
+    {
+     "id": "claude-opus-5-5",
+     "label": "Claude Opus 5.5",
+     "efforts": [
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "id": "claude-sonnet-5-5",
+     "label": "Claude Sonnet 5.5",
+     "efforts": [
+      "low",
+      "medium",
+      "high"
+     ]
+    }
+   ],
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ]
+  }
+ },
+ {
+  "stdout": "",
+  "catalog": {
+   "models": [],
+   "efforts": [
+    "none",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ]
+  }
+ },
+ {
+  "stdout": "Fetching available models...\r\nm-low\tM (Low)\r\nm-high\tM (High)\r\nm-max\tM (Max)\r\nsolo\tSolo (Beta)\r\nbad line\r\nx-none\tX\r\n",
+  "catalog": {
+   "models": [
+    {
+     "id": "m",
+     "label": "M",
+     "efforts": [
+      "low",
+      "high",
+      "max"
+     ]
+    },
+    {
+     "id": "solo",
+     "label": "Solo (Beta)",
+     "efforts": []
+    },
+    {
+     "id": "x",
+     "label": "X",
+     "efforts": [
+      "none"
+     ]
+    }
+   ],
+   "efforts": [
+    "none",
+    "low",
+    "high",
+    "max"
+   ]
+  }
+ },
+ {
+  "stdout": "a-low\tA (x) (Low)\r\na-low\tA (x) (Low)\ta-medium",
+  "catalog": {
+   "models": [
+    {
+     "id": "a",
+     "label": "A (x)",
+     "efforts": [
+      "low",
+      "low"
+     ]
+    }
+   ],
+   "efforts": [
+    "low"
+   ]
+  }
+ }
+]

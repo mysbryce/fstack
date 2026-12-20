@@ -1,0 +1,11 @@
+{ "agent": "api", "events": [
+ {"sessionId":"api-1"},
+ {"model":"gpt-x"},
+ {"thinking":"hmm"},
+ {"append":"Hi"},
+ {"activity":"read_file a.ts"},
+ {"usage":{"input":5,"cached":2,"output":3}},
+ {"done":{"text":"Hi"}},
+ {"done":{"text":"","error":"HTTP 429 Too Many Requests"}}
+]
+}

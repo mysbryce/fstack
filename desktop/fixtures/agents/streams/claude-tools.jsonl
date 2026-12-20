@@ -1,0 +1,15 @@
+{"type":"system","subtype":"init","session_id":"s-1","cwd":"C:\\proj","model":"claude-opus-5-5","slash_commands":["compact","init",3,"review"]}
+{"type":"system","subtype":"status","status":"requesting"}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me look."}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"lo"}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":""}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}},"parent_tool_use_id":null}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Hello"},{"type":"tool_use","name":"Read","input":{"file_path":"a.ts"}},{"type":"tool_use","name":"Bash","input":{"command":"echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},{"type":"tool_use","name":"Grep","input":{"pattern":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb🎉🎉🎉🎉🎉🎉"}},{"type":"tool_use","name":"TodoWrite","input":{"todos":[]}},{"type":"tool_use","name":"Fetch","input":{"url":"","query":"q"}},{"type":"tool_use","name":"Odd"},{"type":"thinking","thinking":"x"},{"type":"text","text":""}]},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ignored"}},"parent_tool_use_id":"toolu_1"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Sub says hi"},{"type":"tool_use","name":"Glob","input":{"pattern":"*.rs"}}]},"parent_tool_use_id":"toolu_1"}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"More"}},"parent_tool_use_id":null}
+{"type":"assistant","message":{"content":[{"type":"text","text":"More"}]},"parent_tool_use_id":null}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Last"}]},"parent_tool_use_id":null}
+{"type":"result","subtype":"success","is_error":false,"result":"Last","usage":{"input_tokens":10,"cache_creation_input_tokens":5,"cache_read_input_tokens":100,"output_tokens":7}}
+{"type":"result","subtype":"success","is_error":false,"result":"Second","usage":{}}

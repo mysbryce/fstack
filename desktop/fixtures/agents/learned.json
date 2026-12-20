@@ -1,0 +1,14 @@
+{
+ ".fstack/learned/fx-learned/SKILL.md": "---\nname: fx-learned\ndescription: >-\n  Drafted by /learn-my-flow.\n  Second line.\n---\nRules.",
+ ".fstack/learned/fx-learned/notes/a.md": "notes",
+ ".fstack/learned/fx-learned/.git": "gitdir: elsewhere",
+ ".fstack/learned/fx-learned/vendor/pkg/src/ok.py": "print('ok')",
+ ".fstack/learned/fx-learned/vendor/pkg/tests/t.py": "assert 1",
+ ".fstack/learned/fx-learned/vendor/pkg/build/b.bin": "b",
+ ".fstack/learned/fx-learned/vendor/pkg/pkg.egg-info/PKG-INFO": "meta",
+ ".fstack/learned/fx-learned/vendor/pkg/benchmark/x.py": "x",
+ ".fstack/learned/fx-learned/vendor/pkg/docker/Dockerfile": "FROM x",
+ ".fstack/learned/fx-learned/tests/kept.md": "a tests folder outside vendor stays",
+ ".fstack/learned/cost-saver/SKILL.md": "---\ndescription: A learned skill named like a shipped one.\n---\n",
+ ".fstack/learned/fx-nofile/readme.md": "no SKILL.md"
+}

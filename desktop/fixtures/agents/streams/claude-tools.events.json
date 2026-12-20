@@ -1,0 +1,25 @@
+{ "agent": "claude", "events": [
+ {"sessionId":"s-1"},
+ {"commands":{"cwd":"C:\\proj","names":["compact","init","review"]}},
+ {"model":"claude-opus-5-5"},
+ {"thinking":"Let me look."},
+ {"append":"Hel"},
+ {"append":"lo"},
+ {"append":"\n\n"},
+ {"activity":"Read a.ts"},
+ {"activity":"Bash echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"},
+ {"activity":"Grep bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb🎉🎉�…"},
+ {"activity":"TodoWrite"},
+ {"activity":"Fetch q"},
+ {"activity":"Odd"},
+ {"append":"Sub says hi\n\n"},
+ {"activity":"Glob *.rs"},
+ {"append":"More"},
+ {"append":"\n\n"},
+ {"append":"Last\n\n"},
+ {"usage":{"input":115,"cached":100,"output":7}},
+ {"done":{"text":"Last"}},
+ {"usage":{"input":0,"cached":0,"output":0}},
+ {"done":{"text":"Second"}}
+]
+}

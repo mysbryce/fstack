@@ -1,0 +1,16 @@
+[
+ {"text":"---\nname: \"theme\"\ndescription: >-\n  Create themes.\n  Use for /theme.\nargument-hint: [file]\n---\nbody","fields":{"name":"theme","description":"Create themes. Use for /theme.","argument-hint":"[file]"}},
+ {"text":"---\r\nname: crlf\r\ndescription: Two\r\n---\r\nbody","fields":{"name":"crlf","description":"Two"}},
+ {"text":"---\nliteral: |\n  one\n  two\n\n  three\nnext: 1\n---","fields":{"literal":"one two three","next":"1"}},
+ {"text":"---\nkeep: |+\n  a\nstrip: >-\n  b\n---","fields":{"keep":"a","strip":"b"}},
+ {"text":"---\nq: 'single'\nr: \"double\"\ns: \"half\nt:   spaced  \n---","fields":{"q":"single","r":"double","s":"half","t":"spaced  "}},
+ {"text":"---\nkebab-case: yes\nsnake_case: no\n 9bad: x\nindented: x\n---","fields":{"kebab-case":"yes","snake_case":"no","indented":"x"}},
+ {"text":"---\nname: first\nname: second\n---","fields":{"name":"second"}},
+ {"text":"---\n---\nbody","fields":{}},
+ {"text":"no frontmatter","fields":{}},
+ {"text":"","fields":{}},
+ {"text":"---\nname: unclosed","fields":{}},
+ {"text":"text before\n---\nname: x\n---","fields":{}},
+ {"text":"---\nurl: http://a.b/c:d\nempty:\n---","fields":{"url":"http://a.b/c:d","empty":""}},
+ {"text":"---\ndescription: ภาษาไทย 🎉\n---","fields":{"description":"ภาษาไทย 🎉"}}
+]

@@ -1,0 +1,148 @@
+{
+ "claude": [
+  {
+   "name": "fx-greet",
+   "description": "The project's greeting.",
+   "kind": "command",
+   "source": "project"
+  },
+  {
+   "name": "fx-proj",
+   "description": "A project skill.",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "fx-plain",
+   "description": "",
+   "kind": "command",
+   "source": "user"
+  },
+  {
+   "name": "fx-team:fx-review",
+   "description": "Review the diff. Be brief.",
+   "kind": "command",
+   "source": "user"
+  },
+  {
+   "name": "fx-long",
+   "description": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word…",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "fx-tidy-up",
+   "description": "Tidy things up.",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "fx-helper:fx-ping",
+   "description": "Ping.",
+   "kind": "command",
+   "source": "plugin"
+  },
+  {
+   "name": "fx-helper:fx-plug",
+   "description": "From a plugin.",
+   "kind": "skill",
+   "source": "plugin"
+  }
+ ],
+ "codex": [
+  {
+   "name": "fx-cx",
+   "description": "A project skill for codex and agy.",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "fx-ux",
+   "description": "User skill.",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "fx-cxu",
+   "description": "Codex user skill.",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "fx-sys",
+   "description": "Built in.",
+   "kind": "skill",
+   "source": "builtin"
+  },
+  {
+   "name": "fx-demo",
+   "id": "fx-demo@market",
+   "description": "Demo plugin.",
+   "kind": "plugin",
+   "source": "plugin"
+  },
+  {
+   "name": "fx-demo:fx-ds",
+   "description": "Plugin skill.",
+   "kind": "skill",
+   "source": "plugin"
+  },
+  {
+   "name": "fx-two",
+   "id": "fx-two@market",
+   "description": "",
+   "kind": "plugin",
+   "source": "plugin"
+  },
+  {
+   "name": "fx-two:fx-ts",
+   "description": "Another.",
+   "kind": "skill",
+   "source": "plugin"
+  }
+ ],
+ "agy": [
+  {
+   "name": "fx-cx",
+   "description": "A project skill for codex and agy.",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "fx-ag",
+   "description": "agy project skill.",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "fx-up",
+   "description": "In a folder above the project.",
+   "kind": "skill",
+   "source": "project"
+  },
+  {
+   "name": "fx-gu",
+   "description": "agy user skill.",
+   "kind": "skill",
+   "source": "user"
+  },
+  {
+   "name": "fx-gb",
+   "description": "agy built in.",
+   "kind": "skill",
+   "source": "builtin"
+  },
+  {
+   "name": "fx-named:fx-ps",
+   "description": "Plugin skill.",
+   "kind": "skill",
+   "source": "plugin"
+  },
+  {
+   "name": "fx-hp:fx-hs",
+   "description": "Plugin without a plugin.json.",
+   "kind": "skill",
+   "source": "plugin"
+  }
+ ]
+}
