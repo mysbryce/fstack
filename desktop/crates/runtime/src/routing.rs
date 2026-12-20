@@ -293,13 +293,16 @@ fn pump(rt: &mut Rt, name: &str) {
         // Written before the turn starts, so a restart cannot hand the same extra turn out twice.
         rt.save_now();
     }
-    // A slash command runs alone so it can be the whole prompt. Messages before it go together, as long as they ask for
-    // the same model, effort and approved settings: one turn cannot run under two. A command bound to a CLI also runs
-    // alone, so it is checked against the agent on its own and never sent along as text.
     let s = rt.session_mut(name).expect("found above");
     s.status = SessionStatus::Running;
     s.error = None;
     s.started_at = Some(now_ms());
+    // Shown as running with its message still queued; the batch is taken right after, as the page has always seen it.
+    rt.touch_session(name);
+    // A slash command runs alone so it can be the whole prompt. Messages before it go together, as long as they ask for
+    // the same model, effort and approved settings: one turn cannot run under two. A command bound to a CLI also runs
+    // alone, so it is checked against the agent on its own and never sent along as text.
+    let s = rt.session_mut(name).expect("found above");
     let alone = |m: &Msg| is_slash(s.agent, m) || m.for_agent.is_some() || m.handoff == Some(true);
     let key = |m: &Msg| (m.model.clone(), m.effort.clone(), m.pin.clone());
     let mut n = 1;
@@ -309,7 +312,6 @@ fn pump(rt: &mut Rt, name: &str) {
         }
     }
     let batch: Vec<Msg> = s.inbox.drain(..n).collect();
-    rt.touch_session(name);
     let granted = over.then_some(rt.budget_rev);
     rt.starting.insert(name.to_string(), Default::default());
     let name = name.to_string();
