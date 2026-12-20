@@ -5,7 +5,7 @@ A local web app that runs the claude, codex and agy CLIs as one team. Use the te
 ## Rules
 
 - Everything runs on the user's machine. The server listens on 127.0.0.1 and refuses a non-GET request unless it is JSON from the app's own origin.
-- fstack runs each CLI as installed, through its own non-interactive mode (`claude -p`, `codex exec`, `agy --print`). An agent feature goes in through CLI flags, config overrides or prompt text: fstack patches no harness. The one place fstack calls a model API itself is the `api` agent (`server/api/`), on an OpenAI-compatible provider the user adds in Settings.
+- fstack runs each CLI as installed, through its own non-interactive mode (`claude -p`, `codex exec`, `agy --print`). An agent feature goes in through CLI flags, config overrides or prompt text: fstack patches no harness. The one place fstack calls a model API itself is the `api` agent (`server/agents/api/`), on an OpenAI-compatible provider the user adds in Settings.
 - Build only on local tools: Claude Artifacts and the Claude API stay out of this project.
 
 ## Layout
@@ -16,10 +16,18 @@ client/            the page: React, which Bun bundles from index.html when the s
   public/          files served as they are (the icon)
   src/
     routes/        the workspace and settings pages
-    components/    their parts; shadcn primitives in components/ui/
+    components/    their parts, by page area
+      common/      used on every page: the page frame, agent marks, markdown
+      feed/        the feed and the composer under it
+      rail/        the right rail: sessions, task board, files, changes, git
+      settings/    the workspace form and its fields, providers
+      ui/          shadcn primitives
     hooks/
     lib/           api.ts (every call to the server), prefs.ts, utils.ts
 server/            Bun: `bun server/main.ts` runs the TypeScript as it is
+  agents/          talking to each agent: command lines, output, reply blocks, skills, / commands
+    api/           the api agent and its providers
+  folder/          reading the workspace folder: files, git, changes
   runtime/         workspaces and their sessions
 shared/            types and UI text that both the page and the server import
   locales/         one file per language
@@ -37,8 +45,9 @@ The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server im
   - `turn.ts`: running one CLI turn and acting on its reply.
   - `board.ts`, `review.ts`, `team.ts`: the task board, changed files and review, and changes to workers.
   - `checks.ts`: the token budget and checks of the orchestrator's member and dispatch blocks. `failures.ts`: retries and fallbacks. `health.ts`: the hang watch.
-- `server/api/` is the `api` agent: `main.ts` runs one turn as its own process, `agent.ts` the request loop and history, `tools.ts` its tools. `server/providers.ts` keeps the providers in `data/providers.json`.
-- `server/agents.ts` builds each CLI's command line and reads its output and model list. `server/protocol.ts` writes the preambles and parses reply blocks. `server/changes.ts`, `git.ts` and `files.ts` read the workspace folder. `server/retry.ts` and `watch.ts` hold the pure parts of retries and the hang watch.
+  - `retry.ts` and `watch.ts` hold the pure parts of retries and the hang watch.
+- `server/agents/`: `cli.ts` builds each agent's command line and reads its output and model list. `protocol.ts` writes the preambles and parses reply blocks. `skills.ts` installs fstack's skills into a workspace; `commands.ts` lists each CLI's / commands and skills.
+- `server/agents/api/` is the `api` agent: `main.ts` runs one turn as its own process, `agent.ts` the request loop and history, `tools.ts` its tools. `providers.ts` keeps the providers in `data/providers.json`.
 
 ## Conventions
 
@@ -50,7 +59,7 @@ The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server im
 - Tests are `bun:test` files beside the code they test.
 - Comments say why, in one line.
 
-A new workspace setting goes in `WorkspaceConfig` (`shared/types.ts`), `parseConfig` (`server/validate.ts`), a field in `client/src/components/workspace-fields.tsx` or `workspace-form.tsx` with its default in `BLANK_WORKSPACE`, and each file under `shared/locales/`.
+A new workspace setting goes in `WorkspaceConfig` (`shared/types.ts`), `parseConfig` (`server/validate.ts`), a field in `client/src/components/settings/workspace-fields.tsx` or `workspace-form.tsx` with its default in `BLANK_WORKSPACE`, and each file under `shared/locales/`.
 
 ## Checks
 
