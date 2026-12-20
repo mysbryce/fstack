@@ -299,6 +299,13 @@ async function api(req: Request, server: Server<undefined>): Promise<Response> {
       if (done === "outside") throw new HttpError(400, "err.learnOutside");
       return send(200, { ok: true });
     }
+    if (action === "interrogate") {
+      const done = await rt.interrogate(w, str(body.focus ?? "", "focus", 2000).trim());
+      if (done === "noSession") throw new HttpError(400, "err.noSession", { name: "orchestrator" });
+      if (done === "readOnly") throw new HttpError(409, "err.interrogateReadOnly");
+      if (done === "outside") throw new HttpError(400, "err.interrogateOutside");
+      return send(200, { ok: true });
+    }
     if (action === "board") {
       if (!rt.editBoard(w, parseBoardEdit(body))) throw new HttpError(404, "err.noTask");
       return send(200, { ok: true });

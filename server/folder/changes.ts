@@ -1,4 +1,4 @@
-import { lstatSync, readlinkSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { FileChange, FileDiff, WorkspaceChanges } from "../../shared/types.ts";
@@ -126,6 +126,22 @@ export function inside(cwd: string, rel: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Makes `dir` (under .fstack, relative to `cwd`) with a .gitignore of *, then writes `files` into it. False when it leads outside. */
+export function writeIgnored(cwd: string, dir: string, files: [name: string, text: string][]): boolean {
+  for (const d of [".fstack", dir]) {
+    if (!inside(cwd, d)) return false;
+    mkdirSync(path.join(cwd, d), { recursive: true });
+  }
+  for (const [name, text] of [[".gitignore", "*\n"], ...files]) {
+    const rel = `${dir}/${name}`;
+    if (!inside(cwd, rel)) return false;
+    // A link left in its place is removed, not followed: "wx" writes only a new file.
+    rmSync(path.join(cwd, rel), { force: true });
+    writeFileSync(path.join(cwd, rel), text, { flag: "wx" });
+  }
+  return true;
 }
 
 /** Paths split into groups so each git command line stays well under Windows' 32,767-character limit. */

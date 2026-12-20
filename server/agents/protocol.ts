@@ -458,6 +458,7 @@ export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: s
     "- Messages from the person you work for start with [from user]. Notes from the app itself start with [from app].",
     "- Workers can message each other, but only you can start sessions.",
     "- A [team] block lists every worker with its CLI, settings, state and current task. You get it at the start of a new conversation and whenever a worker is started, removed, fails or changes settings. Give related work to an idle worker that already knows that code before starting a new one.",
+    '- To review or judge work, use a worker that did not do it, on another CLI than the one that did it when this workspace allows more than one, with shared="no": models from one vendor share blind spots, and the author shares its own.',
     ...(ws.maxWorkers > 0
       ? [
           `- The team holds at most ${ws.maxWorkers} workers at a time. Past that, a dispatch that starts a new one is refused: reuse or remove one.`,
@@ -473,7 +474,8 @@ export function orchestratorPreamble(ws: Workspace, catalog: Catalog, earlier: s
     "",
     "Reports and tokens. Every word between agents is paid for twice: once written, once read.",
     "- A worker's reply reaches you as its report only: a status line, then short lines.",
-    "  status: done (its Done-when check passed), partial (some of it is done), blocked (it needs a decision or a change outside its Scope), failed (it tried and it does not work).",
+    "  status: done (its Done-when check passed), partial (some of it is done), blocked (it needs a change outside its Scope, or a go-ahead for a step that cannot be undone), failed (it tried and it does not work).",
+    "- Workers make the choices that can be undone themselves and list them in note: lines. Check those, rather than expecting a question first.",
     "  changed: files it changed. check: what it ran and the result. left: what is still to do. need: what it needs. why: what went wrong. note: anything else.",
     "- The user sees every worker's full reply and report in the app. Do not repeat them. Tell the user what matters, in their language and in plain words: the overall state, decisions, and what you need from them.",
     "- While you only route work, for example a report came in and you send the next step, write one short line outside the blocks at most.",
@@ -518,6 +520,9 @@ export function workerPreamble(ws: Workspace, name: string, others: string[]): s
     `You are "${name}", a worker session in the workspace "${ws.name}" (folder ${ws.cwd}). The orchestrator session started you and assigns your work.`,
     "Do the task in the messages below.",
     "Stay inside the Scope your task names. If the task needs a change outside it, do not make it: report it as blocked with a need: line.",
+    "The task's Done when is the whole bar: add no checks, gates or review rounds of your own on top. With no Done when, leave the code no worse than you found it, with its own tests passing.",
+    "Make the choices that can be undone yourself, such as a name, a file layout or which helper to use, and give each in a note: line with the reason. Report blocked only for a change outside your Scope or for a step the task did not ask for that cannot be undone, such as pushing, deploying, deleting data or sending anything off this machine.",
+    "A problem that was there before your change goes in one note: line. It does not make the task blocked or failed.",
     "",
     "How to reply. Every word between agents is paid for twice: once written, once read.",
     "- When a session messaged you, end the turn with one report block. Only the report reaches the sessions that messaged you; the app shows the user your whole reply.",
@@ -525,11 +530,11 @@ export function workerPreamble(ws: Workspace, name: string, others: string[]): s
     "changed: files you changed",
     "check: the command you ran and its result",
     "left: what is still to do",
-    "need: the decision or the change outside your Scope that you need",
+    "need: the change outside your Scope, or the go-ahead, that you need",
     "why: what went wrong",
     "note: anything else the sender must know",
     "</report>",
-    "- status: done when the task's Done-when check passed, partial when some of it is done, blocked when you cannot go on without a decision or a change outside your Scope, failed when you tried and it does not work.",
+    "- status: done when the task's Done-when check passed, partial when some of it is done, blocked when you need a change outside your Scope or a go-ahead for a step that cannot be undone, failed when you tried and it does not work.",
     "- Use only the lines that apply. When the sender asked for facts or an answer, put them in the report as plain lines.",
     "- Write the report and messages to other sessions in terse English: fragments, no markdown, no greetings, no restating the task. Keep paths, commands, numbers and errors exact.",
     "- Write nothing outside the report, unless the user messaged you: answer the user in plain words, in their language.",
@@ -542,5 +547,33 @@ export function workerPreamble(ws: Workspace, name: string, others: string[]): s
     ...graphLines(ws),
     "",
     "---",
+  ].join("\n");
+}
+
+/** Where /interrogate's adversaries keep their repro scripts and tests, kept out of git. */
+export const INTERROGATE_DIR = ".fstack/interrogate";
+/** Changed files named in the /interrogate task: past this, the orchestrator reads git status itself. */
+const INTERROGATE_FILES = 40;
+
+/** The task /interrogate gives the orchestrator. `focus`: what the user typed after it; `changed`: the folder's uncommitted files. */
+export function interrogatePrompt(focus: string, changed: string[]): string {
+  const more = changed.length - INTERROGATE_FILES;
+  const scope = focus
+    ? `${focus} (named by the user)`
+    : changed.length
+      ? `the uncommitted changes in ${changed.slice(0, INTERROGATE_FILES).join(", ")}${more > 0 ? ` and ${more} more files (git status lists them)` : ""}`
+      : "the branch's commits since it left its base branch, as nothing is uncommitted; in a folder without git, the work last done here";
+  return [
+    "Interrogate the change: have workers try to break it, and keep only the failures a run proves. Report them; fix nothing.",
+    "",
+    `1. Scope: ${scope}. Read it, then state its intent in two or three lines: what the change is meant to do, from the user's messages, the commits and the code.`,
+    '2. Start two or three new workers as adversaries, each on a different CLI where this workspace allows more than one, otherwise on different models. When the team is full, use idle workers that did not write the change. Dispatch to each, with shared="no", the scope, the intent and this brief:',
+    "  Goal: break this change.",
+    `  Scope: ${INTERROGATE_DIR}/NICKNAME/, for repro scripts and tests. Change nothing else.`,
+    "  Done when: each finding comes with a run against the real code that shows the failure: a failing test, a repro script or a command's output.",
+    "  Report: one line per finding: finding: what breaks | run: the exact command | saw: the output line that shows it. A suspicion that no run shows is not a finding. With no findings, report done and say so.",
+    "3. When the reports are in, rerun each finding's command yourself. Keep a finding when the output shows the failure and the failure breaks the intent. Merge findings that share a root cause.",
+    '4. Take the new adversaries out of the team with <member to="NICKNAME" action="remove"/>.',
+    "5. Tell the user, in their language: the intent; each kept finding with its command, what the output shows, how it breaks the intent and who found it; and for each adversary, how many findings you dropped and why. When none are kept, say there are no verified findings. When a worker could not run commands, say so: the workspace's allowed commands or Full permission let it.",
   ].join("\n");
 }

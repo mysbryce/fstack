@@ -99,6 +99,9 @@ export const en: Record<keyof typeof th, string> = {
     "agy takes a slash command of at most {max} characters. Shorten it, or send it without the leading /.",
   "err.attachOutside": "The .fstack/attachments folder leads outside the workspace folder, so the file was not saved.",
   "err.learnOutside": "The .fstack/learned folder leads outside the workspace folder, so the history was not saved.",
+  "err.interrogateOutside": "The .fstack/interrogate folder leads outside the workspace folder.",
+  "err.interrogateReadOnly":
+    "/interrogate needs the edit or full permission: the workers prove each finding by running it.",
   "err.learnReadOnly":
     "/learn-my-flow needs the edit or full permission: the session writes the skills into the folder.",
   "err.mixedCli": "This message has commands or skills for two CLIs. One message goes to one CLI: remove one of them.",
@@ -331,6 +334,8 @@ export const en: Record<keyof typeof th, string> = {
   "cmd.task": "Add a task: /task @name title",
   "cmd.taskUsage": "Use: /task @name what to do",
   "cmd.learn-my-flow": "Learn how you work from your past chats and draft skills: /learn-my-flow [focus]",
+  "cmd.interrogate":
+    "Have workers on other CLIs try to break the changes, keeping only what a run proves: /interrogate [what to check]",
   "cmd.source.project": "Project",
   "cmd.source.user": "User",
   "cmd.source.plugin": "Plugin",
