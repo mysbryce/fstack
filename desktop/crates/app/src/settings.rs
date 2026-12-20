@@ -1,0 +1,449 @@
+//! `client/src/routes/settings.tsx`: the settings page, with its sidebar and four tabs.
+
+use crate::backend::{self, Env, Failure};
+use crate::fields::{Change, Limits, OnChange, ai_choice, limit_fields, permission_choice};
+use crate::prefs::{self, TextSize, ThemePref};
+use crate::providers::{self, ProviderEvent, ProviderForm};
+use crate::shell::{Route, Shell};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, hint_relaxed, icon, legend, pill, ring_shadow};
+use fstack_core::{Locale, Provider};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use std::rc::Rc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    General,
+    Appearance,
+    Workspace,
+    Providers,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 4] = [Tab::General, Tab::Appearance, Tab::Workspace, Tab::Providers];
+
+    /// The name in the URL of the page, and the key of its label: `prefs.<name>`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Tab::General => "general",
+            Tab::Appearance => "appearance",
+            Tab::Workspace => "workspace",
+            Tab::Providers => "providers",
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Tab::General => "bell",
+            Tab::Appearance => "palette",
+            Tab::Workspace => "square-plus",
+            Tab::Providers => "plug",
+        }
+    }
+}
+
+pub struct Settings {
+    shell: WeakEntity<Shell>,
+    env: Env,
+    tab: Tab,
+    pub providers: Result<Vec<Provider>, Failure>,
+    /// The provider the user is asked to confirm deleting.
+    pub confirm: Option<Provider>,
+    provider_form: Option<Entity<ProviderForm>>,
+    limits: Limits,
+    /// The language the limit boxes' placeholders were made in.
+    limits_locale: Locale,
+}
+
+impl Settings {
+    pub fn new(shell: WeakEntity<Shell>, env: Env, tab: Tab, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let limits_locale = prefs::get(cx).locale;
+        Settings {
+            shell,
+            providers: backend::providers(&env.data),
+            env,
+            tab,
+            confirm: None,
+            provider_form: None,
+            limits: Self::limits(limits_locale, window, cx),
+            limits_locale,
+        }
+    }
+
+    fn limits(locale: Locale, window: &mut Window, cx: &mut Context<Self>) -> Limits {
+        let defaults = prefs::get(cx).workspace.apply();
+        Limits::new(
+            window,
+            cx,
+            defaults.budget,
+            defaults.max_workers,
+            fstack_core::translate(locale, "form.budgetPh", None).into(),
+            |this: &mut Settings, change, _, cx| this.apply(change, cx),
+        )
+    }
+
+    pub fn edit_provider(&mut self, provider: Option<Provider>, window: &mut Window, cx: &mut Context<Self>) {
+        let data = self.env.data.clone();
+        let form = cx.new(|cx| ProviderForm::new(data, provider, window, cx));
+        cx.subscribe(&form, |this, _, event: &ProviderEvent, cx| {
+            if matches!(event, ProviderEvent::Saved) {
+                this.reload_providers(cx);
+            }
+            this.provider_form = None;
+            cx.notify();
+        })
+        .detach();
+        self.provider_form = Some(form);
+        cx.notify();
+    }
+
+    pub fn close_confirm(&mut self, cx: &mut Context<Self>) {
+        self.confirm = None;
+        cx.notify();
+    }
+
+    pub fn remove_provider(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.confirm = None;
+        if let Err(err) = backend::remove_provider(&self.env.data, id) {
+            self.providers = Err(err);
+            return cx.notify();
+        }
+        self.reload_providers(cx);
+    }
+
+    pub fn show(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.tab = tab;
+        cx.notify();
+    }
+
+    /// Reads the providers file again, after one was added, changed or removed.
+    pub fn reload_providers(&mut self, cx: &mut Context<Self>) {
+        self.providers = backend::providers(&self.env.data);
+        // The workspace form's model lists come from the catalog, which now holds these models.
+        crate::shell::reload_catalog(&self.env, cx);
+        cx.notify();
+    }
+
+    /// A change to what new workspaces start with.
+    fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
+        prefs::update(cx, |p| {
+            let w = &mut p.workspace;
+            match change {
+                Change::Orchestrator(o) => w.orchestrator = Some(o),
+                Change::Agents(a) => w.agents = Some(a),
+                Change::Permission(x) => w.permission = Some(x),
+                Change::Budget(n) => w.budget = Some(n),
+                Change::MaxWorkers(n) => w.max_workers = Some(n),
+                Change::Review(r) => w.review = Some(r),
+            }
+        });
+    }
+
+    /// A row of radio buttons drawn as one pill per option.
+    fn segmented<T: Copy + PartialEq + 'static>(
+        &self,
+        ui: &Ui,
+        name: &'static str,
+        legend_text: SharedString,
+        value: T,
+        options: Vec<(T, SharedString)>,
+        set: impl Fn(&mut prefs::Prefs, T) + Clone + 'static,
+    ) -> impl IntoElement {
+        div().flex().flex_col().child(legend(ui, legend_text)).child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(ui.r(0.375))
+                .children(options.into_iter().enumerate().map(|(i, (v, label))| {
+                    let set = set.clone();
+                    pill(ui, SharedString::from(format!("{name}-{i}")), label, v == value).on_click(move |_, _, cx| {
+                        prefs::update(cx, |p| set(p, v));
+                    })
+                })),
+        )
+    }
+
+    fn general(&self, ui: &Ui, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let p = prefs::get(cx).clone();
+        let tk = ui.tk;
+        let toggle = |id: &'static str, on: bool, label_on: &str, label_off: &str, set: fn(&mut prefs::Prefs, bool)| {
+            Button::new(id, ui)
+                .variant(if on { Variant::Default } else { Variant::Outline })
+                .size(BtnSize::Sm)
+                .pill()
+                .on_click(move |_, _, cx| prefs::update(cx, |p| set(p, !on)))
+                .child(ui.t(if on { label_on } else { label_off }))
+        };
+        let language = self.segmented(
+            ui,
+            "locale",
+            ui.t("prefs.language"),
+            p.locale,
+            Locale::ALL.iter().map(|l| (*l, SharedString::from(l.name()))).collect(),
+            |p, v| p.locale = v,
+        );
+        let group = |legend_key: &str, hint_key: &str, button: Button| {
+            div()
+                .flex()
+                .flex_col()
+                .child(div().mb(ui.r(0.25)).text(ui, Size::Sm).medium().child(ui.t(legend_key)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_start()
+                        .gap(ui.r(0.5))
+                        .child(hint_relaxed(ui, ui.t(hint_key)))
+                        .child(button),
+                )
+        };
+        let _ = tk;
+        vec![
+            language.into_any_element(),
+            group(
+                "prefs.notify",
+                "prefs.notifyHint",
+                toggle("notify", p.notify, "prefs.notifyOn", "prefs.notifyOff", |p, v| {
+                    p.notify = v
+                }),
+            )
+            .into_any_element(),
+            group(
+                "prefs.updates",
+                "prefs.updatesHint",
+                toggle("updates", p.updates, "prefs.updatesOn", "prefs.updatesOff", |p, v| {
+                    p.updates = v
+                }),
+            )
+            .into_any_element(),
+        ]
+    }
+
+    fn appearance(&self, ui: &Ui, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let p = prefs::get(cx).clone();
+        vec![
+            self.segmented(
+                ui,
+                "theme",
+                ui.t("prefs.theme"),
+                p.theme,
+                ThemePref::ALL.iter().map(|t| (*t, ui.t(t.key()))).collect(),
+                |p, v| p.theme = v,
+            )
+            .into_any_element(),
+            self.segmented(
+                ui,
+                "textSize",
+                ui.t("prefs.textSize"),
+                p.text_size,
+                TextSize::ALL.iter().map(|s| (*s, ui.t(s.key()))).collect(),
+                |p, v| p.text_size = v,
+            )
+            .into_any_element(),
+            div()
+                .rounded(ui.radius(1.4))
+                .bg(ui.tk.muted)
+                .px(ui.r(1.))
+                .py(ui.r(0.75))
+                .text(ui, Size::Rem(0.9375))
+                .line_height(relative(1.625))
+                .child(ui.t("prefs.preview"))
+                .into_any_element(),
+        ]
+    }
+
+    fn workspace(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.limits_locale != ui.locale {
+            self.limits = Self::limits(ui.locale, window, cx);
+            self.limits_locale = ui.locale;
+        }
+        let patch = prefs::get(cx).workspace.clone();
+        let form = patch.apply();
+        let this = cx.entity();
+        let on: OnChange = Rc::new(move |change, _, cx| this.update(cx, |s, cx| s.apply(change, cx)));
+        vec![
+            div()
+                .flex()
+                .flex_col()
+                .gap(ui.r(1.25))
+                .child(hint_relaxed_sm(ui, ui.t("prefs.workspaceDesc")))
+                .child(ai_choice(ui, &form, on.clone()))
+                .child(permission_choice(ui, form.permission, on.clone()))
+                .child(limit_fields(ui, &self.limits, form.review, on))
+                .child(
+                    div().child(
+                        Button::new("reset-defaults", ui)
+                            .variant(Variant::Outline)
+                            .pill()
+                            .disabled(patch.is_empty())
+                            .on_click(cx.listener(|this, _, window, cx| this.reset(window, cx)))
+                            .child(ui.t("prefs.reset")),
+                    ),
+                )
+                .into_any_element(),
+        ]
+    }
+
+    fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        prefs::update(cx, |p| p.workspace = Default::default());
+        let blank = prefs::get(cx).workspace.apply();
+        for (state, value) in [
+            (&self.limits.budget, blank.budget),
+            (&self.limits.max_workers, u64::from(blank.max_workers)),
+        ] {
+            state.update(cx, |s, cx| {
+                s.set_value(if value == 0 { String::new() } else { value.to_string() }, window, cx)
+            });
+        }
+    }
+
+    fn nav(&self, ui: &Ui, cx: &mut Context<Self>) -> impl IntoElement {
+        let tk = ui.tk;
+        let tabs = Tab::ALL.map(|tab| {
+            let active = self.tab == tab;
+            div()
+                .id(SharedString::from(format!("tab-{}", tab.name())))
+                .flex()
+                .items_center()
+                .gap(ui.r(0.625))
+                .rounded(ui.radius(1.4))
+                .px(ui.r(0.75))
+                .py(ui.r(0.5))
+                .text(ui, Size::Sm)
+                .cursor_pointer()
+                .text_color(if active { tk.foreground } else { tk.muted_foreground })
+                .when(active, |d| {
+                    d.bg(tk.background).medium().shadow(vec![
+                        BoxShadow {
+                            color: hsla(0., 0., 0., 0.1),
+                            offset: point(px(0.), px(1.)),
+                            blur_radius: px(3.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        },
+                        BoxShadow {
+                            color: hsla(0., 0., 0., 0.1),
+                            offset: point(px(0.), px(1.)),
+                            blur_radius: px(2.),
+                            spread_radius: px(-1.),
+                            inset: false,
+                        },
+                        ring_shadow(1., tk.border),
+                    ])
+                })
+                .when(!active, |d| d.hover(move |s| s.bg(tk.accent).text_color(tk.foreground)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.show(tab, cx);
+                    this.shell
+                        .update(cx, |shell, cx| shell.go(Route::Settings(tab), cx))
+                        .ok();
+                }))
+                .child(icon(
+                    tab.icon(),
+                    ui.r(1.),
+                    if active { tk.foreground } else { tk.muted_foreground },
+                ))
+                .child(ui.t(&format!("prefs.{}", tab.name())))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(ui.r(15.))
+            .h_full()
+            .min_h_0()
+            .border_r_1()
+            .border_color(tk.border)
+            .bg(tk.surface)
+            .child(
+                div()
+                    .id("settings-back")
+                    .flex()
+                    .flex_none()
+                    .h(ui.r(4.))
+                    .items_center()
+                    .gap(ui.r(0.5))
+                    .px(ui.r(1.25))
+                    .text(ui, Size::Sm)
+                    .text_color(tk.muted_foreground)
+                    .cursor_pointer()
+                    .hover(move |s| s.text_color(tk.foreground))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.shell.update(cx, |shell, cx| shell.go(Route::Home, cx)).ok();
+                    }))
+                    .child(icon("arrow-left", ui.r(1.), tk.muted_foreground))
+                    .child(ui.t("prefs.back")),
+            )
+            .child(
+                div()
+                    .px(ui.r(1.5))
+                    .pb(ui.r(0.75))
+                    .text_tight(ui, Size::Lg)
+                    .child(ui.t("prefs.title")),
+            )
+            .child(div().flex().flex_col().gap(ui.r(0.125)).px(ui.r(0.75)).children(tabs))
+            .child(
+                div()
+                    .mt_auto()
+                    .p(ui.r(1.5))
+                    .text(ui, Size::Xs)
+                    .text_color(tk.muted_foreground)
+                    .child(ui.t("prefs.desc")),
+            )
+    }
+}
+
+/// `text-sm leading-relaxed text-muted-foreground`.
+fn hint_relaxed_sm(ui: &Ui, text: SharedString) -> Div {
+    div()
+        .text(ui, Size::Sm)
+        .line_height(relative(1.625))
+        .text_color(ui.tk.muted_foreground)
+        .child(text)
+}
+
+impl Render for Settings {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = Ui::new(window, cx);
+        let tab = self.tab;
+        let body = match tab {
+            Tab::General => self.general(&ui, cx),
+            Tab::Appearance => self.appearance(&ui, cx),
+            Tab::Workspace => self.workspace(&ui, window, cx),
+            Tab::Providers => providers::list(&ui, self, cx),
+        };
+        let section = div()
+            .mx_auto()
+            .flex()
+            .flex_col()
+            .gap(ui.r(1.5))
+            .max_w(ui.r(42.))
+            .w_full()
+            .px(ui.r(2.))
+            .py(ui.r(2.5))
+            .child(
+                div()
+                    .text_tight(&ui, Size::X2)
+                    .child(ui.t(&format!("prefs.{}", tab.name()))),
+            )
+            .children(body);
+        div()
+            .relative()
+            .flex()
+            .size_full()
+            .child(self.nav(&ui, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(ScrollY::new(&ui, "settings-main", section).fill()),
+            )
+            .children(self.provider_form.clone())
+            .children(
+                self.confirm
+                    .clone()
+                    .map(|p| providers::confirm_delete(&ui, &p, cx).into_any_element()),
+            )
+    }
+}

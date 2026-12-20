@@ -1,0 +1,221 @@
+//! The page's shadcn primitives (`client/src/components/ui`) and Tailwind sizes, as GPUI elements.
+//!
+//! GPUI's spacing and text sizes are in rems like Tailwind's, and the window's rem size follows the text-size preference,
+//! so `rems(0.875)` here is the page's `text-sm`. Where Tailwind sets a size it sets the line height with it, which `Size`
+//! repeats.
+
+mod button;
+mod dialog;
+mod form;
+mod scroll;
+mod select;
+
+pub use button::*;
+pub use dialog::*;
+pub use form::*;
+pub use scroll::*;
+pub use select::*;
+
+use crate::fonts;
+use crate::prefs;
+use crate::thai::breakable;
+use crate::theme::Tokens;
+use fstack_core::{AgentKind, Locale, Param, Params, translate};
+use gpui_kit::*;
+
+/// What a view needs to paint the page's look: its colors, its rem size, and the language.
+#[derive(Clone)]
+pub struct Ui {
+    pub tk: Tokens,
+    /// The root font size in px (the text-size preference).
+    pub rem: f32,
+    pub locale: Locale,
+    pub width: f32,
+}
+
+/// Tailwind's `text-*` sizes: the font size in rem and the line height that goes with it.
+#[derive(Clone, Copy)]
+pub enum Size {
+    Xs,
+    Sm,
+    Base,
+    Lg,
+    X2,
+    /// `text-[Nrem]` sets only the size: the line height stays the page's 1.6.
+    Rem(f32),
+}
+
+impl Size {
+    fn rem(self) -> f32 {
+        match self {
+            Size::Xs => 0.75,
+            Size::Sm => 0.875,
+            Size::Base => 1.,
+            Size::Lg => 1.125,
+            Size::X2 => 1.5,
+            Size::Rem(r) => r,
+        }
+    }
+
+    fn line_height(self) -> f32 {
+        match self {
+            Size::Xs => 1. / 0.75,
+            Size::Sm => 1.25 / 0.875,
+            Size::Base => 1.5,
+            Size::Lg => 1.75 / 1.125,
+            Size::X2 => 2. / 1.5,
+            Size::Rem(_) => 1.6,
+        }
+    }
+}
+
+impl Ui {
+    pub fn new(window: &Window, cx: &App) -> Self {
+        Ui {
+            tk: *cx.global::<Tokens>(),
+            rem: window.rem_size().into(),
+            locale: prefs::get(cx).locale,
+            width: window.viewport_size().width.into(),
+        }
+    }
+
+    /// `n` rem in px.
+    pub fn r(&self, n: f32) -> Pixels {
+        px(n * self.rem)
+    }
+
+    /// The few pixels an inline-flex control adds to its block: the browser sets it on a line, whose strut is taller than
+    /// the control's own baseline needs. `px16` is what it measures at the 16px root; it grows with the text size.
+    pub fn strut(&self, px16: f32) -> Pixels {
+        px(px16 * self.rem / 16.)
+    }
+
+    /// The page's `rounded-*` corner: `--radius` is 0.75rem, and the scale multiplies it.
+    pub fn radius(&self, factor: f32) -> Pixels {
+        px(0.75 * self.rem * factor)
+    }
+
+    /// Tailwind's breakpoints are in rem of the browser's 16px, not of the page's root size.
+    pub fn md(&self) -> bool {
+        self.width >= 768.
+    }
+
+    pub fn sm(&self) -> bool {
+        self.width >= 640.
+    }
+
+    pub fn t(&self, key: &str) -> SharedString {
+        breakable(&translate(self.locale, key, None)).into_owned().into()
+    }
+
+    pub fn tp(&self, key: &str, params: &[(&str, Param)]) -> SharedString {
+        let params: Params = params.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
+        breakable(&translate(self.locale, key, Some(&params)))
+            .into_owned()
+            .into()
+    }
+
+    /// `dark:bg-input/30` on the page's controls, transparent in light mode.
+    pub fn control_fill(&self, a: f32) -> Hsla {
+        if self.tk.dark {
+            self.tk.input.opacity(a)
+        } else {
+            transparent_black()
+        }
+    }
+}
+
+/// Tailwind text and ring utilities for any styled element.
+pub trait Tw: Styled + Sized {
+    /// `text-sm` and the like: font size, line height, and the page's sans family cut for that size.
+    fn text(self, ui: &Ui, size: Size) -> Self {
+        self.text_size(rems(size.rem()))
+            .line_height(relative(size.line_height()))
+            .font_family(fonts::sans(size.rem() * ui.rem))
+    }
+
+    /// `text-*` with `tracking-tight`: the same, in the face whose advances are shortened. SemiBold is the face's only weight.
+    fn text_tight(self, ui: &Ui, size: Size) -> Self {
+        self.text_size(rems(size.rem()))
+            .line_height(relative(size.line_height()))
+            .font_family(fonts::tight(size.rem() * ui.rem))
+            .semibold()
+    }
+
+    /// `font-mono` at `size`: JetBrains Mono, which has one cut for every size.
+    fn mono(self, _ui: &Ui, size: Size) -> Self {
+        self.text_size(rems(size.rem()))
+            .line_height(relative(size.line_height()))
+            .font_family(fonts::MONO)
+    }
+
+    fn medium(self) -> Self {
+        self.font_weight(FontWeight(500.))
+    }
+
+    fn semibold(self) -> Self {
+        self.font_weight(FontWeight(600.))
+    }
+
+    /// `ring-N ring-color`: a box shadow with no blur, outside the border box.
+    fn ring(self, width: f32, color: Hsla) -> Self {
+        self.shadow(vec![ring_shadow(width, color)])
+    }
+}
+
+impl<T: Styled + Sized> Tw for T {}
+
+/// `ring-3 ring-ring/50` around a box of corner `radius`, as an element laid over it: a box shadow would show through
+/// a box with no fill, where the browser clips it to the outside.
+pub fn focus_ring(ui: &Ui, radius: Pixels) -> Div {
+    div()
+        .absolute()
+        // Absolute children start at the padding box, inside the 1px border every ring owner has.
+        .inset(px(-4.))
+        .rounded(radius + px(3.))
+        .border_3()
+        .border_color(ui.tk.ring.opacity(0.5))
+}
+
+pub fn ring_shadow(width: f32, color: Hsla) -> BoxShadow {
+    BoxShadow {
+        color,
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(0.),
+        spread_radius: px(width),
+        inset: false,
+    }
+}
+
+/// A lucide icon from `icons/`, drawn in `color`.
+pub fn icon(name: &str, size: Pixels, color: Hsla) -> Svg {
+    svg()
+        .path(format!("icons/{name}.svg"))
+        .size(size)
+        .flex_none()
+        .text_color(color)
+}
+
+/// The page's `AgentMark`: each CLI's logo in one color.
+pub fn agent_mark(agent: AgentKind, size: Pixels, color: Hsla) -> Svg {
+    icon(
+        match agent {
+            AgentKind::Claude => "agent-claude",
+            AgentKind::Codex => "agent-codex",
+            AgentKind::Agy => "agent-agy",
+            AgentKind::Api => "agent-api",
+        },
+        size,
+        color,
+    )
+}
+
+/// The agent's name as the page prints it.
+pub fn agent_name(agent: AgentKind) -> &'static str {
+    match agent {
+        AgentKind::Claude => "claude",
+        AgentKind::Codex => "codex",
+        AgentKind::Agy => "agy",
+        AgentKind::Api => "api",
+    }
+}

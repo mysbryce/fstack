@@ -34,6 +34,7 @@ tokio = { version = "=1.55.0", features = ["io-util", "macros", "process", "rt",
 jiff = "=0.2.46"
 # CPU time per process, for the hang watch (PowerShell's Win32_Process query before).
 sysinfo = { version = "=0.31.4", default-features = false, features = ["system"] }
+sys-locale = "=0.3.2"
 url = "=2.5.9"
 which = "=8.0.7"
 uuid = { version = "=1.29.3", features = ["v4"] }

@@ -1,0 +1,911 @@
+//! `components/settings/workspace-form.tsx`: the dialog that creates a workspace, edits one, or deletes it.
+
+use crate::backend::{self, Env, Failure};
+use crate::fields::{
+    AgentEdit, AgentRow, AgentSlot, Change, Limits, Models, OnAgent, OnChange, agent_fields, ai_choice, limit_fields,
+    permission_choice,
+};
+use crate::folder_picker::{FolderPicker, Picked, unquote};
+use crate::prefs;
+use crate::ui::{
+    BtnSize, Button, Dialog, Select, SelectOption, Size, TextArea, TextField, Tw, Ui, Variant, agent_mark, autofocus,
+    dialog_footer, dialog_header, field, hint, icon, label,
+};
+use fstack_core::{
+    AgentConfig, AgentKind, Catalog, Param, Permission, RosterEntry, SharedVisibility, SkillInfo, Workspace,
+    WorkspaceConfig,
+};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use std::rc::Rc;
+
+/// What the form tells the frame.
+pub enum FormEvent {
+    Saved { workspace: Box<Workspace>, created: bool },
+    Deleted,
+    Closed,
+}
+
+impl EventEmitter<FormEvent> for WorkspaceForm {}
+
+/// A team member: the nickname typed in a box, and the CLI choice beside it.
+struct Member {
+    nick: Entity<InputState>,
+    agent: AgentRow,
+    shared: SharedVisibility,
+}
+
+pub struct WorkspaceForm {
+    env: Env,
+    existing: Option<Workspace>,
+    config: WorkspaceConfig,
+    name: Entity<InputState>,
+    cwd: Entity<InputState>,
+    instructions: Entity<TextareaState>,
+    allow: Entity<TextareaState>,
+    orchestrator: AgentRow,
+    fallbacks: Vec<AgentRow>,
+    members: Vec<Member>,
+    limits: Limits,
+    skills: Vec<SkillInfo>,
+    advanced: bool,
+    confirm_delete: bool,
+    error: Option<Failure>,
+    picker: Option<Entity<FolderPicker>>,
+}
+
+/// Which row a change from `agent_fields` is for.
+#[derive(Clone, Copy)]
+enum Slot {
+    Orchestrator,
+    Fallback(usize),
+    Member(usize),
+}
+
+fn text_box(
+    window: &mut Window,
+    cx: &mut Context<WorkspaceForm>,
+    placeholder: SharedString,
+    value: &str,
+) -> Entity<InputState> {
+    cx.new(|cx| {
+        let mut state = InputState::new(window, cx).placeholder(placeholder);
+        if !value.is_empty() {
+            state.set_value(value.to_owned(), window, cx);
+        }
+        state
+    })
+}
+
+fn area(
+    window: &mut Window,
+    cx: &mut Context<WorkspaceForm>,
+    placeholder: SharedString,
+    value: &str,
+) -> Entity<TextareaState> {
+    cx.new(|cx| {
+        let mut state = TextareaState::new(window, cx).auto_grow(1, 20).placeholder(placeholder);
+        if !value.is_empty() {
+            state.set_value(value.to_owned(), window, cx);
+        }
+        state
+    })
+}
+
+impl WorkspaceForm {
+    pub fn new(env: Env, existing: Option<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let locale = prefs::get(cx).locale;
+        let t = |key: &str| SharedString::from(fstack_core::translate(locale, key, None));
+        let config = match &existing {
+            Some(w) => w.config.clone(),
+            None => {
+                let d = prefs::get(cx).workspace.apply();
+                WorkspaceConfig {
+                    name: String::new(),
+                    cwd: String::new(),
+                    permission: d.permission,
+                    allow: Vec::new(),
+                    instructions: String::new(),
+                    orchestrator: d.orchestrator,
+                    fallbacks: Vec::new(),
+                    roster: Vec::new(),
+                    agents: d.agents,
+                    budget: d.budget,
+                    max_workers: d.max_workers,
+                    review: d.review,
+                }
+            }
+        };
+        let name = text_box(window, cx, t("form.namePh"), &config.name);
+        let cwd = text_box(window, cx, "F:\\Workspace\\my-app".into(), &config.cwd);
+        // Explorer's "Copy as path" wraps the path in quotes.
+        cx.subscribe_in(&cwd, window, |_, state, event: &InputEvent, window, cx| {
+            if matches!(event, InputEvent::Change) {
+                let text = state.read(cx).value().to_string();
+                let clean = unquote(&text);
+                if clean != text {
+                    state.update(cx, |s, cx| s.set_value(clean, window, cx));
+                }
+            }
+        })
+        .detach();
+        let instructions = area(window, cx, t("form.instructionsPh"), &config.instructions);
+        let allow = area(window, cx, t("form.allowPh"), &config.allow.join("\n"));
+        let orchestrator = Self::row(config.orchestrator.clone(), window, cx);
+        let fallbacks = config
+            .fallbacks
+            .iter()
+            .map(|f| Self::row(f.clone(), window, cx))
+            .collect();
+        let members = config.roster.iter().map(|r| Self::member(r, window, cx)).collect();
+        let limits = Limits::new(
+            window,
+            cx,
+            config.budget,
+            config.max_workers,
+            t("form.budgetPh"),
+            |this, change, _, _| match change {
+                Change::Budget(n) => this.config.budget = n,
+                Change::MaxWorkers(n) => this.config.max_workers = n,
+                _ => {}
+            },
+        );
+        let skills = existing
+            .as_ref()
+            .map(|w| backend::skills(std::path::Path::new(&w.config.cwd), &env.home))
+            .unwrap_or_default();
+        autofocus(&name, window, cx);
+        WorkspaceForm {
+            advanced: existing.is_some(),
+            env,
+            existing,
+            config,
+            name,
+            cwd,
+            instructions,
+            allow,
+            orchestrator,
+            fallbacks,
+            members,
+            limits,
+            skills,
+            confirm_delete: false,
+            error: None,
+            picker: None,
+        }
+    }
+
+    /// The model box of one choice, which the model list's "type my own" shows.
+    fn row(config: AgentConfig, window: &mut Window, cx: &mut Context<Self>) -> AgentRow {
+        let model = text_box(
+            window,
+            cx,
+            SharedString::from(fstack_core::translate(prefs::get(cx).locale, "form.modelPh", None)),
+            &config.model,
+        );
+        AgentRow {
+            config,
+            typing: false,
+            model,
+        }
+    }
+
+    fn member(entry: &RosterEntry, window: &mut Window, cx: &mut Context<Self>) -> Member {
+        let nick = text_box(
+            window,
+            cx,
+            SharedString::from(fstack_core::translate(prefs::get(cx).locale, "form.nick", None)),
+            &entry.name,
+        );
+        // The page forces a nickname to lower case as it is typed.
+        cx.subscribe_in(&nick, window, |_, state, event: &InputEvent, window, cx| {
+            if matches!(event, InputEvent::Change) {
+                let text = state.read(cx).value().to_string();
+                if text.to_lowercase() != text {
+                    state.update(cx, |s, cx| s.set_value(text.to_lowercase(), window, cx));
+                }
+            }
+        })
+        .detach();
+        Member {
+            nick,
+            agent: Self::row(
+                AgentConfig {
+                    agent: entry.agent,
+                    model: entry.model.clone(),
+                    effort: entry.effort.clone(),
+                },
+                window,
+                cx,
+            ),
+            shared: entry.shared,
+        }
+    }
+
+    fn slot(&mut self, slot: Slot) -> &mut AgentRow {
+        match slot {
+            Slot::Orchestrator => &mut self.orchestrator,
+            Slot::Fallback(i) => &mut self.fallbacks[i],
+            Slot::Member(i) => &mut self.members[i].agent,
+        }
+    }
+
+    fn edit(&mut self, slot: Slot, edit: AgentEdit, window: &mut Window, cx: &mut Context<Self>) {
+        let row = self.slot(slot);
+        match edit {
+            AgentEdit::Typing(on) => row.typing = on,
+            AgentEdit::Config(config) => {
+                let changed_agent = config.agent != row.config.agent;
+                row.config = config;
+                let model = row.model.clone();
+                let text = row.config.model.clone();
+                if changed_agent {
+                    row.typing = false;
+                }
+                model.update(cx, |s, cx| {
+                    if s.value().as_ref() != text {
+                        s.set_value(text, window, cx);
+                    }
+                });
+            }
+        }
+        cx.notify();
+    }
+
+    fn on_agent(&self, slot: Slot, cx: &mut Context<Self>) -> OnAgent {
+        let this = cx.entity();
+        Rc::new(move |edit, window, cx| this.update(cx, |form, cx| form.edit(slot, edit, window, cx)))
+    }
+
+    fn on_change(&self, cx: &mut Context<Self>) -> OnChange {
+        let this = cx.entity();
+        Rc::new(move |change, _, cx| {
+            this.update(cx, |form, cx| {
+                match change {
+                    Change::Orchestrator(o) => {
+                        form.orchestrator.config = o.clone();
+                        form.orchestrator.typing = false;
+                        form.config.orchestrator = o;
+                    }
+                    Change::Agents(a) => form.config.agents = a,
+                    Change::Permission(p) => form.config.permission = p,
+                    Change::Budget(n) => form.config.budget = n,
+                    Change::MaxWorkers(n) => form.config.max_workers = n,
+                    Change::Review(r) => form.config.review = r,
+                }
+                cx.notify();
+            })
+        })
+    }
+
+    /// The config the boxes and choices hold now, as the page's `save` sends it.
+    fn collect(&self, cx: &App) -> WorkspaceConfig {
+        let mut config = self.config.clone();
+        config.name = self.name.read(cx).value().to_string();
+        config.cwd = self.cwd.read(cx).value().to_string();
+        config.instructions = self.instructions.read(cx).value().to_string();
+        config.allow = self.allow.read(cx).value().split('\n').map(str::to_owned).collect();
+        config.orchestrator = self.orchestrator.config.clone();
+        for (target, row) in config.fallbacks.iter_mut().zip(&self.fallbacks) {
+            *target = row.config.clone();
+        }
+        config.fallbacks.truncate(self.fallbacks.len());
+        config.roster = self
+            .members
+            .iter()
+            .map(|m| RosterEntry {
+                name: m.nick.read(cx).value().to_string(),
+                agent: m.agent.config.agent,
+                model: m.agent.config.model.clone(),
+                effort: m.agent.config.effort.clone(),
+                shared: m.shared,
+            })
+            .collect();
+        // The main AI's CLI is always allowed: picking it is allowing it.
+        config.agents = AgentKind::ALL
+            .into_iter()
+            .filter(|a| config.agents.contains(a) || *a == config.orchestrator.agent)
+            .collect();
+        config
+    }
+
+    pub(crate) fn set_texts(&mut self, name: &str, cwd: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.name.update(cx, |s, cx| s.set_value(name.to_owned(), window, cx));
+        self.cwd.update(cx, |s, cx| s.set_value(cwd.to_owned(), window, cx));
+    }
+
+    pub(crate) fn save(&mut self, cx: &mut Context<Self>) {
+        let config = self.collect(cx);
+        let result = match &self.existing {
+            Some(w) => backend::update(&self.env.data, &w.id, &config),
+            None => backend::create(&self.env.data, &config),
+        };
+        match result {
+            Ok(workspace) => cx.emit(FormEvent::Saved {
+                workspace: Box::new(workspace),
+                created: self.existing.is_none(),
+            }),
+            Err(err) => {
+                self.error = Some(err);
+                cx.notify();
+            }
+        }
+    }
+
+    pub(crate) fn delete(&mut self, cx: &mut Context<Self>) {
+        let Some(w) = &self.existing else { return };
+        if !self.confirm_delete {
+            self.confirm_delete = true;
+            return cx.notify();
+        }
+        match backend::delete(&self.env.data, &w.id) {
+            Ok(()) => cx.emit(FormEvent::Deleted),
+            Err(err) => {
+                self.error = Some(err);
+                cx.notify();
+            }
+        }
+    }
+
+    fn browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let start = self.cwd.read(cx).value().to_string();
+        let picker = cx.new(|cx| FolderPicker::new(&start, window, cx));
+        cx.subscribe_in(&picker, window, |this, _, event: &Picked, window, cx| {
+            if let Picked::Folder(path) = event {
+                this.cwd.update(cx, |s, cx| s.set_value(path.clone(), window, cx));
+            }
+            this.picker = None;
+            cx.notify();
+        })
+        .detach();
+        self.picker = Some(picker);
+        cx.notify();
+    }
+
+    fn row_grid(ui: &Ui, cols: Vec<(Option<f32>, AnyElement)>) -> Div {
+        // `grid gap-2 sm:grid-cols-[...]`: a fixed rem width per column, or the rest (None); stacked below `sm`.
+        if !ui.sm() {
+            return div()
+                .flex()
+                .flex_col()
+                .gap(ui.r(0.5))
+                .children(cols.into_iter().map(|(_, e)| e));
+        }
+        div()
+            .flex()
+            .items_center()
+            .gap(ui.r(0.5))
+            .children(cols.into_iter().map(|(width, element)| match width {
+                Some(w) => div().flex_none().w(ui.r(w)).child(element),
+                None => div().flex_1().min_w_0().child(element),
+            }))
+    }
+
+    fn fields(
+        &self,
+        ui: &Ui,
+        catalog: &Catalog,
+        slot: Slot,
+        spec: AgentSlot,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        agent_fields(ui, spec, catalog, &self.config.agents, self.on_agent(slot, cx))
+    }
+
+    fn orchestrator_model(&self, ui: &Ui, catalog: &Catalog, cx: &mut Context<Self>) -> impl IntoElement {
+        let spec = AgentSlot {
+            id: "orch",
+            row: &self.orchestrator,
+            empty: ui.t("common.default"),
+            pick_agent: false,
+        };
+        let parts = self.fields(ui, catalog, Slot::Orchestrator, spec, cx);
+        let mut it = parts.into_iter();
+        let (model, effort) = (it.next().unwrap(), it.next().unwrap());
+        field(
+            ui,
+            ui.t("form.orchModel"),
+            Some(ui.t("form.orchModelHint")),
+            Self::row_grid(ui, vec![(None, model), (Some(9.), effort)]),
+        )
+    }
+
+    fn fallback_rows(&self, ui: &Ui, catalog: &Catalog, cx: &mut Context<Self>) -> impl IntoElement {
+        let tk = ui.tk;
+        let rows = self.fallbacks.iter().enumerate().map(|(i, row)| {
+            let id = format!("f{i}");
+            let spec = AgentSlot {
+                id: &id,
+                row,
+                empty: ui.t("common.default"),
+                pick_agent: true,
+            };
+            let mut parts = self.fields(ui, catalog, Slot::Fallback(i), spec, cx).into_iter();
+            let (agent, model, effort) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+            let remove = Button::new(SharedString::from(format!("fallback-remove-{i}")), ui)
+                .variant(Variant::Ghost)
+                .size(BtnSize::Icon)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.fallbacks.remove(i);
+                    cx.notify();
+                }))
+                .child(icon("x", ui.r(1.), tk.foreground));
+            Self::row_grid(
+                ui,
+                vec![
+                    (
+                        Some(4.5),
+                        div()
+                            .text(ui, Size::Xs)
+                            .text_color(tk.muted_foreground)
+                            .child(ui.tp("form.fallbackN", &[("n", Param::from(i as u64 + 1))]))
+                            .into_any_element(),
+                    ),
+                    (Some(8.), agent),
+                    (None, model),
+                    (Some(9.), effort),
+                    (Some(2.), remove.into_any_element()),
+                ],
+            )
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(ui.r(0.5))
+            .child(label(ui, ui.t("form.fallbacks")))
+            .child(hint(ui, ui.t("form.fallbacksHint")))
+            .children(rows)
+            .child(
+                div().flex().child(
+                    Button::new("fallback-add", ui)
+                        .variant(Variant::Outline)
+                        .size(BtnSize::Sm)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            let agent = if this.orchestrator.config.agent == AgentKind::Codex {
+                                AgentKind::Claude
+                            } else {
+                                AgentKind::Codex
+                            };
+                            let row = Self::row(
+                                AgentConfig {
+                                    agent,
+                                    model: String::new(),
+                                    effort: String::new(),
+                                },
+                                window,
+                                cx,
+                            );
+                            this.fallbacks.push(row);
+                            cx.notify();
+                        }))
+                        .child(icon("plus", ui.r(0.875), tk.foreground))
+                        .child(ui.t("form.addFallback")),
+                ),
+            )
+    }
+
+    fn team_rows(&self, ui: &Ui, catalog: &Catalog, cx: &mut Context<Self>) -> impl IntoElement {
+        let tk = ui.tk;
+        let rows = self.members.iter().enumerate().map(|(i, m)| {
+            let id = format!("r{i}");
+            let spec = AgentSlot {
+                id: &id,
+                row: &m.agent,
+                empty: ui.t("common.auto"),
+                pick_agent: true,
+            };
+            let mut parts = self.fields(ui, catalog, Slot::Member(i), spec, cx).into_iter();
+            let (agent, model, effort) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+            let shared = {
+                let this = cx.entity();
+                Select::new(
+                    ui,
+                    format!("r{i}-shared"),
+                    match m.shared {
+                        SharedVisibility::Auto => "__default",
+                        SharedVisibility::On => "on",
+                        SharedVisibility::Off => "off",
+                    },
+                    vec![
+                        SelectOption::new("__default", ui.t("form.sharedAuto")),
+                        SelectOption::new("on", ui.t("form.sharedOn")),
+                        SelectOption::new("off", ui.t("form.sharedOff")),
+                    ],
+                    move |choice, _, cx| {
+                        let value = match choice.as_ref() {
+                            "on" => SharedVisibility::On,
+                            "off" => SharedVisibility::Off,
+                            _ => SharedVisibility::Auto,
+                        };
+                        this.update(cx, |form, cx| {
+                            form.members[i].shared = value;
+                            cx.notify();
+                        });
+                    },
+                )
+            };
+            let remove = Button::new(SharedString::from(format!("member-remove-{i}")), ui)
+                .variant(Variant::Ghost)
+                .size(BtnSize::Icon)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.members.remove(i);
+                    cx.notify();
+                }))
+                .child(icon("x", ui.r(1.), tk.foreground));
+            let nick = TextField::new(ui, format!("r{i}-nick"), &m.nick);
+            if ui.sm() {
+                // Two rows of one grid: the shared choice sits under the CLI and the model.
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(ui.r(0.5))
+                    .child(Self::row_grid(
+                        ui,
+                        vec![
+                            (Some(8.), nick.into_any_element()),
+                            (Some(8.), agent),
+                            (None, model),
+                            (Some(9.), effort),
+                            (Some(2.), remove.into_any_element()),
+                        ],
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(ui.r(0.5))
+                            .child(div().flex_none().w(ui.r(8.)))
+                            .child(div().flex_1().min_w_0().child(shared))
+                            .child(div().flex_none().w(ui.r(11.5))),
+                    )
+            } else {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(ui.r(0.5))
+                    .rounded(ui.radius(1.4))
+                    .border_1()
+                    .border_color(tk.border)
+                    .p(ui.r(0.5))
+                    .child(nick)
+                    .child(agent)
+                    .child(model)
+                    .child(effort)
+                    .child(shared)
+                    .child(remove)
+            }
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(ui.r(0.5))
+            .child(label(ui, ui.t("form.team")))
+            .child(hint(ui, ui.t("form.teamHint")))
+            .children(rows)
+            .child(
+                div().flex().child(
+                    Button::new("member-add", ui)
+                        .variant(Variant::Outline)
+                        .size(BtnSize::Sm)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            let entry = RosterEntry {
+                                name: String::new(),
+                                agent: AgentKind::Codex,
+                                model: String::new(),
+                                effort: String::new(),
+                                shared: SharedVisibility::Auto,
+                            };
+                            let member = Self::member(&entry, window, cx);
+                            this.members.push(member);
+                            cx.notify();
+                        }))
+                        .child(icon("plus", ui.r(0.875), tk.foreground))
+                        .child(ui.t("form.addMember")),
+                ),
+            )
+    }
+
+    /// `Skills`: bundled and learned skills, and whether each CLI here, and in every project, already has them.
+    fn skills_panel(&self, ui: &Ui, cx: &mut Context<Self>) -> impl IntoElement {
+        let tk = ui.tk;
+        let cwd = self.existing.as_ref().map(|w| w.config.cwd.clone()).unwrap_or_default();
+        let badge = |on: bool, text: SharedString, mark: AnyElement| {
+            div()
+                .flex()
+                .items_center()
+                .gap(ui.r(0.25))
+                .rounded_full()
+                .border_1()
+                .border_color(if on { tk.foreground.opacity(0.4) } else { tk.border })
+                .px(ui.r(0.5))
+                .py(ui.r(0.125))
+                .text(ui, Size::Rem(0.6875))
+                .text_color(if on { tk.foreground } else { tk.muted_foreground })
+                .child(mark)
+                .child(text)
+        };
+        let items = self.skills.iter().map(|s| {
+            let all = AgentKind::ALL.iter().all(|a| s.installed.contains(a));
+            let name = s.name.clone();
+            let install = |everywhere: bool, id: String, label: SharedString, ghost: bool, cx: &mut Context<Self>| {
+                let (cwd, name) = (cwd.clone(), name.clone());
+                Button::new(SharedString::from(id), ui)
+                    .variant(if ghost { Variant::Ghost } else { Variant::Outline })
+                    .size(BtnSize::Sm)
+                    .pill()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        match backend::install_skill(std::path::Path::new(&cwd), &this.env.home, &name, everywhere) {
+                            Ok(()) => {
+                                this.error = None;
+                                this.skills = backend::skills(std::path::Path::new(&cwd), &this.env.home);
+                            }
+                            Err(err) => this.error = Some(err),
+                        }
+                        cx.notify();
+                    }))
+                    .child(label)
+            };
+            div()
+                .flex()
+                .items_start()
+                .gap(ui.r(0.75))
+                .rounded(ui.radius(1.4))
+                .border_1()
+                .border_color(tk.border)
+                .p(ui.r(0.75))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(ui.r(0.25))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(ui.r(0.5))
+                                .child(div().mono(ui, Size::Sm).medium().child(s.name.clone()))
+                                .children(s.learned.unwrap_or(false).then(|| {
+                                    div()
+                                        .rounded_full()
+                                        .border_1()
+                                        .border_color(tk.border)
+                                        .px(ui.r(0.5))
+                                        .py(ui.r(0.125))
+                                        .text(ui, Size::Rem(0.6875))
+                                        .text_color(tk.muted_foreground)
+                                        .child(ui.t("skills.learned"))
+                                })),
+                        )
+                        .child(
+                            div()
+                                .text(ui, Size::Xs)
+                                .line_height(relative(1.625))
+                                .text_color(tk.muted_foreground)
+                                .child(s.description.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(ui.r(0.375))
+                                .pt(ui.r(0.125))
+                                .children(AgentKind::ALL.into_iter().map(|a| {
+                                    let on = s.installed.contains(&a);
+                                    badge(
+                                        on,
+                                        crate::ui::agent_name(a).into(),
+                                        if on {
+                                            icon("check", ui.r(0.75), tk.foreground).into_any_element()
+                                        } else {
+                                            agent_mark(a, ui.r(0.75), tk.muted_foreground).into_any_element()
+                                        },
+                                    )
+                                }))
+                                .children(s.learned.unwrap_or(false).then(|| {
+                                    badge(
+                                        s.everywhere,
+                                        ui.t("skills.everywhere"),
+                                        icon(
+                                            if s.everywhere { "check" } else { "globe" },
+                                            ui.r(0.75),
+                                            if s.everywhere {
+                                                tk.foreground
+                                            } else {
+                                                tk.muted_foreground
+                                            },
+                                        )
+                                        .into_any_element(),
+                                    )
+                                })),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .items_end()
+                        .gap(ui.r(0.375))
+                        .child(install(
+                            false,
+                            format!("skill-{}", s.name),
+                            ui.t(if all { "skills.reinstall" } else { "skills.install" }),
+                            all,
+                            cx,
+                        ))
+                        .children(s.learned.unwrap_or(false).then(|| {
+                            install(
+                                true,
+                                format!("skill-all-{}", s.name),
+                                ui.t("skills.installEverywhere"),
+                                s.everywhere,
+                                cx,
+                            )
+                        })),
+                )
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(ui.r(0.5))
+            .child(label(ui, ui.t("skills.title")))
+            .child(hint(ui, ui.t("skills.hint")))
+            .children(self.skills.is_empty().then(|| {
+                div()
+                    .text(ui, Size::Sm)
+                    .text_color(tk.muted_foreground)
+                    .child(ui.t("skills.none"))
+            }))
+            .children(items)
+    }
+}
+
+impl Render for WorkspaceForm {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = &Ui::new(window, cx);
+        let tk = ui.tk;
+        let editing = self.existing.is_some();
+        let catalog = cx.global::<Models>().0.clone();
+        let this = cx.entity();
+        let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(FormEvent::Closed));
+
+        let identity = div()
+            .flex()
+            .gap(ui.r(1.))
+            .when(!ui.sm(), |d| d.flex_col())
+            .child(div().flex_1().min_w_0().child(field(
+                ui,
+                ui.t("form.name"),
+                None,
+                TextField::new(ui, "ws-name", &self.name),
+            )))
+            .child(
+                div().flex_1().min_w_0().child(field(
+                    ui,
+                    ui.t("form.folder"),
+                    None,
+                    div()
+                        .flex()
+                        .gap(ui.r(0.375))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(TextField::new(ui, "ws-cwd", &self.cwd).mono()),
+                        )
+                        .child(
+                            Button::new("folder-browse", ui)
+                                .variant(Variant::Outline)
+                                .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx)))
+                                .child(icon("folder-open", ui.r(1.), tk.foreground))
+                                .child(ui.t("folder.browse")),
+                        ),
+                )),
+            );
+        let on_change = self.on_change(cx);
+        let defaults = fstack_core::WorkspaceDefaults {
+            orchestrator: self.orchestrator.config.clone(),
+            agents: self.config.agents.clone(),
+            permission: self.config.permission,
+            budget: self.config.budget,
+            max_workers: self.config.max_workers,
+            review: self.config.review,
+        };
+        let advanced = self.advanced.then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(ui.r(1.25))
+                .child(self.orchestrator_model(ui, &catalog, cx))
+                .child(self.fallback_rows(ui, &catalog, cx))
+                .child(self.team_rows(ui, &catalog, cx))
+                .child(field(
+                    ui,
+                    ui.t("form.instructions"),
+                    Some(ui.t("form.instructionsHint")),
+                    TextArea::new(ui, "ws-instructions", &self.instructions),
+                ))
+                .child(limit_fields(ui, &self.limits, self.config.review, on_change.clone()))
+                .child(permission_choice(ui, self.config.permission, on_change.clone()))
+                .children((self.config.permission == Permission::Edit).then(|| {
+                    field(
+                        ui,
+                        ui.t("form.allow"),
+                        Some(ui.t("form.allowHint")),
+                        TextArea::new(ui, "ws-allow", &self.allow).mono(),
+                    )
+                }))
+                .children(editing.then(|| self.skills_panel(ui, cx)))
+        });
+        let form = div()
+            .flex()
+            .flex_col()
+            .gap(ui.r(1.25))
+            .child(identity)
+            .child(div().mt(-ui.r(0.75)).child(hint(ui, ui.t("form.folderHint"))))
+            .child(ai_choice(ui, &defaults, on_change))
+            .child(
+                div().flex().child(
+                    div()
+                        .id("advanced-toggle")
+                        .text(ui, Size::Sm)
+                        .underline()
+                        .cursor_pointer()
+                        .hover(move |s| s.text_color(tk.muted_foreground))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.advanced = !this.advanced;
+                            cx.notify();
+                        }))
+                        .child(ui.t(if self.advanced {
+                            "form.advancedHide"
+                        } else {
+                            "form.advanced"
+                        })),
+                ),
+            )
+            .children(advanced);
+        let footer = dialog_footer(ui)
+            .justify_between()
+            .child(if editing {
+                Button::new("workspace-delete", ui)
+                    .variant(Variant::Ghost)
+                    .on_click(cx.listener(|this, _, _, cx| this.delete(cx)))
+                    .child(ui.t(if self.confirm_delete {
+                        "form.deleteConfirm"
+                    } else {
+                        "form.delete"
+                    }))
+                    .into_any_element()
+            } else {
+                div().into_any_element()
+            })
+            .child(
+                Button::new("workspace-save", ui)
+                    .on_click(cx.listener(|this, _, _, cx| this.save(cx)))
+                    .child(ui.t(if editing { "common.save" } else { "form.create" })),
+            );
+        let dialog = Dialog::new(ui, "workspace", close)
+            .max_w(42.)
+            .max_h(0.9)
+            .child(dialog_header(
+                ui,
+                ui.t(if editing { "form.titleEdit" } else { "form.titleNew" }),
+                ui.t("form.desc"),
+                Some(Size::Lg),
+            ))
+            .child(form)
+            .children(self.error.as_ref().map(|err| {
+                div()
+                    .rounded(ui.radius(1.4))
+                    .bg(tk.muted)
+                    .px(ui.r(0.75))
+                    .py(ui.r(0.5))
+                    .text(ui, Size::Sm)
+                    .child(err.text(ui.locale))
+            }))
+            .child(footer);
+        div().absolute().inset_0().child(dialog).children(self.picker.clone())
+    }
+}
