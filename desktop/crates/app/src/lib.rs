@@ -11,7 +11,10 @@ mod settings;
 mod shell;
 pub mod thai;
 pub mod theme;
+#[cfg(test)]
+mod testing;
 mod ui;
+mod workspace;
 mod workspace_form;
 
 use backend::Env;
