@@ -8,16 +8,16 @@ A local web app that runs the `claude`, `codex` and `agy` CLIs as one team. Each
 
 ## Run
 
-Needs Node.js 22.18 or newer (developed on 26) and at least one of the three CLIs installed and logged in, or an OpenAI-compatible provider. The video and audio skills also need [uv](https://github.com/astral-sh/uv).
+Needs [Bun](https://bun.com) 1.5 or newer and at least one of the three CLIs installed and logged in, or an OpenAI-compatible provider. The video and audio skills also need [uv](https://github.com/astral-sh/uv).
 
 ```
 git clone --recursive https://github.com/mysbryce/fstack
 cd fstack
-npm install
-npm start
+bun install
+bun start
 ```
 
-Open http://localhost:4317. The server listens on 127.0.0.1 only; `PORT` changes the port. `npm run dev` serves the source with hot reload.
+Open http://localhost:4317. The server listens on 127.0.0.1 only; `PORT` changes the port. `bun run dev` serves the source with hot reload.
 
 ## Docs
 

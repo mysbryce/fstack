@@ -11,7 +11,7 @@ A local web app that runs the claude, codex and agy CLIs as one team. Use the te
 ## Layout
 
 ```
-client/            the page: React, built by Vite into dist/
+client/            the page: React, which Bun bundles from index.html when the server starts
   index.html
   public/          files served as they are (the icon)
   src/
@@ -19,16 +19,15 @@ client/            the page: React, built by Vite into dist/
     components/    their parts; shadcn primitives in components/ui/
     hooks/
     lib/           api.ts (every call to the server), prefs.ts, utils.ts
-server/            plain Node: `node server/main.ts` runs the TypeScript as it is
+server/            Bun: `bun server/main.ts` runs the TypeScript as it is
   runtime/         workspaces and their sessions
 shared/            types and UI text that both the page and the server import
   locales/         one file per language
 skills/            skills fstack installs for a workspace's CLIs; each one's vendor/ holds git submodules
 data/              workspaces and their history, made at run time
-dist/              the built page, made by `npm run build`
 ```
 
-The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server imports `shared/` by relative path. Config files stay at the top, where their tools look for them: `package.json`, `tsconfig.json`, `vite.config.ts` (it points Vite at `client/`) and `components.json` (shadcn).
+The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server imports `shared/` by relative path. Config files stay at the top, where their tools look for them: `package.json`, `tsconfig.json`, `bunfig.toml` (Bun's test, lint and format settings, and the Tailwind plugin for the page) and `components.json` (shadcn).
 
 - `server/main.ts`: HTTP routes, the local-only guard, and serving the page. `server/validate.ts` parses and checks what the page sends.
 - `server/runtime/`: `index.ts` is all `main.ts` calls, and it loads saved workspaces at start.
@@ -43,27 +42,21 @@ The page imports `client/src` as `@/` and `shared/` as `@shared/`; the server im
 
 ## Conventions
 
-- Code is hand-formatted to about 120 columns, with no formatter. Match the file you edit and keep its line endings (most files are CRLF). Git Bash's `sed -i` rewrites CRLF to LF, so edit with tools that keep line endings.
-- Node runs the server's TypeScript directly: erasable syntax only, `import type` for types, and `.ts` extensions in server imports.
+- `bun fmt` formats the code at 120 columns, with LF line endings.
+- Bun runs the server's TypeScript directly: `import type` for types, and `.ts` extensions in server imports. The server uses Bun's own API where there is one: `Bun.serve`, `Bun.spawn`, `Bun.Glob`.
 - `server/runtime/` modules import each other in cycles. Keep their top level to declarations; startup work goes in `runtime/index.ts`.
 - Every UI string is a key in `shared/locales/th.ts` with its English in `en.ts`; `tsc` fails until both have it. The server stores its notices as keys too.
 - UI parts build on the shadcn primitives in `client/src/components/ui/` and keep the black-and-white theme.
-- Tests are `node:test` files beside the code they test.
+- Tests are `bun:test` files beside the code they test.
 - Comments say why, in one line.
 
 A new workspace setting goes in `WorkspaceConfig` (`shared/types.ts`), `parseConfig` (`server/validate.ts`), a field in `client/src/components/workspace-fields.tsx` or `workspace-form.tsx` with its default in `BLANK_WORKSPACE`, and each file under `shared/locales/`.
 
 ## Checks
 
-Before calling a change done, run:
+Before calling a change done, run `bun run check`: `bun lint` with type checks, `bun fmt --check` and `bun test`.
 
-```
-npm run typecheck
-npm test
-npm run build
-```
-
-For a UI change, also run `npm run dev` and use the page at http://localhost:4317. On Windows the running server holds `client/` open: stop it before moving folders there.
+For a UI change, also run `bun run dev` and use the page at http://localhost:4317. On Windows the running server holds `client/` open: stop it before moving folders there.
 
 ## Commits
 
