@@ -1,0 +1,9 @@
+{
+  "config": {},
+  "script": [
+    { "for": "claude", "match": ["[from user]\nbuild it"], "reply": "Sending it to alpha.\n<dispatch to=\"alpha\">\nGoal: Write it\nWrite the thing.\n</dispatch>" },
+    { "for": "codex", "reply": "" },
+    { "for": "claude", "match": ["alpha ended its turn without a report or a reply"], "reply": "I will ask again." }
+  ],
+  "steps": [{ "send": ["orchestrator", "build it"] }, { "settle": true }]
+}

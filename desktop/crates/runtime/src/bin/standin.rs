@@ -8,8 +8,9 @@
 //!
 //! The first rule that fits answers: `for` (the CLI, any when left out), every string of `match` found in the prompt,
 //! and fewer than `times` earlier answers (any number when left out). Besides `reply` a rule may carry `error` (to
-//! stderr, exit code 1), `stderr`, `exit`, `delay_ms` (before the answer), `stdout` (plain text printed first) and `hang`
-//! (print, then wait to be killed). A prompt no rule fits is answered "ok".
+//! stderr, exit code 1), `stderr`, `exit`, `delay_ms` (before the answer), `stdout` (plain text printed first), `child`
+//! (starts a process of its own that waits forever, and writes its id to `child.pid`) and `hang` (print, then wait to be
+//! killed). A prompt no rule fits is answered "ok".
 
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -39,6 +40,12 @@ fn used(dir: &std::path::Path, i: usize, count: bool) -> usize {
 }
 
 fn main() {
+    // The process a rule's `child` starts.
+    if std::env::var_os("STANDIN_SLEEP").is_some() {
+        loop {
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let exe = std::env::current_exe().unwrap_or_default();
     let dir = exe.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -119,6 +126,15 @@ fn main() {
     }
     if let Some(plain) = rule["stderr"].as_str() {
         eprint!("{plain}");
+    }
+    if rule["child"].as_bool() == Some(true) {
+        // Never waited for: the test ends it by stopping this process's tree.
+        #[allow(clippy::zombie_processes)]
+        let child = std::process::Command::new(&exe)
+            .env("STANDIN_SLEEP", "1")
+            .spawn()
+            .expect("a child");
+        let _ = std::fs::write(dir.join("child.pid"), child.id().to_string());
     }
     if rule["hang"].as_bool() == Some(true) {
         loop {

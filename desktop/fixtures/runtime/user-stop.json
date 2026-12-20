@@ -1,0 +1,14 @@
+{
+  "config": {},
+  "script": [
+    { "for": "claude", "match": ["[from user]\nbuild it"], "reply": "Sending it to alpha.\n<dispatch to=\"alpha\">\nGoal: Write it\nWrite the thing.\n</dispatch>" },
+    { "for": "codex", "match": ["[from orchestrator]\nGoal: Write it"], "stdout": "working\n", "hang": true },
+    { "for": "claude", "match": ["The user stopped alpha"], "reply": "Noted." }
+  ],
+  "steps": [
+    { "send": ["orchestrator", "build it"] },
+    { "waitStarted": 1 },
+    { "stop": "alpha" },
+    { "settle": true }
+  ]
+}
