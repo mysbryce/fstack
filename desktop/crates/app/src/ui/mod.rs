@@ -63,6 +63,12 @@ impl Size {
         }
     }
 
+    /// The line height in px at a root size. GPUI rounds a line height to whole pixels, and a half pixel in exact arithmetic
+    /// (17.5 at the 14px root) lands either side of it from float noise, so it is rounded up here, where the page keeps the half.
+    fn leading(self, rem: f32) -> Pixels {
+        px((self.rem() * rem * self.line_height() + 0.001).round())
+    }
+
     fn line_height(self) -> f32 {
         match self {
             Size::Xs => 1. / 0.75,
@@ -136,22 +142,22 @@ pub trait Tw: Styled + Sized {
     /// `text-sm` and the like: font size, line height, and the page's sans family cut for that size.
     fn text(self, ui: &Ui, size: Size) -> Self {
         self.text_size(rems(size.rem()))
-            .line_height(relative(size.line_height()))
+            .line_height(size.leading(ui.rem))
             .font_family(fonts::sans(size.rem() * ui.rem))
     }
 
     /// `text-*` with `tracking-tight`: the same, in the face whose advances are shortened. SemiBold is the face's only weight.
     fn text_tight(self, ui: &Ui, size: Size) -> Self {
         self.text_size(rems(size.rem()))
-            .line_height(relative(size.line_height()))
+            .line_height(size.leading(ui.rem))
             .font_family(fonts::tight(size.rem() * ui.rem))
             .semibold()
     }
 
     /// `font-mono` at `size`: JetBrains Mono, which has one cut for every size.
-    fn mono(self, _ui: &Ui, size: Size) -> Self {
+    fn mono(self, ui: &Ui, size: Size) -> Self {
         self.text_size(rems(size.rem()))
-            .line_height(relative(size.line_height()))
+            .line_height(size.leading(ui.rem))
             .font_family(fonts::MONO)
     }
 
