@@ -132,4 +132,60 @@ mod tests {
             "err.emptyFile"
         );
     }
+
+    /// A junction (Windows) or symbolic link (elsewhere) at `link` that leads to `target`.
+    fn link_dir(link: &Path, target: &Path) {
+        #[cfg(windows)]
+        {
+            let r = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .output()
+                .unwrap();
+            assert!(r.status.success(), "mklink: {}", String::from_utf8_lossy(&r.stdout));
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    #[test]
+    fn a_file_over_20_mb_is_refused_and_one_of_exactly_20_mb_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = base64::engine::general_purpose::STANDARD;
+        let big = engine.encode(vec![b'x'; MAX_FILE + 1]);
+        let err = save_attachment(dir.path(), "big.bin", &big).unwrap_err();
+        assert_eq!((err.status, err.key.as_str()), (413, "err.tooLarge"));
+        assert!(
+            !dir.path().join(".fstack").exists(),
+            "nothing is written for a refused file"
+        );
+        let exact = engine.encode(vec![b'x'; MAX_FILE]);
+        let path = save_attachment(dir.path(), "exact.bin", &exact).unwrap();
+        assert_eq!(fs::metadata(path).unwrap().len(), MAX_FILE as u64);
+    }
+
+    #[test]
+    fn nothing_is_written_when_fstack_or_its_attachments_folder_leads_out_of_the_folder() {
+        let top = tempfile::tempdir().unwrap();
+        let (ws, out) = (top.path().join("ws"), top.path().join("out"));
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(out.join("attachments")).unwrap();
+        // .fstack itself is the link.
+        link_dir(&ws.join(".fstack"), &out);
+        let err = save_attachment(&ws, "a.txt", "aGVsbG8=").unwrap_err();
+        assert_eq!((err.status, err.key.as_str()), (400, "err.attachOutside"));
+        assert_eq!(fs::read_dir(out.join("attachments")).unwrap().count(), 0);
+        assert!(!out.join(".gitignore").exists());
+
+        // Only the attachments folder is the link.
+        let ws2 = top.path().join("ws2");
+        let out2 = top.path().join("out2");
+        fs::create_dir_all(ws2.join(".fstack")).unwrap();
+        fs::create_dir_all(&out2).unwrap();
+        link_dir(&ws2.join(".fstack").join("attachments"), &out2);
+        let err = save_attachment(&ws2, "a.txt", "aGVsbG8=").unwrap_err();
+        assert_eq!(err.key, "err.attachOutside");
+        assert_eq!(fs::read_dir(&out2).unwrap().count(), 0);
+    }
 }
