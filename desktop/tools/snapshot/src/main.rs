@@ -12,7 +12,8 @@
 //!     snapshot edges <in.png> <x> <y0> <y1>                  the rows where one column of pixels changes colour
 //!
 //! `--open` starts the select with that id open, `--keys` presses keys (`tab`, `shift-tab`, `enter`) and `--hover` puts the
-//! pointer at a point, which is how a focus ring, a hover state and a tooltip are photographed.
+//! pointer at a point, which is how a focus ring, a hover state and a tooltip are photographed. Without it the pointer is
+//! outside the window, whatever the reader's own is doing.
 //!
 //! The PNG is the window's client area at the display's scale, so it has no title bar. Preferences are in memory: a
 //! screen starts from the options. The runtime runs on the data folder (an empty one when there is no `--data`) with no CLI
@@ -154,6 +155,22 @@ impl Render for Holder {
     }
 }
 
+/// Moves the window's pointer to a point, as the mouse would.
+fn pointer(window: &AnyWindowHandle, position: Point<Pixels>, cx: &mut AsyncApp) -> Result<(), String> {
+    window
+        .update(cx, |_, window, cx| pointer_to(window, position, cx))
+        .map_err(|err| err.to_string())
+}
+
+fn pointer_to(window: &mut Window, position: Point<Pixels>, cx: &mut App) {
+    let event = MouseMoveEvent {
+        position,
+        pressed_button: None,
+        modifiers: Modifiers::default(),
+    };
+    window.dispatch_event(PlatformInput::MouseMove(event), cx);
+}
+
 /// One more frame, and a moment for what it started.
 async fn redraw(window: &AnyWindowHandle, cx: &mut AsyncApp) -> Result<(), String> {
     window
@@ -226,6 +243,10 @@ fn render(args: Args) -> ExitCode {
                         }
                         cx.background_executor().timer(Duration::from_millis(20)).await;
                     }
+                    // The window asks the OS where the real pointer is when it is made and sized, and this one sits at the
+                    // screen's corner: a row under the reader's own pointer would be photographed hovered. It starts outside,
+                    // and only `--hover` brings it in.
+                    pointer(&window, point(px(-1e4), px(-1e4)), cx)?;
                     // A screen that reads on its own (the rail lists the folder) is photographed once the reads are in: no call
                     // pending for a while, since an answer's view may start the next read when it takes it.
                     let mut quiet = 0;
@@ -285,23 +306,24 @@ fn render(args: Args) -> ExitCode {
                         redraw(&window, cx).await?;
                     }
                     if let Some(position) = hover {
-                        window
-                            .update(cx, |_, window, cx| {
-                                let event = MouseMoveEvent {
-                                    position,
-                                    pressed_button: None,
-                                    modifiers: Modifiers::default(),
-                                };
-                                window.dispatch_event(PlatformInput::MouseMove(event), cx)
-                            })
-                            .map_err(|err| err.to_string())?;
+                        pointer(&window, position, cx)?;
                         // A tooltip comes up after half a second of the pointer staying.
                         for _ in 0..24 {
                             redraw(&window, cx).await?;
                         }
                     }
                     window
-                        .update(cx, |_, window, _| {
+                        .update(cx, |_, window, cx| {
+                            // The window re-reads the OS pointer whenever its bounds change, and one more change can land
+                            // at any moment before this: the last frame is drawn with the pointer put outside again, in the
+                            // same breath as the photograph.
+                            if hover.is_none() {
+                                pointer_to(window, point(px(-1e4), px(-1e4)), cx);
+                                for _ in 0..2 {
+                                    window.refresh();
+                                    window.draw(cx).clear(cx);
+                                }
+                            }
                             let image = window.render_to_image().map_err(|err| err.to_string())?;
                             image.save(&out).map_err(|err| format!("{}: {err}", out.display()))
                         })
