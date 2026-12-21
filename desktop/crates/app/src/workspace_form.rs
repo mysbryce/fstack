@@ -230,6 +230,40 @@ impl WorkspaceForm {
         }
     }
 
+    /// "Add fallback": the other of claude and codex than the main AI, with its defaults.
+    fn add_fallback(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let agent = if self.orchestrator.config.agent == AgentKind::Codex {
+            AgentKind::Claude
+        } else {
+            AgentKind::Codex
+        };
+        let row = Self::row(
+            AgentConfig {
+                agent,
+                model: String::new(),
+                effort: String::new(),
+            },
+            window,
+            cx,
+        );
+        self.fallbacks.push(row);
+        cx.notify();
+    }
+
+    /// "Add member": a codex with no nickname yet.
+    fn add_member(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let entry = RosterEntry {
+            name: String::new(),
+            agent: AgentKind::Codex,
+            model: String::new(),
+            effort: String::new(),
+            shared: SharedVisibility::Auto,
+        };
+        let member = Self::member(&entry, window, cx);
+        self.members.push(member);
+        cx.notify();
+    }
+
     /// Takes what was typed in a row's model box as that row's model.
     fn model_typed(&mut self, state: &Entity<InputState>, cx: &mut Context<Self>) {
         let text = state.read(cx).value().to_string();
@@ -308,10 +342,7 @@ impl WorkspaceForm {
         config.instructions = self.instructions.read(cx).value().to_string();
         config.allow = self.allow.read(cx).value().split('\n').map(str::to_owned).collect();
         config.orchestrator = self.orchestrator.config.clone();
-        for (target, row) in config.fallbacks.iter_mut().zip(&self.fallbacks) {
-            *target = row.config.clone();
-        }
-        config.fallbacks.truncate(self.fallbacks.len());
+        config.fallbacks = self.fallbacks.iter().map(|row| row.config.clone()).collect();
         config.roster = self
             .members
             .iter()
@@ -489,24 +520,7 @@ impl WorkspaceForm {
                     Button::new("fallback-add", ui)
                         .variant(Variant::Outline)
                         .size(BtnSize::Sm)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            let agent = if this.orchestrator.config.agent == AgentKind::Codex {
-                                AgentKind::Claude
-                            } else {
-                                AgentKind::Codex
-                            };
-                            let row = Self::row(
-                                AgentConfig {
-                                    agent,
-                                    model: String::new(),
-                                    effort: String::new(),
-                                },
-                                window,
-                                cx,
-                            );
-                            this.fallbacks.push(row);
-                            cx.notify();
-                        }))
+                        .on_click(cx.listener(|this, _, window, cx| this.add_fallback(window, cx)))
                         .child(icon("plus", ui.r(0.875), tk.foreground))
                         .child(ui.t("form.addFallback")),
                 ),
@@ -615,18 +629,7 @@ impl WorkspaceForm {
                     Button::new("member-add", ui)
                         .variant(Variant::Outline)
                         .size(BtnSize::Sm)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            let entry = RosterEntry {
-                                name: String::new(),
-                                agent: AgentKind::Codex,
-                                model: String::new(),
-                                effort: String::new(),
-                                shared: SharedVisibility::Auto,
-                            };
-                            let member = Self::member(&entry, window, cx);
-                            this.members.push(member);
-                            cx.notify();
-                        }))
+                        .on_click(cx.listener(|this, _, window, cx| this.add_member(window, cx)))
                         .child(icon("plus", ui.r(0.875), tk.foreground))
                         .child(ui.t("form.addMember")),
                 ),
@@ -984,6 +987,37 @@ mod tests {
         window
             .read_with(cx, |form, cx| {
                 assert_eq!(form.collect(cx).orchestrator.model, "my-model");
+            })
+            .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn a_fallback_and_a_member_added_to_the_form_are_saved(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(prefs::Prefs::default(), None, cx);
+            cx.set_global(crate::fields::Models(fstack_core::Catalog::default()));
+        });
+        let window = cx.add_window(|window, cx| WorkspaceForm::new(env, None, window, cx));
+        window
+            .update(cx, |form, window, cx| {
+                form.add_fallback(window, cx);
+                form.add_member(window, cx);
+                form.members[0]
+                    .nick
+                    .update(cx, |s, cx| s.set_value("tester", window, cx));
+            })
+            .unwrap();
+        window
+            .read_with(cx, |form, cx| {
+                let config = form.collect(cx);
+                // Claude is the main AI by default, so the fallback is the other one.
+                assert_eq!(config.fallbacks.len(), 1);
+                assert_eq!(config.fallbacks[0].agent, fstack_core::AgentKind::Codex);
+                assert_eq!(config.roster.len(), 1);
+                assert_eq!(config.roster[0].agent, fstack_core::AgentKind::Codex);
             })
             .unwrap();
     }
