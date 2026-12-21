@@ -164,7 +164,13 @@ export const SCENARIOS: Scenario[] = [
   {
     name: "rail-focus",
     screen: "ws-rail-focus",
-    page: () => workspace(RAIL, [{ eval: `document.querySelectorAll('button[aria-pressed]')[1].click()` }]),
+    // The rail's card, not the composer's chip that comes first in the page and only picks who is written to.
+    page: () =>
+      workspace(RAIL, [
+        {
+          eval: `[...document.querySelectorAll('button[aria-pressed]')].find((b) => b.className.includes('rounded-xl') && b.textContent.includes('tester')).click()`,
+        },
+      ]),
   },
   { name: "rail-tasks", screen: "ws-rail-tasks", page: () => workspace(RAIL, [railTab(2)]) },
   {
