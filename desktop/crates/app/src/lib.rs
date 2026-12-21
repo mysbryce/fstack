@@ -45,7 +45,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 55] = [
+pub const SCREENS: [&str; 56] = [
     "home",
     "workspace",
     "ws-review",
@@ -62,6 +62,7 @@ pub const SCREENS: [&str; 55] = [
     "ws-rail-focus",
     "ws-rail-tasks",
     "ws-rail-tasks-edit",
+    "ws-rail-tasks-status",
     "ws-rail-files",
     "ws-rail-git",
     "ws-rail-git-diff",
@@ -149,6 +150,7 @@ fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
         "ws-rail-focus" => (RAIL, "focus:tester"),
         "ws-rail-tasks" => (RAIL, "rail:tasks"),
         "ws-rail-tasks-edit" => (RAIL, "rail:tasks;edit"),
+        "ws-rail-tasks-status" => (RAIL, "rail:tasks;status:1"),
         "ws-rail-files" => (RAIL, "rail:files;open:src"),
         "ws-rail-git" => (RAIL, "rail:git"),
         "ws-rail-git-diff" => (RAIL, "rail:git;diff:src/ProductCard.tsx"),

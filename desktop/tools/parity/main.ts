@@ -322,6 +322,13 @@ export const SCENARIOS: Scenario[] = [
   { name: "provider-delete", screen: "provider-delete", appOnly: true, page: () => settings("providers") },
   // A select's list: the page's Radix list is set over the chosen item, the app's must be too. Radix opens on a press of the
   // mouse, so these click for real. The form's first select is the main AI's model, its second the effort.
+  // The status of a task is a Radix select too: its list opens over the icon, with the task's own status on it.
+  {
+    name: "select-status",
+    screen: "ws-rail-tasks-status",
+    page: () =>
+      workspace(RAIL, [railTab(2), { wait: 200 }, { click: "li:nth-child(2) button[role=combobox]" }, { wait: 200 }]),
+  },
   {
     name: "select-model",
     screen: "form-edit",

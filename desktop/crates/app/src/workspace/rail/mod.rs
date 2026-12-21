@@ -469,7 +469,7 @@ impl Rail {
 
     /// Puts the rail in a state the snapshot tool photographs, from steps joined by `;`: `tasks`, `files`, `git` pick a tab;
     /// `open:src` opens a folder of the tree; `diff:path` opens a changed file's diff; `branches`, `show:n` (the nth commit)
-    /// and `menu:path` open what they name; `edit` edits the goal; `remove:name` and `prompt` ask the questions the page puts to the browser.
+    /// and `menu:path` open what they name; `edit` edits the goal; `status:n` opens the status list of the nth task; `remove:name` and `prompt` ask the questions the page puts to the browser.
     pub fn script(&mut self, steps: &str, window: &mut Window, cx: &mut Context<Self>) {
         for step in steps.split(';') {
             if let Some(tab) = Tab::parse(step) {
@@ -488,6 +488,17 @@ impl Rail {
                 }
                 // The page is being updated (it called this), and the goal is read from it.
                 "edit" => cx.defer_in(window, |rail, window, cx| rail.edit_goal(window, cx)),
+                "status" => {
+                    let n: usize = arg.parse().unwrap_or(0);
+                    cx.defer_in(window, move |rail, _, cx| {
+                        let task = rail
+                            .page
+                            .upgrade()
+                            .and_then(|page| page.read(cx).state()?.board.tasks.get(n).map(|t| t.id));
+                        rail.board.status_open = task;
+                        cx.notify();
+                    })
+                }
                 "remove" => self.ask_remove(arg.to_owned(), window, cx),
                 "prompt" => self.act(
                     Act::BranchHere {
