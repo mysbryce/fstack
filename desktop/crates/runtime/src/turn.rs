@@ -781,7 +781,7 @@ fn finish_turn(rt: &mut Rt, name: &str, batch: Vec<Msg>, text: &str, error: Opti
     }
     // Moved meanwhile: the session already runs a new conversation, which gets no note from the old one.
     if handoff && error.is_none() && !stopped && !moved && !text.trim().is_empty() {
-        let note: String = text.trim().chars().take(HANDOFF_MAX).collect();
+        let note = fstack_agents::protocol::js::head(text.trim(), HANDOFF_MAX);
         s.handoff = Some(note.clone());
         s.cli_session_id = None;
         s.shared_rev = 0;
@@ -901,7 +901,7 @@ fn finish_turn(rt: &mut Rt, name: &str, batch: Vec<Msg>, text: &str, error: Opti
         .session(name)
         .is_some_and(|s| s.inbox.iter().any(|m| m.handoff == Some(true)));
     let open = rt.session(name).is_some_and(|s| s.cli_session_id.is_some());
-    if error.is_none() && !stopped && !handoff && !moved && open && stat.input >= rotate_at() && !has_handoff {
+    if error.is_none() && !stopped && !handoff && !moved && open && stat.input as f64 >= rotate_at() && !has_handoff {
         enqueue(
             rt,
             name,
