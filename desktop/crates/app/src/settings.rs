@@ -311,7 +311,8 @@ impl Settings {
                 .child(permission_choice(ui, form.permission, on.clone(), window, cx))
                 .child(limit_fields(ui, &self.limits, form.review, on, window, cx))
                 .child(
-                    div().child(
+                    // `w-fit`: a flex row keeps the button as wide as its words, where a block would stretch it.
+                    div().flex().child(
                         Button::new("reset-defaults", ui)
                             .variant(Variant::Outline)
                             .pill()
