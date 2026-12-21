@@ -16,6 +16,7 @@ import { en } from "../../../shared/locales/en.ts";
 import { th } from "../../../shared/locales/th.ts";
 import { Browser } from "./cdp.ts";
 import { type Look, type PageSide, ROOT, type Release, type Step, shoot, startServer } from "./page.ts";
+import { fillGraph } from "./graph.ts";
 import { makeRepo, patchWorkspace } from "./rail.ts";
 
 const SNAPSHOT = path.join(
@@ -43,8 +44,9 @@ type Scenario = {
   name: string;
   /** The app's screen. */
   screen: string;
-  /** The data the two sides read: the fixtures, an empty folder, or the fixtures with the code project as a workspace. */
-  data?: "fixtures" | "empty" | "code";
+  /** The data the two sides read: the fixtures, an empty folder, or the fixtures with the code project as a workspace
+   * (`graph`: with a lot in its code graph). */
+  data?: "fixtures" | "empty" | "code" | "graph";
   /** The page's side: the route to open, and what to do there. */
   page: (t: Text) => PageSide;
   /** A window of its own size. The app's cannot be taller than the display. */
@@ -326,10 +328,11 @@ const tab = (
   search: string,
   steps: Step[] | ((t: Text) => Step[]) = [],
   viewport = TAB_VIEW,
+  data: "code" | "graph" = "code",
 ): Scenario => ({
   name,
   screen: name,
-  data: "code",
+  data,
   viewport,
   page: (t) => ({
     url: CODE_URL(search),
@@ -374,6 +377,30 @@ export const TAB_SCENARIOS: Scenario[] = [
   tab("tabs-graph", "?graph=true"),
   tab("tabs-graph-node", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(1) button" }]),
   tab("tabs-graph-stale", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(3) button" }]),
+  // A graph with sixty-seven nodes: the side list scrolls, and a search narrows it to the ones that match.
+  tab("tabs-graph-many", "?graph=true", [{ wait: 800 }], TAB_VIEW, "graph"),
+  tab(
+    "tabs-graph-search",
+    "?graph=true",
+    [{ wait: 800 }, { click: "aside input" }, { type: "sku" }, { wait: 400 }],
+    TAB_VIEW,
+    "graph",
+  ),
+  // The node whose name and file are longer than the panel: both are cut with an ellipsis, as they are in the list.
+  tab(
+    "tabs-graph-long",
+    "?graph=true",
+    [
+      { wait: 800 },
+      { click: "aside input" },
+      { type: "breakdown" },
+      { wait: 300 },
+      { click: "aside ul li:nth-child(1) button" },
+      { wait: 300 },
+    ],
+    TAB_VIEW,
+    "graph",
+  ),
   // The update bar over a workspace page that has its tabs open.
   (() => {
     const base = tab("update-tabs", "?file=web%2Fcart.ts", [{ wait: 400 }]);
@@ -422,11 +449,15 @@ withRepo(appFixtures);
 const appCode = path.join(scratch, "app-code");
 cpSync(FIXTURES, appCode, { recursive: true });
 addCodeWorkspace(appCode, path.join(scratch, "code-app"));
+const appGraph = path.join(scratch, "app-graph");
+cpSync(FIXTURES, appGraph, { recursive: true });
+addCodeWorkspace(appGraph, path.join(scratch, "graph-app"), true);
 const rows: string[] = [];
 
 /** The third workspace: the first one's file, with the code project as its folder. The folder is a copy per side. */
-function addCodeWorkspace(data: string, cwd: string) {
+function addCodeWorkspace(data: string, cwd: string, graph = false) {
   cpSync(CODE, cwd, { recursive: true });
+  if (graph) fillGraph(cwd);
   const first = JSON.parse(
     readFileSync(path.join(FIXTURES, "workspaces", "11111111-0000-4000-8000-000000000001.json"), "utf8"),
   );
@@ -436,11 +467,12 @@ function addCodeWorkspace(data: string, cwd: string) {
 
 try {
   // One server run per data set: the page reads its data folder when it starts.
-  for (const data of ["fixtures", "empty", "code"] as const) {
+  for (const data of ["fixtures", "empty", "code", "graph"] as const) {
     const wanted = SCENARIOS.filter((s) => (s.data ?? "fixtures") === data && (!only || only.includes(s.name)));
     if (!wanted.length) continue;
     const server = await startServer(PORT, scratch, data !== "empty", (dir) => {
-      if (data === "code") addCodeWorkspace(dir, path.join(scratch, "code-page"));
+      if (data === "code" || data === "graph")
+        addCodeWorkspace(dir, path.join(scratch, `${data}-page`), data === "graph");
       else if (data === "fixtures") withRepo(dir);
     });
     const browser = await Browser.launch(CDP_PORT);
@@ -468,7 +500,7 @@ try {
             "--size",
             (seen ?? s.size ?? size).join("x"),
             "--data",
-            data === "empty" ? empty : data === "code" ? appCode : appFixtures,
+            { fixtures: appFixtures, empty, code: appCode, graph: appGraph }[data],
             "--home",
             path.join(scratch, "home"),
             ...(s.scroll ? ["--scroll", `${s.scroll.id}=${s.scroll.px}`] : []),
