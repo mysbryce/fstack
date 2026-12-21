@@ -253,6 +253,7 @@ impl Render for ProviderForm {
                     )
                     .child(
                         Button::new(SharedString::from(format!("m{i}e{k}-remove")), ui)
+                            .tip(ui.t("prov.removeEffort"))
                             .variant(Variant::Ghost)
                             .size(BtnSize::Icon)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -288,6 +289,7 @@ impl Render for ProviderForm {
                         )
                         .child(
                             Button::new(SharedString::from(format!("m{i}-remove")), ui)
+                                .tip(ui.t("prov.removeModel"))
                                 .variant(Variant::Ghost)
                                 .size(BtnSize::Icon)
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -339,7 +341,7 @@ impl Render for ProviderForm {
             .child(field(
                 ui,
                 ui.t("prov.apiKey"),
-                Some(ui.t("prov.keyHint")),
+                Some(ui.t("prov.keyHintApp")),
                 TextField::new(ui, "prov-key", &self.api_key).mono(),
             ))
             .child(
@@ -460,6 +462,7 @@ pub fn list(ui: &Ui, settings: &Settings, cx: &mut Context<Settings>) -> Vec<Any
             )
             .child(
                 Button::new(SharedString::from(format!("provider-edit-{}", p.id)), ui)
+                    .tip(ui.t("prov.edit"))
                     .variant(Variant::Ghost)
                     .size(BtnSize::Icon)
                     .on_click(
@@ -469,6 +472,7 @@ pub fn list(ui: &Ui, settings: &Settings, cx: &mut Context<Settings>) -> Vec<Any
             )
             .child(
                 Button::new(SharedString::from(format!("provider-delete-{}", p.id)), ui)
+                    .tip(ui.t("prov.delete"))
                     .variant(Variant::Ghost)
                     .size(BtnSize::Icon)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -489,7 +493,7 @@ pub fn list(ui: &Ui, settings: &Settings, cx: &mut Context<Settings>) -> Vec<Any
                     .text(ui, Size::Sm)
                     .line_height(relative(1.625))
                     .text_color(tk.muted_foreground)
-                    .child(ui.t("prov.desc")),
+                    .child(ui.t("prov.descApp")),
             )
             .children(error.map(|error| {
                 div()

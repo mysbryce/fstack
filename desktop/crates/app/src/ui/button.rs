@@ -1,6 +1,6 @@
 //! `components/ui/button.tsx`: the page's button variants and sizes.
 
-use super::{Size, Tw, Ui};
+use super::{Size, Tip as _, Tw, Ui};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -37,6 +37,8 @@ pub struct Button {
     fg: Option<Hsla>,
     disabled: bool,
     px: Option<f32>,
+    /// `title`.
+    tip: Option<SharedString>,
     on_click: Option<Click>,
     children: Vec<AnyElement>,
 }
@@ -55,6 +57,7 @@ impl Button {
             fg: None,
             disabled: false,
             px: None,
+            tip: None,
             on_click: None,
             children: Vec::new(),
         }
@@ -98,6 +101,12 @@ impl Button {
     /// The text color of a button in a muted row: the page's ghost button takes its parent's.
     pub fn text_color(mut self, color: Hsla) -> Self {
         self.fg = Some(color);
+        self
+    }
+
+    /// `title="..."`: the tooltip.
+    pub fn tip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tip = Some(text.into());
         self
     }
 
@@ -152,10 +161,12 @@ impl RenderOnce for Button {
             ),
         };
         // Muted text on a ghost or outline button is the caller's: `text_color` on the parent wins over `fg`.
-        let focus = window.use_keyed_state((self.id.clone(), "focus"), cx, |_, cx| cx.focus_handle());
-        let focus = focus.read(cx).clone();
-        let on_click = self.on_click;
         let disabled = self.disabled;
+        let focus = window.use_keyed_state((self.id.clone(), "focus"), cx, |_, cx| cx.focus_handle());
+        // The flag is the handle's: `tab_stop` on the element only reaches a handle the element made itself.
+        let focus = focus.read(cx).clone().tab_stop(!disabled);
+        let on_click = self.on_click;
+        let tip = self.tip;
         // The page fades a disabled button as a whole. GPUI fades each part on its own, which would wash out the white text
         // of a dark button: its fill is blended into the page's instead.
         let solid = matches!(self.variant, Variant::Default);
@@ -171,7 +182,6 @@ impl RenderOnce for Button {
         div()
             .id(self.id)
             .track_focus(&focus)
-            .tab_stop(!disabled)
             .relative()
             .flex()
             .flex_shrink_0()
@@ -196,6 +206,8 @@ impl RenderOnce for Button {
                     .hover(move |s| s.bg(hover_bg))
                     .active(|s| s.top(px(1.)))
                     .when_some(on_click, |d, f| d.on_click(f))
+                    // A disabled button has `pointer-events-none`, so its `title` never shows.
+                    .when_some(tip, |d, text| d.tip(text))
             })
             .children(focused.then(|| super::focus_ring(ui, radius)))
             .children(self.children)

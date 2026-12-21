@@ -13,6 +13,7 @@ mod form;
 pub mod menu;
 mod scroll;
 mod select;
+mod tooltip;
 
 pub use answer::*;
 pub use button::*;
@@ -21,6 +22,7 @@ pub use dialog::*;
 pub use form::*;
 pub use scroll::*;
 pub use select::*;
+pub use tooltip::*;
 
 use crate::fonts;
 use crate::prefs;
@@ -187,6 +189,39 @@ pub fn focus_ring(ui: &Ui, radius: Pixels) -> Div {
         .rounded(radius + px(3.))
         .border_3()
         .border_color(ui.tk.ring.opacity(0.5))
+}
+
+/// A handle for a row that is a whole control but no `Button`, and whether the keyboard (not a click) has it, which is when
+/// the page's `focus-visible:ring-2 ring-ring` shows. `stop` is whether Tab reaches it; the flag is the handle's, since
+/// `tab_stop` on the element only reaches a handle the element made itself.
+pub fn key_focus(id: impl Into<ElementId>, stop: bool, window: &mut Window, cx: &mut App) -> (FocusHandle, bool) {
+    let focus = window.use_keyed_state((id.into(), "focus"), cx, |_, cx| cx.focus_handle());
+    let focus = focus.read(cx).clone().tab_stop(stop);
+    let keyed = focus.is_focused(window) && window.last_input_was_keyboard();
+    (focus, keyed)
+}
+
+/// `ring-2 ring-ring` around a box of corner `radius`, as an element laid over it (see `focus_ring`). `border` is the width of
+/// the box's own border, which absolute children start inside of.
+pub fn ring_2(ui: &Ui, radius: Pixels, border: f32) -> Div {
+    div()
+        .absolute()
+        .inset(px(-2. - border))
+        .rounded(radius + px(2.))
+        .border_2()
+        .border_color(ui.tk.ring)
+}
+
+/// `shadow-md ring-1 ring-foreground/10`: the popover, select list and tooltip's edge.
+pub fn popover_shadow(ring: Hsla) -> Vec<BoxShadow> {
+    let drop = |y: f32, blur: f32, spread: f32| BoxShadow {
+        color: hsla(0., 0., 0., 0.1),
+        offset: point(px(0.), px(y)),
+        blur_radius: px(blur),
+        spread_radius: px(spread),
+        inset: false,
+    };
+    vec![drop(4., 6., -1.), drop(2., 4., -2.), ring_shadow(1., ring)]
 }
 
 pub fn ring_shadow(width: f32, color: Hsla) -> BoxShadow {
