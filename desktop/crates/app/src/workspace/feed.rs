@@ -12,7 +12,7 @@ use super::select::{self, CopySelection, Scope, Selectable, Selection};
 use super::usage::{turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
-use crate::ui::{ScrollPresets, Size, Tw, Ui, icon};
+use crate::ui::{Bar, ScrollPresets, Size, Tw, Ui, icon};
 use fstack_agents::protocol::report_text;
 use fstack_core::{
     AgentKind, Health, Locale, LogEntry, LogKind, Param, Report, ReportStatus, Session, SessionStatus, WorkspaceState,
@@ -1172,18 +1172,8 @@ impl Render for Feed {
         if self.seen.replace((max, viewport)) != (max, viewport) {
             window.on_next_frame(|window, _| window.refresh());
         }
-        let thumb = overflow.then(|| {
-            let height = (viewport * (viewport / (viewport + max))).max(px(24.));
-            let at = (-self.list.scroll_px_offset_for_scrollbar().y).max(px(0.)).min(max);
-            div()
-                .absolute()
-                .top((at / max) * (viewport - height))
-                .right(px(3.))
-                .w(px(4.))
-                .h(height)
-                .rounded_full()
-                .bg(tk.input)
-        });
+        // The page's scrollbar over the list, which the reader can drag.
+        let bar = overflow.then(|| Bar::new(&ui, "feed-bar", Rc::new(self.list.clone()), Axis::Vertical));
         let rows = Rows {
             ui,
             toggles: self.toggles.clone(),
@@ -1216,7 +1206,7 @@ impl Render for Feed {
                     .child(Scope::new(self.select.clone(), self.focus.clone(), items)),
             )
             .when(overflow, |d| {
-                d.child(div().relative().flex_none().w(px(TRACK)).h_full().children(thumb))
+                d.child(div().relative().flex_none().w(px(TRACK)).h_full().children(bar))
             })
     }
 }
@@ -1710,6 +1700,39 @@ mod tests {
         rig.frame(cx);
         assert!(rig.gap(cx) < 1., "{}", rig.gap(cx));
         assert!(rig.following(cx));
+    }
+
+    #[gpui_kit::test]
+    fn the_scrollbar_can_be_dragged_up_from_the_bottom_and_back(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, &dense_state(10, false));
+        assert!(rig.following(cx), "it starts at the bottom");
+        let thumb = rig
+            .mouse(cx)
+            .debug_bounds("feed-bar-thumb")
+            .expect("the feed overflows");
+        let (x, y) = (thumb.center().x, thumb.center().y);
+
+        // Up by 120px of the track: the reader has left the bottom.
+        let mouse = rig.mouse(cx);
+        mouse.simulate_mouse_down(point(x, y), MouseButton::Left, Modifiers::none());
+        mouse.simulate_mouse_move(point(x, y - px(120.)), MouseButton::Left, Modifiers::none());
+        mouse.simulate_mouse_up(point(x, y - px(120.)), MouseButton::Left, Modifiers::none());
+        rig.frame(cx);
+        assert!(rig.gap(cx) > 100., "{}", rig.gap(cx));
+        assert!(!rig.following(cx));
+
+        // And down past the end of the track: back at the bottom, following again.
+        let thumb = rig
+            .mouse(cx)
+            .debug_bounds("feed-bar-thumb")
+            .expect("the thumb moved with it");
+        let (x, y) = (thumb.center().x, thumb.center().y);
+        let mouse = rig.mouse(cx);
+        mouse.simulate_mouse_down(point(x, y), MouseButton::Left, Modifiers::none());
+        mouse.simulate_mouse_move(point(x, y + px(2000.)), MouseButton::Left, Modifiers::none());
+        mouse.simulate_mouse_up(point(x, y + px(2000.)), MouseButton::Left, Modifiers::none());
+        rig.frame(cx);
+        assert!(rig.gap(cx) < 1., "{}", rig.gap(cx));
     }
 
     #[gpui_kit::test]
