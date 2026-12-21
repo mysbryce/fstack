@@ -217,11 +217,17 @@ function normalize(c: Capture) {
   return { events: clean(events), file: clean(c.file) };
 }
 
-function diff(a: any, b: any, at = "", out: string[] = []) {
+/** `inOrder`: also report objects whose keys come in another order, as the saved file shows them byte for byte. */
+function diff(a: any, b: any, at = "", out: string[] = [], inOrder = false) {
   if (JSON.stringify(a) === JSON.stringify(b)) return out;
   if (a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b)) {
+    if (inOrder && !Array.isArray(a)) {
+      // The keys both have, in the order each wrote them.
+      const [x, y] = [Object.keys(a).filter((k) => k in b), Object.keys(b).filter((k) => k in a)];
+      if (x.join() !== y.join()) out.push(`${at}: key order ${x.join()} | ${y.join()}`);
+    }
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)]))
-      diff(a[k], b[k], `${at}${Array.isArray(a) ? `[${k}]` : `.${k}`}`, out);
+      diff(a[k], b[k], `${at}${Array.isArray(a) ? `[${k}]` : `.${k}`}`, out, inOrder);
   } else out.push(`${at}: ${JSON.stringify(a)} | ${JSON.stringify(b)}`);
   return out;
 }
@@ -245,7 +251,7 @@ for (const name of names) {
   const rust = normalize(JSON.parse(readFileSync(path.join(rustOut, `${name}.json`), "utf8")));
   writeFileSync(path.join(SCRATCH, `${name}.bun.json`), JSON.stringify(bun, null, 2));
   writeFileSync(path.join(SCRATCH, `${name}.rust.json`), JSON.stringify(rust, null, 2));
-  const found = [...diff(bun.events, rust.events, "events"), ...diff(bun.file, rust.file, "file")];
+  const found = [...diff(bun.events, rust.events, "events"), ...diff(bun.file, rust.file, "file", [], true)];
   console.log(
     `${found.length ? "DIFFERENT" : "same     "} ${name}: ${bun.events.length} | ${rust.events.length} events`,
   );
