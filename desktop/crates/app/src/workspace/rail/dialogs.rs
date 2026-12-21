@@ -392,13 +392,19 @@ impl BranchesDialog {
         let pending = self.pending;
         let key = SharedString::from(b.name.clone());
         let name = b.name.clone();
-        let icon_button = |id: &'static str, glyph: &'static str| {
+        let into = self
+            .o
+            .as_ref()
+            .and_then(|o| o.branch.clone())
+            .unwrap_or_else(|| "HEAD".into());
+        let icon_button = |id: &'static str, glyph: &'static str, tip: SharedString| {
             let key = key.clone();
             Button::new(eid(id, key), ui)
                 .variant(Variant::Ghost)
                 .size(BtnSize::Icon)
                 .dim(1.75)
                 .disabled(pending)
+                .tip(tip)
                 .child(icon(glyph, ui.r(0.875), tk.foreground))
         };
         div()
@@ -468,21 +474,31 @@ impl BranchesDialog {
                         .child(ui.t("git.switch")),
                 )
                 .child(
-                    icon_button("branch-merge", "git-merge")
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(BranchEvent::Merge(merge.clone())))),
+                    icon_button(
+                        "branch-merge",
+                        "git-merge",
+                        ui.tp(
+                            "git.merge",
+                            &[
+                                ("branch", Param::from(name.clone())),
+                                ("into", Param::from(into.clone())),
+                            ],
+                        ),
+                    )
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(BranchEvent::Merge(merge.clone())))),
                 )
             })
             .when(!b.remote, |d| {
                 let rename = name.clone();
                 d.child(
-                    icon_button("branch-rename", "pencil")
+                    icon_button("branch-rename", "pencil", ui.t("git.rename"))
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(BranchEvent::Rename(rename.clone())))),
                 )
             })
             .when(!b.remote && !b.current, |d| {
                 let delete = name.clone();
                 d.child(
-                    icon_button("branch-delete", "trash")
+                    icon_button("branch-delete", "trash", ui.t("git.deleteBranch"))
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(BranchEvent::Delete(delete.clone())))),
                 )
             })
