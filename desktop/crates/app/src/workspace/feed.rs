@@ -12,7 +12,7 @@ use super::select::{self, CopySelection, Scope, Selectable, Selection};
 use super::usage::{turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
-use crate::ui::{Bar, ScrollPresets, Size, Tw, Ui, icon};
+use crate::ui::{Bar, ScrollPresets, Size, Tip, Tw, Ui, icon};
 use fstack_agents::protocol::report_text;
 use fstack_core::{
     AgentKind, Health, Locale, LogEntry, LogKind, Param, Report, ReportStatus, Session, SessionStatus, WorkspaceState,
@@ -618,6 +618,7 @@ fn handoff(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Window, c
                 .child(name(to))
                 .children(e.meta.as_ref().map(|meta| {
                     div()
+                        .id(SharedString::from(format!("handoff-{}-config", e.id)))
                         .flex_none()
                         .rounded_full()
                         .bg(tk.muted)
@@ -626,6 +627,7 @@ fn handoff(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Window, c
                         .mono(ui, Size::Rem(0.6875))
                         // The page's chip takes the row's `text-sm` leading (1.25rem over 0.875rem), not the mono's.
                         .line_height(relative(20. / 14.))
+                        .tip(ui.t("feed.turnConfig"))
                         .child(meta.clone())
                 }))
                 .child(

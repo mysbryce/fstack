@@ -4,7 +4,7 @@ use super::super::live::looping;
 use super::board::{task_icon, tone};
 use super::eid;
 use super::{Rail, format};
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, agent_mark, agent_name, icon};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon};
 use fstack_core::{Board, Health, HealthState, Param, Role, RosterEntry, Session, SessionStatus, TaskStatus};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -295,10 +295,16 @@ impl Rail {
             )
             .child(
                 div()
+                    .id(eid("rail-config", s.name.clone()))
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .gap(ui.r(0.375))
+                    .tip(if s.turn.is_some() {
+                        ui.t("rail.thisTurnTitle")
+                    } else {
+                        SharedString::default()
+                    })
                     .when(s.turn.is_some(), |d| {
                         d.child(
                             div()
@@ -321,9 +327,11 @@ impl Rail {
             )
             .children(current.map(|t| {
                 div()
+                    .id(eid("rail-current", s.name.clone()))
                     .flex()
                     .items_center()
                     .gap(ui.r(0.375))
+                    .tip(ui.tp("rail.current", &[("title", Param::from(t.title.as_str()))]))
                     .text(ui, Size::Xs)
                     .text_color(tk.muted_foreground)
                     .child(icon(task_icon(t.status), ui.r(0.875), tone(&tk, t.status)))
@@ -379,6 +387,7 @@ impl Rail {
                         rail.page_do(cx, |page| page.stop(Some(&name)));
                     }
                 }))
+                .tip(ui.tp("rail.stop", &[("name", Param::from(s.name.as_str()))]))
                 .child(icon("square", ui.r(1.), tk.foreground))
         });
         let remove = (!running && !lead).then(|| {
@@ -390,6 +399,7 @@ impl Rail {
                     let name = name.clone();
                     move |rail, _, window, cx| rail.ask_remove(name.clone(), window, cx)
                 }))
+                .tip(ui.tp("rail.remove", &[("name", Param::from(s.name.as_str()))]))
                 .child(icon("user-minus", ui.r(1.), tk.muted_foreground))
         });
         let primary = (lead && !running && (s.fallback > 0 || retry_at.is_some())).then(|| {

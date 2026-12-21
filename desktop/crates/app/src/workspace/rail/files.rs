@@ -120,6 +120,7 @@ impl Rail {
                     .pill()
                     .text_color(tk.muted_foreground)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(RailEvent::OpenGraph)))
+                    .tip(ui.t("graph.open"))
                     .child(icon("network", ui.r(0.875), tk.muted_foreground)),
             )
             .child(
@@ -130,6 +131,7 @@ impl Rail {
                     .pill()
                     .text_color(tk.muted_foreground)
                     .on_click(cx.listener(|rail, _, window, cx| rail.load_tree(true, window, cx)))
+                    .tip(ui.t("files.refresh"))
                     .child(icon("refresh-cw", ui.r(0.875), tk.muted_foreground)),
             );
         let tree = div()

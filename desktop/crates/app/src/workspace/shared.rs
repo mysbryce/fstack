@@ -83,6 +83,7 @@ impl Render for SharedPanel {
                                 .on_click(
                                     cx.listener(|this, _, _, cx| cx.emit(SharedEvent::Edit(this.shared.text.clone()))),
                                 )
+                                .tip(ui.t("shared.edit"))
                                 .child(icon("pencil", ui.r(1.), tk.foreground)),
                         ),
                     ),
