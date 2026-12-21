@@ -1,0 +1,74 @@
+//! A shopping cart: lines, discounts and the total.
+ccc c cccccccc ccccc cccccc ccccccccc ccc ccc cccccc
+
+
+use std::collections::HashMap;
+kkk ..........................
+
+
+const MAX_LINES: usize = 50;
+kkkkk .......... yyyyy . nn.
+
+
+/// One line of the cart.
+ccc ccc cccc cc ccc ccccc
+#[derive(Debug, Clone)]
+nnnnnnnnnnnnnnn nnnnnnn
+pub struct Line {
+kkk kkkkkk tttt .
+    pub sku: String,
+    kkk .... yyyyyy.
+    pub price: f64,
+    kkk ...... yyy.
+    pub quantity: u32,
+    kkk ......... yyy.
+}
+.
+
+
+#[derive(Default)]
+nnnnnnnnnnnnnnnnnn
+pub struct Cart {
+kkk kkkkkk tttt .
+    lines: Vec<Line>,
+    ...... yyy.......
+    discounts: HashMap<String, u8>,
+    .......... ........yyyyyy. yy..
+}
+.
+
+
+impl Cart {
+kkkk tttt .
+    pub fn add(&mut self, line: Line) -> Result<(), String> {
+    kkk kk ttt..kkk kkkk. ..... ..... .. yyyyyy.... yyyyyy. .
+        if self.lines.len() >= MAX_LINES {
+        kk kkkk.......ttt.. .. ......... .
+            return Err("The cart is full".to_string());
+            kkkkkk ttt.ssss ssss ss sssss.ttttttttt....
+        }
+        .
+        self.lines.push(line);
+        kkkk.......tttt.......
+        Ok(())
+        tt....
+    }
+    .
+
+
+    /// The total, with the best discount taken off.
+    ccc ccc cccccc cccc ccc cccc cccccccc ccccc cccc
+    pub fn total(&self) -> f64 {
+    kkk kk ttttt..kkkk. .. yyy .
+        let base: f64 = self.lines.iter().map(|l| l.price * f64::from(l.quantity)).sum();
+        kkk yyyy. yyy . kkkk.......tttt...ttt.... ....... . yyy..tttt..............ttt...
+        let percent = self.discounts.values().copied().max().unwrap_or(0);
+        kkk yyyyyyy . kkkk...........tttttt...tttttt...ttt...ttttttttt.n..
+        base * f64::from(100 - percent) / 100.0
+        .... . yyy..tttt.nnn . ........ . nnnnn
+    }
+    .
+}
+.
+
+

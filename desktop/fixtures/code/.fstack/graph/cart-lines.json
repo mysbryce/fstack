@@ -1,0 +1,1 @@
+{"knowledge":["Holds the lines in the order they were added."],"spans":[{"file":"web/cart.ts","from":21,"to":30,"head":"export class Cart {","tail":"}"}],"links":["line-limit"]}

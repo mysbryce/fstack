@@ -1,0 +1,84 @@
+// A shopping cart: lines, a discount and the total.
+cc c cccccccc ccccc cccccc c cccccccc ccc ccc cccccc
+export interface CartLine {
+kkkkkk kkkkkkkkk tttttttt .
+  sku: string;
+  nnn. yyyyyy.
+  price: number;
+  nnnnn. yyyyyy.
+  quantity: number;
+  nnnnnnnn. yyyyyy.
+}
+.
+
+
+export type Discount = { code: string; percent: number };
+kkkkkk kkkk tttttttt . . nnnn. yyyyyy. nnnnnnn. yyyyyy ..
+
+
+const MAX_LINES = 50;
+kkkkk nnnnnnnnn . nn.
+
+
+/** The sum of every line, before the discount. */
+ccc ccc ccc cc ccccc ccccc cccccc ccc ccccccccc cc
+export function subtotal(lines: CartLine[]): number {
+kkkkkk kkkkkkkk tttttttt.nnnnny ttttttttyy.. yyyyyy .
+  let sum = 0;
+  kkk ... . n.
+  for (const line of lines) {
+  kkk .kkkkk .... kk ...... .
+    sum += line.price * line.quantity;
+    ... .. .....nnnnn . .....nnnnnnnn.
+  }
+  .
+  return sum;
+  kkkkkk ....
+}
+.
+
+
+export class Cart {
+kkkkkk kkkkk tttt .
+  private lines: CartLine[] = [];
+  kkkkkkk nnnnn. tttttttt.. . ...
+  private discount?: Discount;
+  kkkkkkk nnnnnnnn.. tttttttt.
+
+
+  add(line: CartLine): void {
+  ttt.nnnn. tttttttt.. yyyy .
+    if (this.lines.length >= MAX_LINES) {
+    kk .yyyy.nnnnn.nnnnnn .. nnnnnnnnn. .
+      throw new Error("The cart is full");
+      kkkkk kkk ttttt.ssss ssss ss sssss..
+    }
+    .
+    this.lines.push(line);
+    yyyy.nnnnn.tttt.......
+  }
+  .
+
+
+  total(): number {
+  ttttt... yyyyyy .
+    const base = subtotal(this.lines);
+    kkkkk .... . tttttttt.yyyy.nnnnn..
+    const percent = this.discount?.percent ?? 0;
+    kkkkk ....... . yyyy.nnnnnnnn..nnnnnnn .. n.
+    return Math.round(base * (100 - percent)) / 100;
+    kkkkkk tttt.ttttt..... . .nnn . ......... . nnn.
+  }
+  .
+}
+.
+
+
+const cart = new Cart();
+kkkkk .... . kkk tttt...
+cart.add({ sku: "tea", price: 4.5, quantity: 2 });
+.....ttt.. nnn. sssss. nnnnn. nnn. nnnnnnnn. n ...
+console.log(`Total: ${cart.total()}`);
+yyyyyyy.ttt.sssssss ssssssssssssssss..
+
+

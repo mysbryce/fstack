@@ -1,0 +1,1 @@
+{"knowledge":["Sums the lines, then takes the discount off.","Rounds to whole cents."],"spans":[{"file":"web/cart.ts","from":32,"to":36,"head":"total(): number {","tail":"}"},{"file":"src/lib.rs","from":31,"to":35,"head":"pub fn total(&self) -> f64 {","tail":"}"}],"links":["cart-lines","discount","subtotal"]}

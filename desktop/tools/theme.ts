@@ -256,6 +256,23 @@ export function generate(css: string): string {
     "mono_font.family": "fstack Mono",
     "mono_font.size": 13,
     colors: colors(t, mode === "dark"),
+    // The editor's syntax colors: the page's `.hljs-*` rules group highlight.js's classes under these seven, and `variable`
+    // is the text no class colors (`.hljs`).
+    highlight: {
+      "editor.foreground": t["code-text"],
+      // The page's editor has one background, the gutter included; the engine's dark default tints the gutter.
+      "editor.background": t.background,
+      "editor.gutter.background": t.background,
+      syntax: {
+        variable: { color: t["code-text"] },
+        keyword: { color: t["code-keyword"] },
+        title: { color: t["code-title"] },
+        string: { color: t["code-string"] },
+        number: { color: t["code-number"] },
+        type: { color: t["code-type"] },
+        comment: { color: t["code-comment"], font_style: "italic" },
+      },
+    },
   });
 
   // The tokens the app's own controls paint with, as the page names them (the shadcn variables and the tones).
@@ -283,6 +300,15 @@ export function generate(css: string): string {
     "warn",
     "bad",
     "info",
+    // The page's code colors (highlight.js classes in index.css), for the editor and the file icons.
+    "code-text",
+    "code-keyword",
+    "code-title",
+    "code-string",
+    "code-number",
+    "code-type",
+    "code-tag",
+    "code-comment",
   ];
   const pick = (t: Record<string, string>) => Object.fromEntries(NAMES.map((n) => [n, t[n]]));
 

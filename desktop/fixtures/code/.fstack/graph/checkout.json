@@ -1,0 +1,1 @@
+{"knowledge":["Turns the cart into an order. Not written yet."],"spans":[{"file":"web/checkout.ts","from":1,"to":9,"head":"export function checkout(cart: Cart) {","tail":"}"}],"links":["cart-total","payment"]}
