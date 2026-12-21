@@ -33,6 +33,13 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         }
         tabs.go(on_show, None, cx);
     });
+    // The tabs stay open under the home page, with none on show.
+    if name == "home-tabs" {
+        // After the tabs' events, which have the shell follow the last tab opened.
+        let home = shell.clone();
+        cx.defer(move |cx| home.update(cx, |shell, cx| shell.go(Route::Home, cx)));
+        return Some(shell.into());
+    }
     let name = name.to_owned();
     // The views of the tab on show exist after the first frame, and what a person does on them comes in steps, each after the
     // events of the last have been handled.

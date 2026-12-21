@@ -117,6 +117,13 @@ impl Tabs {
         self.active.as_ref()
     }
 
+    /// The home page is on show: the page's route `/` has no tab on show, though the tabs stay open.
+    pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        if self.active.take().is_some() {
+            cx.notify();
+        }
+    }
+
     pub fn line(&self) -> Option<u32> {
         self.line
     }
