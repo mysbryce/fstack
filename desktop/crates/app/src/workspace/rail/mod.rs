@@ -10,6 +10,8 @@ mod dialogs;
 mod files;
 mod git;
 mod team;
+#[cfg(test)]
+mod tests;
 
 use super::{WorkspaceEvent, WorkspacePage, format};
 use crate::backend::{self, Answer, Env, Failure};
@@ -207,6 +209,12 @@ impl Rail {
     pub fn set_viewing(&mut self, file: Option<String>, cx: &mut Context<Self>) {
         self.viewing = file;
         cx.notify();
+    }
+
+    /// The file the current tab shows, as the rail last was told.
+    #[cfg(test)]
+    pub(crate) fn viewing(&self) -> Option<&str> {
+        self.viewing.as_deref()
     }
 
     /// The files read for the Git tab.

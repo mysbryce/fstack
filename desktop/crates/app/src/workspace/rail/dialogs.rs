@@ -571,6 +571,12 @@ pub struct ShowDialog {
 impl EventEmitter<ShowEvent> for ShowDialog {}
 
 impl ShowDialog {
+    /// What the runtime said of the commit, once it has.
+    #[cfg(test)]
+    pub(super) fn patch(&self) -> &Loaded<Shown> {
+        &self.patch
+    }
+
     fn new(env: Env, id: String, rev: String, title: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut patch = Loaded::default();
         let turn = patch.start();

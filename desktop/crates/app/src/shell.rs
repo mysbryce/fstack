@@ -539,6 +539,7 @@ mod tests {
     use super::{AgentKind, Env, PageTab, Route, Shell, Tab, Ui, backend};
     use crate::prefs::{self, Prefs};
     use crate::tabs::BodyEvent;
+    use crate::workspace::RailEvent;
     use fstack_core::Locale;
     use gpui_kit::{AppContext as _, TestAppContext, WindowHandle};
 
@@ -715,7 +716,31 @@ mod tests {
             "the workspace's own tab shows the feed"
         );
 
-        tabs.update(cx, |t, cx| t.go(PageTab::file(&id, "a.ts"), None, cx));
+        // A file or the graph asked for by the rail is a tab, and the rail marks the file on show.
+        let rail = rig
+            .window
+            .read_with(cx, |shell, cx| {
+                shell
+                    .page
+                    .as_ref()
+                    .and_then(|(_, page)| page.read(cx).rail())
+                    .expect("the page has its rail")
+            })
+            .unwrap();
+        rail.update(cx, |_, cx| cx.emit(RailEvent::OpenGraph));
+        assert_eq!(
+            tabs.read_with(cx, |t, _| t.active().cloned()),
+            Some(PageTab::graph(&id))
+        );
+        rail.update(cx, |_, cx| cx.emit(RailEvent::OpenFile("a.ts".into())));
+        assert_eq!(
+            tabs.read_with(cx, |t, _| t.active().cloned()),
+            Some(PageTab::file(&id, "a.ts"))
+        );
+        assert_eq!(
+            rail.read_with(cx, |r, _| r.viewing().map(str::to_owned)),
+            Some("a.ts".into())
+        );
         paint(cx);
         assert!(mount.read_with(cx, |m, _| m.covered()), "a file covers the feed");
         let body = mount.read_with(cx, |m, _| m.body().clone());
