@@ -7,9 +7,10 @@ mod files;
 pub use files::*;
 
 use fstack_core::{
-    AgentKind, BoardEdit, Catalog, CliCommand, FolderList, Locale, Params, Provider, SkillInfo, StreamEvent, Workspace,
-    WorkspaceConfig, translate,
+    AgentKind, BoardEdit, Catalog, CliCommand, FileDiff, FolderList, GitOp, GitOverview, Locale, Params, Provider,
+    SkillInfo, StreamEvent, Workspace, WorkspaceChanges, WorkspaceConfig, translate,
 };
+use fstack_folder::{files::Listing, git::Shown};
 use fstack_runtime::{ApiError, Options, Runtime};
 use fstack_updater::{Applied, Info, Phase, UpdateError, Updater};
 use serde_json::Value;
@@ -215,6 +216,40 @@ pub fn edit_board(env: &Env, id: &str, edit: &BoardEdit) -> Result<(), Failure> 
     Ok(env.runtime.edit_board(id, &body)?)
 }
 
+/// The files `git status` lists, with who changed each.
+pub async fn changes(env: &Env, id: &str) -> Result<WorkspaceChanges, Failure> {
+    Ok(env.runtime.changes(id).await?)
+}
+
+pub async fn diff(env: &Env, id: &str, path: &str) -> Result<FileDiff, Failure> {
+    Ok(env.runtime.diff(id, path).await?)
+}
+
+/// "Mark all as seen": the baseline moves to now.
+pub async fn reset_baseline(env: &Env, id: &str) -> Result<(), Failure> {
+    Ok(env.runtime.reset_baseline(id).await?)
+}
+
+/// One folder of the workspace, `dir` relative to its root ("" for the root).
+pub async fn tree(env: &Env, id: &str, dir: &str) -> Result<Listing, Failure> {
+    Ok(env.runtime.tree(id, dir).await?)
+}
+
+pub async fn git(env: &Env, id: &str) -> Result<GitOverview, Failure> {
+    Ok(env.runtime.git(id).await?)
+}
+
+/// A commit's or a stash's patch.
+pub async fn git_show(env: &Env, id: &str, rev: &str) -> Result<Shown, Failure> {
+    Ok(env.runtime.git_show(id, rev).await?)
+}
+
+/// One change to the repository. Git's own error is the failure's text.
+pub async fn git_op(env: &Env, id: &str, op: &GitOp) -> Result<(), Failure> {
+    let body = serde_json::to_value(op).expect("a git op is JSON");
+    Ok(env.runtime.git_op(id, &body).await?)
+}
+
 pub fn set_shared(env: &Env, id: &str, text: &str) -> Result<(), Failure> {
     Ok(env.runtime.set_shared(id, text)?)
 }
@@ -265,9 +300,17 @@ pub fn update_phase(env: &Env) -> Option<Phase> {
 /// the UI never blocks and none of GPUI's tasks is woken by the runtime's threads (its test scheduler refuses that).
 pub struct Answer<T>(std::sync::mpsc::Receiver<T>);
 
+/// Calls that have not answered yet, which the snapshot tool waits out before it photographs a screen that reads on its own.
+static IN_FLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn in_flight() -> usize {
+    IN_FLIGHT.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 impl<T: Send + 'static> Answer<T> {
     pub fn run(call: impl std::future::Future<Output = T> + Send + 'static) -> Answer<T> {
         let (tx, rx) = std::sync::mpsc::channel();
+        IN_FLIGHT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         std::thread::spawn(move || {
             let waited = tokio::runtime::Builder::new_current_thread()
                 .build()
@@ -276,6 +319,7 @@ impl<T: Send + 'static> Answer<T> {
                 // The view may be gone by now; nobody is left to read it.
                 let _ = tx.send(answer);
             }
+            IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
         });
         Answer(rx)
     }

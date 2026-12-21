@@ -180,6 +180,20 @@ fn render(args: Args) -> ExitCode {
                         }
                         cx.background_executor().timer(Duration::from_millis(20)).await;
                     }
+                    // A screen that reads on its own (the rail lists the folder) is photographed once the reads are in: no call
+                    // pending for a while, since an answer's view may start the next read when it takes it.
+                    let mut quiet = 0;
+                    for _ in 0..500 {
+                        quiet = if fstack_app::backend::in_flight() == 0 {
+                            quiet + 1
+                        } else {
+                            0
+                        };
+                        if quiet >= 5 {
+                            break;
+                        }
+                        cx.background_executor().timer(Duration::from_millis(30)).await;
+                    }
                     // Draw again and again: what a frame measures (a scroll area's overflow, the code graph's size) shapes the
                     // next, and what a screen does on its second frame shows on the third or fourth.
                     for _ in 0..6 {

@@ -6,7 +6,7 @@ use crate::settings::{Settings, Tab};
 use crate::tabs::{Mount, Tab as PageTab, Tabs, TabsEvent};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
 use crate::update::UpdateNotice;
-use crate::workspace::{WorkspaceEvent, WorkspacePage, window_title};
+use crate::workspace::{Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
 use fstack_core::{AgentKind, Catalog, Workspace, translate};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -416,6 +416,26 @@ impl Shell {
 
     /// The page of the workspace the route shows, made when the route first reaches it and dropped when it leaves, so each
     /// visit starts from a fresh stream and an empty message box, as the page's route does.
+    /// A file or the graph opened from the rail is a tab, and the file on show lights its row in the Files tab.
+    fn wire_rail(&self, rail: &Entity<Rail>, ws: &str, cx: &mut Context<Self>) {
+        let (tabs, ws) = (self.tabs.clone(), ws.to_owned());
+        cx.subscribe(rail, move |_, _, event: &RailEvent, cx| {
+            let tab = match event {
+                RailEvent::OpenFile(path) => PageTab::file(&ws, path),
+                RailEvent::OpenGraph => PageTab::graph(&ws),
+            };
+            tabs.update(cx, |tabs, cx| tabs.go(tab, None, cx));
+        })
+        .detach();
+        let rail = rail.clone();
+        let viewing = move |tabs: &Entity<Tabs>, cx: &mut App| {
+            let file = tabs.read(cx).active().and_then(|tab| tab.file.clone());
+            rail.update(cx, |rail, cx| rail.set_viewing(file, cx));
+        };
+        viewing(&self.tabs, cx);
+        cx.observe(&self.tabs, move |_, tabs, cx| viewing(&tabs, cx)).detach();
+    }
+
     fn page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<WorkspacePage>> {
         let Route::Workspace(id) = &self.route else {
             self.page = None;
@@ -435,6 +455,8 @@ impl Shell {
                 this.chrome(window, cx)
             })
             .detach();
+            let rail = crate::workspace::mount_rail(&page, env.clone(), window, cx);
+            self.wire_rail(&rail, &id, cx);
             let (tabs, mounting) = (self.tabs.clone(), page.clone());
             self.mounted = Some(cx.new(|cx| Mount::new(mounting, tabs, env, window, cx)));
             self.page = Some((id, page));

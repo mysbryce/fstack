@@ -7,7 +7,7 @@ use super::measure::{Face, text_width, widest};
 use super::usage::{turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
-use crate::ui::{ScrollY, Size, Tw, Ui, icon, ring_shadow};
+use crate::ui::{ScrollY, Size, Tw, Ui, icon};
 use fstack_agents::protocol::report_text;
 use fstack_core::{AgentKind, LogEntry, LogKind, Param, Report, ReportStatus, Session, SessionStatus, WorkspaceState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -245,21 +245,7 @@ pub fn reply_card(
 ) -> Div {
     let tk = ui.tk;
     let lead = who.is_some_and(Who::lead);
-    let avatar = who.map(|who| {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(ui.r(1.75))
-            .rounded_full()
-            .bg(tk.muted)
-            // `ring-[1.5px] ring-foreground ring-offset-2 ring-offset-background`: as in CSS, the first shadow is on top.
-            .when(lead, |d| {
-                d.shadow(vec![ring_shadow(2., tk.background), ring_shadow(3.5, tk.foreground)])
-            })
-            .child(who.mark(ui.r(1.), tk.foreground))
-    });
+    let avatar = who.map(|who| crate::ui::avatar::avatar(ui, ui.r(1.75), lead, who.mark(ui.r(1.), tk.foreground)));
     let cli = match who {
         Some(Who::Agent { agent, .. }) => Some(crate::ui::agent_name(agent)),
         _ => None,

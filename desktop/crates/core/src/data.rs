@@ -209,8 +209,8 @@ mod tests {
     #[test]
     fn every_file_of_the_fixture_data_folder_round_trips_byte_for_byte() {
         let found = round_trip(&fixtures().join("data"));
-        // Four workspaces, two conversations, the providers and the command names.
-        assert_eq!(found.len(), 8, "{found:?}");
+        // Five workspaces, two conversations, the providers and the command names.
+        assert_eq!(found.len(), 9, "{found:?}");
         assert!(found.iter().all(|(_, same)| *same), "{found:?}");
     }
 
@@ -290,7 +290,8 @@ mod tests {
                 "Sample docs site (ภาษาไทย)",
                 "Sample storefront",
                 "Sample feed",
-                "Sample review"
+                "Sample review",
+                "Sample rail"
             ]
         );
     }

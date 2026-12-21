@@ -12,6 +12,7 @@ mod live;
 mod markdown;
 mod measure;
 mod menu;
+mod rail;
 mod review;
 mod shared;
 mod state;
@@ -35,6 +36,7 @@ use usage::{UsageDialog, UsageEvent};
 pub use attention::title as window_title;
 pub use composer::{Composer, ComposerEvent};
 pub use markdown::md;
+pub use rail::{Rail, RailEvent, mount as mount_rail};
 
 /// What other views of the workspace should react to.
 pub enum WorkspaceEvent {
@@ -46,6 +48,8 @@ pub enum WorkspaceEvent {
 #[derive(Default)]
 struct Slots {
     rail: Option<AnyView>,
+    /// Dialogs of the rail, which draws them when it has one open.
+    rail_dialogs: Option<AnyView>,
     tabs: Option<AnyView>,
     tab_content: Option<AnyView>,
 }
@@ -207,6 +211,17 @@ impl WorkspacePage {
         cx.notify();
     }
 
+    /// The rail mounted in this page, if any.
+    pub fn rail(&self) -> Option<Entity<Rail>> {
+        self.slots.rail.clone().and_then(|view| view.downcast::<Rail>().ok())
+    }
+
+    /// The view that draws the rail's dialogs over the window.
+    pub fn set_rail_dialogs(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
+        self.slots.rail_dialogs = view;
+        cx.notify();
+    }
+
     /// The strip of tabs above the page.
     pub fn set_tabs(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
         self.slots.tabs = view;
@@ -225,6 +240,7 @@ impl WorkspacePage {
         let mut views: Vec<AnyView> = Vec::new();
         views.extend(self.usage.clone().map(Into::into));
         views.extend(self.shared_edit.clone().map(Into::into));
+        views.extend(self.slots.rail_dialogs.clone());
         views
     }
 
@@ -272,6 +288,10 @@ impl WorkspacePage {
             step => {
                 if let Some(name) = step.strip_prefix("focus:") {
                     self.set_focus(Some(name.to_owned()), cx);
+                } else if let Some(step) = step.strip_prefix("rail:") {
+                    if let Some(rail) = self.rail() {
+                        rail.update(cx, |rail, cx| rail.script(step, window, cx));
+                    }
                 } else {
                     self.composer
                         .update(cx, |composer, cx| composer.script(step, window, cx));

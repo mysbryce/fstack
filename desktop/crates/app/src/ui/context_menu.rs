@@ -12,6 +12,9 @@ pub struct MenuRow {
     icon: &'static str,
     text: SharedString,
     on_select: Action,
+    destructive: bool,
+    /// `ContextMenuSeparator` instead of a row.
+    separator: bool,
 }
 
 impl MenuRow {
@@ -24,7 +27,23 @@ impl MenuRow {
             icon,
             text: text.into(),
             on_select: Rc::new(on_select),
+            destructive: false,
+            separator: false,
         }
+    }
+
+    /// `ContextMenuSeparator`: `-mx-1 my-1 h-px bg-border`.
+    pub fn separator() -> Self {
+        MenuRow {
+            separator: true,
+            ..MenuRow::new("", "", |_, _| {})
+        }
+    }
+
+    /// `variant="destructive"`.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
     }
 }
 
@@ -67,6 +86,10 @@ impl ContextMenu {
         self.items.push(item);
         self
     }
+
+    pub fn separator(self) -> Self {
+        self.item(MenuRow::separator())
+    }
 }
 
 /// Tailwind's `shadow-md`, which the page's popovers and menus carry.
@@ -91,10 +114,29 @@ impl RenderOnce for ContextMenu {
         let close_right = self.on_close.clone();
         let id = self.id;
         // p-1, the label (`text-[0.6875rem]` at the page's 1.6 line height, py-1) and rows of py-1.5 around a `text-sm` line.
-        let height =
-            ui.r(0.5) + ui.r(0.6875 * 1.6 + 0.5) * f32::from(self.label.is_some()) + ui.r(2.) * self.items.len() as f32;
+        let (rule, rows_n) = (
+            self.items.iter().filter(|i| i.separator).count() as f32,
+            self.items.len() as f32,
+        );
+        let height = ui.r(0.5)
+            + ui.r(0.6875 * 1.6 + 0.5) * f32::from(self.label.is_some())
+            + ui.r(2.) * (rows_n - rule)
+            + (ui.r(0.5) + px(1.)) * rule;
         let rows = self.items.into_iter().enumerate().map(|(i, item)| {
+            if item.separator {
+                return div()
+                    .mx(-ui.r(0.25))
+                    .my(ui.r(0.25))
+                    .h(px(1.))
+                    .bg(tk.border)
+                    .into_any_element();
+            }
             let (close, select) = (self.on_close.clone(), item.on_select);
+            let (color, wash) = if item.destructive {
+                (tk.destructive, tk.destructive.opacity(0.1))
+            } else {
+                (tk.accent_foreground, tk.accent)
+            };
             div()
                 .id(SharedString::from(format!("{id}-{i}")))
                 .flex()
@@ -105,13 +147,15 @@ impl RenderOnce for ContextMenu {
                 .py(ui.r(0.375))
                 .text(ui, Size::Sm)
                 .cursor_default()
-                .hover(move |s| s.bg(tk.accent).text_color(tk.accent_foreground))
+                .when(item.destructive, |d| d.text_color(color))
+                .hover(move |s| s.bg(wash).text_color(color))
                 .child(icon(item.icon, ui.r(1.), tk.muted_foreground))
                 .child(item.text)
                 .on_click(move |_, window, cx| {
                     select(window, cx);
                     close(window, cx);
                 })
+                .into_any_element()
         });
         let menu = div()
             .id(SharedString::from(format!("{id}-menu")))

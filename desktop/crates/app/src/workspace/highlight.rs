@@ -10,13 +10,13 @@ use std::ops::Range;
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub text: Hsla,
-    keyword: Hsla,
-    title: Hsla,
+    pub keyword: Hsla,
+    pub title: Hsla,
     string: Hsla,
-    number: Hsla,
-    type_: Hsla,
+    pub number: Hsla,
+    pub type_: Hsla,
     tag: Hsla,
-    comment: Hsla,
+    pub comment: Hsla,
     ok: Hsla,
     bad: Hsla,
 }

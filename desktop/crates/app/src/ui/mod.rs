@@ -5,10 +5,12 @@
 //! repeats.
 
 mod answer;
+pub mod avatar;
 mod button;
 mod context_menu;
 mod dialog;
 mod form;
+pub mod menu;
 mod scroll;
 mod select;
 
