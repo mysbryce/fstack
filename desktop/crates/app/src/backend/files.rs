@@ -166,7 +166,8 @@ mod tests {
         assert!(again.items.iter().any(|s| s.label == "add"));
         // A file of no language server's kind has no completion to ask for.
         assert_eq!(complete(&env, &id, "package.json", "{", 0, 1).await.unwrap(), None);
-        fstack_folder::lsp::stop_servers().await;
+        // Only this test's folder: the other test's server may be starting, and the registry is the whole process's.
+        fstack_folder::lsp::stop_servers_in(&scratch.path().join("shop")).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -206,6 +207,6 @@ mod tests {
             labels.iter().any(|l| l == "lines") && labels.iter().any(|l| l == "discounts"),
             "{labels:?}"
         );
-        fstack_folder::lsp::stop_servers().await;
+        fstack_folder::lsp::stop_servers_in(&scratch.path().join("shop")).await;
     }
 }

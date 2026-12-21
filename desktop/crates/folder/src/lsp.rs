@@ -568,7 +568,24 @@ fn connect(server: &LanguageServer, root: PathBuf) -> Option<Arc<Connection>> {
 
 /// Stops every language server and waits for them; on Windows each holds its folder open. Call it when the app quits.
 pub async fn stop_servers() {
-    let all: Vec<Arc<Connection>> = RUNNING.lock().unwrap().values().flatten().cloned().collect();
+    stop_where(|_| true).await;
+}
+
+/// Stops the servers of one folder only, for whoever is done with that folder while others still complete in theirs.
+pub async fn stop_servers_in(root: &Path) {
+    let Ok(root) = real(root) else { return };
+    let tail = format!("\0{}", root.display());
+    stop_where(|key| key.ends_with(&tail)).await;
+}
+
+async fn stop_where(chosen: impl Fn(&str) -> bool) {
+    let all: Vec<Arc<Connection>> = RUNNING
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(key, _)| chosen(key))
+        .filter_map(|(_, conn)| conn.clone())
+        .collect();
     for c in &all {
         c.kill.notify_one();
     }
@@ -690,6 +707,24 @@ mod tests {
         assert!(r.is_some_and(|r| r.items.iter().any(|s| s.label == "toUpperCase")));
         assert_eq!(complete(dir.path(), "notes.txt", "x", 0, 1).await, None);
         assert_eq!(complete(dir.path(), "../a.ts", "x", 0, 1).await, None);
-        stop_servers().await;
+        stop_servers_in(dir.path()).await;
+    }
+
+    #[tokio::test]
+    async fn stopping_one_folders_servers_leaves_the_others_completing() {
+        if SERVERS[0].command().is_none() {
+            eprintln!("skipped: no TypeScript 7 in a node_modules above this program");
+            return;
+        }
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let text = "const s = \"x\";\ns.toU";
+        for dir in [&a, &b] {
+            std::fs::write(dir.path().join("a.ts"), "").unwrap();
+            assert!(complete(dir.path(), "a.ts", text, 1, 5).await.is_some());
+        }
+        stop_servers_in(a.path()).await;
+        let r = complete(b.path(), "a.ts", text, 1, 5).await;
+        assert!(r.is_some_and(|r| r.items.iter().any(|s| s.label == "toUpperCase")));
+        stop_servers_in(b.path()).await;
     }
 }
