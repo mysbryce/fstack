@@ -497,3 +497,78 @@ fn a_turn_that_has_just_started_is_not_flagged_until_it_has_been_silent_for_45_s
     assert_eq!(health["alpha"].state, fstack_core::HealthState::Waiting, "{health:?}");
     lab.stop();
 }
+
+/// One orchestrator reply that starts 40 workers at once: their 40 turns run together, so the app's own limit of 40
+/// agent-to-agent turns is reached without 40 launches in a row. The counter is the real one, and so is the constant. The
+/// workers answer after a pause, so that all 40 have been taken up before the first report reaches the orchestrator.
+fn forty_workers() -> serde_json::Value {
+    let dispatches: String = (0..40)
+        .map(|i| format!("<dispatch to=\"w{i:02}\" agent=\"codex\">\nGoal: Job {i}\nDo it.\n</dispatch>\n"))
+        .collect();
+    json!([
+        { "for": "claude", "match": ["[from user]\nbuild it"], "reply": format!("Starting 40 workers.\n{dispatches}") },
+        { "for": "claude", "match": ["[from user]\ngo on"], "reply": "Carrying on." },
+        { "for": "claude", "match": ["[from w00]"], "reply": "All 40 are done." },
+        { "for": "codex", "match": ["[from orchestrator]"], "reply": REPORT, "delay_ms": 4000 },
+    ])
+}
+
+/// A team that has used up its 40 agent-to-agent turns: the workers' 40 reports wait in the orchestrator's inbox.
+fn paused_after_forty(lab: &mut Lab) -> fstack_core::Workspace {
+    lab.start();
+    let ws = lab.create(json!({ "maxWorkers": 0 }));
+    lab.rt().send(&ws.id, "orchestrator", "build it", None, false).unwrap();
+    let s = lab.wait(&ws.id, "the workspace to pause", |s| {
+        s.paused && s.sessions.iter().all(|x| x.status != SessionStatus::Running)
+    });
+    // The orchestrator's own first turn came from the user and is not counted: the 40 workers' turns are the 40.
+    assert_eq!(s.turns.len(), 41, "{}", common::show(&s));
+    assert_eq!(notes(&s, "note.autoPause").len(), 1);
+    let lead = s.sessions.iter().find(|x| x.name == "orchestrator").unwrap();
+    assert_eq!(
+        (lead.status, lead.queued),
+        (SessionStatus::Idle, 40),
+        "{}",
+        common::show(&s)
+    );
+    ws
+}
+
+#[test]
+fn the_workspace_pauses_after_40_agent_turns_and_resume_runs_what_waited() {
+    let mut lab = Lab::new(forty_workers());
+    let ws = paused_after_forty(&mut lab);
+    // Nothing more starts on its own.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(lab.state(&ws.id).turns.len(), 41);
+
+    lab.rt().resume(&ws.id).unwrap();
+    let s = lab.wait(&ws.id, "the orchestrator to answer", |s| {
+        s.log.iter().any(|e| e.text == "All 40 are done.")
+    });
+    assert!(!s.paused);
+    assert_eq!(s.turns.len(), 42);
+    // One turn took all 40 reports.
+    assert_eq!(s.sessions.iter().find(|x| x.name == "orchestrator").unwrap().queued, 0);
+    assert_eq!(notes(&s, "note.autoPause").len(), 1);
+    lab.stop();
+}
+
+#[test]
+fn a_message_from_the_user_gets_past_the_pause_and_the_pause_survives_a_restart() {
+    let mut lab = Lab::new(forty_workers());
+    let ws = paused_after_forty(&mut lab);
+
+    lab.stop();
+    lab.start();
+    let s = lab.state(&ws.id);
+    assert!(s.paused);
+    assert_eq!(s.sessions.iter().find(|x| x.name == "orchestrator").unwrap().queued, 40);
+
+    lab.rt().send(&ws.id, "orchestrator", "go on", None, false).unwrap();
+    let s = lab.wait(&ws.id, "the orchestrator to answer", |s| {
+        s.log.iter().any(|e| e.text == "Carrying on.")
+    });
+    assert!(!s.paused);
+    lab.stop();
+}
