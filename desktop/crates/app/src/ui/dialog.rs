@@ -1,11 +1,19 @@
 //! `components/ui/dialog.tsx`: the page's modal.
 
 use super::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon};
+use gpui_kit::component::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::cell::Cell;
 use std::rc::Rc;
 
 type Close = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// The page's overlay is `bg-black/10 backdrop-blur-xs`. GPUI has no backdrop filter, so the blur is imitated: a veil of the
+/// page's own background under the dim washes out what is behind the box, as 4px of blur does to text, and the share of
+/// pixels that differ from the page falls, by up to 0.9 points. Large dark shapes (a selected pill) wash out more than blur
+/// would, since a blur keeps them dark in the middle. Between 0.5 and 0.7 gave the lowest share on the dialog screens; 0.85 was worse.
+const VEIL: f32 = 0.6;
 
 /// The overlay and the box in its middle. Build the box's parts with `dialog_header` and `dialog_footer`.
 #[derive(IntoElement)]
@@ -73,8 +81,27 @@ impl RenderOnce for Dialog {
         // its measured height, one frame late.
         let measured = window.use_keyed_state(SharedString::from(format!("{}-height", self.id)), cx, |_, _| 0f32);
         let box_height = *measured.read(cx);
-        let close = self.on_close.clone();
-        let close_button = self.on_close.clone();
+        // Radix puts focus inside a dialog when it opens, so its keys (Escape) reach it. A first field that asked for focus
+        // has had it by then (its request was made when the form was built), and keeps it.
+        let focus = window.use_keyed_state(SharedString::from(format!("{}-focus", self.id)), cx, |_, cx| {
+            cx.focus_handle()
+        });
+        let focus = focus.read(cx).clone();
+        let opened = window.use_keyed_state(SharedString::from(format!("{}-opened", self.id)), cx, |_, _| false);
+        if !opened.update(cx, |o, _| std::mem::replace(o, true)) {
+            let focus = focus.clone();
+            window.defer(cx, move |window, cx| {
+                if !focus.contains_focused(window, cx) {
+                    window.focus(&focus, cx)
+                }
+            });
+        }
+        let (close, close_button, close_key, close_action) = (
+            self.on_close.clone(),
+            self.on_close.clone(),
+            self.on_close.clone(),
+            self.on_close.clone(),
+        );
         let column = div()
             .relative()
             .flex()
@@ -110,9 +137,18 @@ impl RenderOnce for Dialog {
             } else {
                 column.into_any_element()
             });
+        // Chrome keeps ClearType in a box that lands on whole pixels, and draws the text of one centred at a half pixel (its
+        // `translate(-50%, -50%)`) in grayscale: what is painted between the two marks is. They are zero-size and paint
+        // nothing but the mode.
+        let whole = |gap: f32| (gap / 2.).fract().abs() < 0.01;
+        let gray = box_height > 0. && !(whole(height - box_height) && whole(ui.width - width));
+        let saved = Rc::new(Cell::new(TextRenderingMode::PlatformDefault));
+        let restore = saved.clone();
+        let mark =
+            |paint: Box<dyn FnOnce(&mut App)>| canvas(|_, _, _| {}, move |_, _, _, cx| paint(cx)).absolute().size_0();
         div()
             .on_children_prepainted(move |bounds, window, cx| {
-                let Some(panel) = bounds.first() else { return };
+                let Some(panel) = bounds.get(2) else { return };
                 let now: f32 = panel.size.height.into();
                 if measured.update(cx, |m, _| std::mem::replace(m, now)) != now {
                     window.refresh();
@@ -127,10 +163,27 @@ impl RenderOnce for Dialog {
             .when(box_height > 0., |d| {
                 d.items_start().pt(px(((height - box_height) / 2. + 0.5).floor()))
             })
-            .bg(hsla(0., 0., 0., 0.1))
+            .bg(tk.background.opacity(VEIL))
+            .child(div().absolute().inset_0().bg(hsla(0., 0., 0., 0.1)))
             .occlude()
+            .track_focus(&focus)
             .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
+            .on_key_down(move |event, window, cx| {
+                if event.keystroke.key == "escape" {
+                    close_key(window, cx);
+                    cx.stop_propagation();
+                }
+            })
+            // A text box takes Escape as an action first, and passes it on when it has nothing to cancel.
+            .on_action(move |_: &Escape, window, cx| close_action(window, cx))
+            .child(mark(Box::new(move |cx| {
+                saved.set(cx.text_rendering_mode());
+                if gray {
+                    cx.set_text_rendering_mode(TextRenderingMode::Grayscale);
+                }
+            })))
             .child(panel)
+            .child(mark(Box::new(move |cx| cx.set_text_rendering_mode(restore.get()))))
     }
 }
 
