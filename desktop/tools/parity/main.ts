@@ -335,7 +335,13 @@ export const SCENARIOS: Scenario[] = [
     open: ["orch-model"],
     page: (t) => ({
       url: `/w/${NEWEST}`,
-      steps: [{ clickText: t("ws.settings") }, { click: "[role=dialog] [role=combobox]" }, { wait: 200 }],
+      // The dialog zooms in for 100 ms, and a list that opens meanwhile takes its width from the dialog's half-grown trigger.
+      steps: [
+        { clickText: t("ws.settings") },
+        { wait: 300 },
+        { click: "[role=dialog] [role=combobox]" },
+        { wait: 200 },
+      ],
     }),
   },
   {
@@ -346,6 +352,7 @@ export const SCENARIOS: Scenario[] = [
       url: `/w/${NEWEST}`,
       steps: [
         { clickText: t("ws.settings") },
+        { wait: 300 },
         { eval: `document.querySelectorAll('[role=dialog] [role=combobox]')[1].setAttribute('data-pick', '1')` },
         { click: "[data-pick]" },
         { wait: 200 },

@@ -150,13 +150,15 @@ pub fn ink(args: &[String]) -> ExitCode {
 }
 
 /// The rows where a column of pixels changes colour, which is where the edges of boxes and lines of text are: for checking
-/// that boxes are as tall and as far down in the page's picture as in the app's.
+/// that boxes are as tall and as far down in the page's picture as in the app's. With `row` as the last word the numbers are
+/// a row and a span of columns, and it lists the columns where that row changes colour: for the sides of a box.
 pub fn edges(args: &[String]) -> ExitCode {
     let numbers: Vec<u32> = args.iter().skip(1).filter_map(|a| a.parse().ok()).collect();
     let ([input, ..], [x, y0, y1]) = (args, numbers.as_slice()) else {
-        eprintln!("usage: snapshot edges <in.png> <x> <y0> <y1>");
+        eprintln!("usage: snapshot edges <in.png> <x> <y0> <y1> | snapshot edges <in.png> <y> <x0> <x1> row");
         return ExitCode::from(2);
     };
+    let across = args.last().is_some_and(|a| a == "row");
     let image = match open(input) {
         Ok(image) => image,
         Err(message) => {
@@ -166,7 +168,11 @@ pub fn edges(args: &[String]) -> ExitCode {
     };
     let mut rows = Vec::new();
     for y in *y0 + 1..*y1 {
-        let (a, b) = (pixel(&image, *x, y - 1), pixel(&image, *x, y));
+        let (a, b) = if across {
+            (pixel(&image, y - 1, *x), pixel(&image, y, *x))
+        } else {
+            (pixel(&image, *x, y - 1), pixel(&image, *x, y))
+        };
         if (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0) > 6 {
             rows.push(y.to_string());
         }
