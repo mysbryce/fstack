@@ -4,7 +4,7 @@ import { Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Pen
 import { AgentMark } from "@/components/common/agent-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/prefs";
 import { parseTaskLine, TASK_STATUSES, type Board, type BoardEdit, type Session, type TaskStatus } from "@shared/types";
@@ -113,7 +113,10 @@ export function TaskBoard({
                       title={t(`task.${task.status}`)}
                       className="h-7 shrink-0 border-0 px-1.5 shadow-none dark:bg-transparent [&>svg:last-child]:hidden"
                     >
-                      <Icon className={cn("size-4", OUTCOME_TONE[task.status] ?? "text-muted-foreground")} />
+                      {/* Radix sets an item-aligned list only for a trigger with a value node: without one it sits off screen. */}
+                      <SelectValue>
+                        <Icon className={cn("size-4", OUTCOME_TONE[task.status] ?? "text-muted-foreground")} />
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {TASK_STATUSES.map((st) => {
