@@ -281,6 +281,8 @@ The network button in the Files tab opens the graph in a tab: drag to move, scro
 
 When something needs you while the tab is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the tab title counts it, like `(2) my workspace · fstack`. Each failure alerts, also one that happened while the page was disconnected. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the tab clears the count and closes the desktop notifications. Desktop notifications are off until you turn them on in General, which is when the browser asks for permission. They carry only the workspace name and the reason, never message text.
 
+The desktop app counts in the same places with its own words. The window title carries the count, and so does the taskbar button, as a red badge over the app's icon (the number up to 9, then `9+`) that stays until you look at the window: a flash has no number, and Windows lets a window flash only once. The notifications are Windows toasts, off until you turn them on in General, one per workspace that is replaced as more arrives, and a click on one brings the window forward. The rules are the page's, applied to the workspace that is open.
+
 ## Composer
 
 Type `/` at the start of a message for commands:
@@ -396,6 +398,8 @@ Otherwise it runs, in order:
 
 If step 1, 2 or 3 fails, the files are as they were (a failed swap puts back the ones it had moved) and the error names the step. If the new program cannot start in step 4, the files are put back too. If going back fails, the error names the `.old` files to rename by hand. At every start the program deletes the `.old` files and `fstack-update/` beside it, waiting up to 5 seconds for the old program to exit. A release that breaks on start cannot be rolled back by the updater, which has already gone: unpack the old release's zip over the folder.
 
+The notice in the app is the page's: a bar above everything, including Settings, with "What's new" (the release notes and a link to the release) and either Update or the reason it cannot. It asks when the window opens and once a day while it stays open, only while "Check for updates" is on, and the X hides the bar for that release until a newer one comes. Update opens a dialog that ticks the four steps above (download, check, replace, restart) and cannot be closed while it runs. When it succeeds the window closes by itself and the new program opens in its place. When it fails the dialog says why and the check is asked again when it closes.
+
 `fstack update --check` prints what the update notice shows as one line of JSON, and `fstack update --apply` updates and restarts, with no window. They are for the checks of an update (below), and do not see turns that another fstack runs.
 
 ### Cutting a release
@@ -409,7 +413,7 @@ The version users run is the `version` in `package.json` at the tag, so it must 
 The desktop app's version is the `version` in `desktop/Cargo.toml`, which must equal `package.json`'s (a test checks it), so set both in step 1. Once the release exists, add the desktop app's Windows build to it:
 
 4. `powershell -File desktop/tools/release.ps1 -Tag vX.Y.Z -Publish` builds `fstack.exe` and `fgraph.exe` in release mode, zips them as `fstack-windows-x64.zip` with its `.sha256` in `desktop/target/dist` (`-Out <folder>` puts them elsewhere), and runs `gh release upload` for both to the existing release. It refuses when the tag is not `v` and the version. Without `-Publish` it only builds, and `-DryRun` prints the `gh` commands instead of running them.
-5. To try an update before publishing, build two versions with `-Out` (for the second, set both versions one higher and do not commit that), then run `bun desktop/tools/update-e2e.ts <old folder> <new folder> <new version>`. It updates the old program to the new one against a stand-in releases server on 127.0.0.1, and also tries a bad checksum, a swap that fails, and the clean-up at the next start. No window opens.
+5. To try an update before publishing, build two versions with `-Out` (for the second, set both versions one higher and do not commit that), then run `bun desktop/tools/update-e2e.ts <old folder> <new folder> <new version>`. It updates the old program to the new one against a stand-in releases server on 127.0.0.1, and also tries a bad checksum, a swap that fails, and the clean-up at the next start. No window opens. `bun desktop/tools/update-gui-e2e.ts <old folder> <new folder> <new version>` runs the same two builds through the real window, on a hidden desktop that nothing shows on: the notice appears, `desktop/tools/update-gui.ps1` presses Update, the old window closes and the new program opens its window without the notice.
 
 ## Permissions
 
