@@ -541,6 +541,23 @@ mod tests {
         tempfile::tempdir().unwrap()
     }
 
+    #[test]
+    fn only_a_client_error_other_than_auth_rate_or_a_missing_model_may_be_about_the_images() {
+        let status = |s: Option<u16>| {
+            refuses_images(&Failure {
+                message: String::new(),
+                status: s,
+            })
+        };
+        for s in [400, 413, 415, 422] {
+            assert!(status(Some(s)), "{s}");
+        }
+        for s in [401, 403, 404, 408, 409, 429, 500, 503] {
+            assert!(!status(Some(s)), "{s}");
+        }
+        assert!(!status(None));
+    }
+
     /// What `runAgent` is called with in the TypeScript test: a target at the stand-in, and one prompt.
     async fn run(turn: Value, cwd: &Path, data: &Path, base_url: &str, params: Value) -> Vec<Event> {
         let target = ApiTarget {
