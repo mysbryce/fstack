@@ -57,6 +57,9 @@ export class Browser {
     });
     browser.ws.onmessage = (event) => {
       const msg = JSON.parse(String(event.data));
+      // The page asks before it leaves unsaved edits behind; a scenario that typed has some, and the next one must go on.
+      if (msg.method === "Page.javascriptDialogOpening")
+        void browser.send("Page.handleJavaScriptDialog", { accept: true });
       const pending = browser.pending.get(msg.id);
       if (!pending) return;
       browser.pending.delete(msg.id);
@@ -70,7 +73,15 @@ export class Browser {
   send(method: string, params: object = {}): Promise<any> {
     const id = this.next++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      // A call the page never answers (a right-click that waits on a native menu) is an error, not a hang.
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`${method} got no answer in 20 s`));
+      }, 20000);
+      this.pending.set(id, {
+        resolve: (v) => (clearTimeout(timer), resolve(v)),
+        reject: (e) => (clearTimeout(timer), reject(e)),
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }

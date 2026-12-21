@@ -180,8 +180,9 @@ fn render(args: Args) -> ExitCode {
                         }
                         cx.background_executor().timer(Duration::from_millis(20)).await;
                     }
-                    // Draw twice: what a first frame measures (a scroll area's overflow) shapes the second.
-                    for _ in 0..3 {
+                    // Draw again and again: what a frame measures (a scroll area's overflow, the code graph's size) shapes the
+                    // next, and what a screen does on its second frame shows on the third or fourth.
+                    for _ in 0..6 {
                         window
                             .update(cx, |_, window, cx| {
                                 window.refresh();

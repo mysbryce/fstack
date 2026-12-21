@@ -15,6 +15,8 @@ export type Step =
   | { fill: [selector: string, value: string] }
   | { hover: string }
   | { key: "Tab" | "Enter" | "Escape"; shift?: boolean }
+  | { type: string }
+  | { rightClick: [x: number, y: number] }
   | { wait: number }
   | { eval: string };
 
@@ -22,6 +24,10 @@ export type PageSide = {
   /** The route to open, e.g. `/settings/general`. */
   url: string;
   steps?: Step[];
+  /** The page's open tabs (`fstack-tabs`), set before it loads. */
+  tabs?: { ws: string; file?: string; graph?: true }[];
+  /** Only the box of the first element this selector finds is photographed, in its own size. */
+  clip?: string;
 };
 
 export type Look = { theme: "light" | "dark"; locale: "en" | "th"; textSize?: "s" | "m" | "l" | "xl" };
@@ -41,8 +47,15 @@ function resetData(fixtures: boolean) {
  * Starts the server on `port` over fresh data: the synthetic fixtures, or none. A scratch home holds the codex model
  * cache, so the model lists are the same on every machine; the release check points at nothing, so no notice shows.
  */
-export async function startServer(port: number, scratch: string, fixtures: boolean) {
+export async function startServer(
+  port: number,
+  scratch: string,
+  fixtures: boolean,
+  /** Adds files to the fresh `data/` before the server reads it. */
+  extra?: (data: string) => void,
+) {
   resetData(fixtures);
+  extra?.(DATA);
   const home = path.join(scratch, "home");
   mkdirSync(path.join(home, ".codex"), { recursive: true });
   cpSync(
@@ -110,6 +123,19 @@ async function run(browser: Browser, step: Step) {
     const base = { key: step.key, code: step.key, windowsVirtualKeyCode: code, modifiers: step.shift ? 8 : 0 };
     await browser.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base });
     await browser.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  } else if ("type" in step) {
+    // Key events with text, as typing makes them: the page's own handlers (completion) see keys, not only an insert.
+    for (const char of step.type) {
+      const key = { key: char, text: char, unmodifiedText: char };
+      await browser.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+      await browser.send("Input.dispatchKeyEvent", { type: "keyUp", key: char });
+      await Bun.sleep(40);
+    }
+  } else if ("rightClick" in step) {
+    const [x, y] = step.rightClick;
+    await browser.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await browser.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "right", clickCount: 1 });
+    await browser.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "right", clickCount: 1 });
   } else if ("wait" in step) await Bun.sleep(step.wait);
   else await browser.eval(step.eval);
   await Bun.sleep(60);
@@ -123,7 +149,7 @@ export async function shoot(
   look: Look,
   size: [number, number],
   out: string,
-) {
+): Promise<[width: number, height: number]> {
   await browser.send("Emulation.setDeviceMetricsOverride", {
     width: size[0],
     height: size[1],
@@ -135,7 +161,7 @@ export async function shoot(
   // Set before the page's own scripts read it, so the first paint is already in this look.
   const { identifier } = await browser.send("Page.addScriptToEvaluateOnNewDocument", {
     // Headless Chrome denies notifications, so the page would show its "blocked" note, which a desktop app has no use for.
-    source: `localStorage.setItem('fstack-prefs', ${JSON.stringify(JSON.stringify(prefs))}); localStorage.removeItem('fstack-tabs');
+    source: `localStorage.setItem('fstack-prefs', ${JSON.stringify(JSON.stringify(prefs))}); localStorage.${side.tabs ? `setItem('fstack-tabs', ${JSON.stringify(JSON.stringify(side.tabs))})` : `removeItem('fstack-tabs')`};
       Object.defineProperty(Notification, 'permission', { get: () => 'default' });`,
   });
   await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}${side.url}` });
@@ -146,7 +172,16 @@ export async function shoot(
   for (const step of side.steps ?? []) await run(browser, step);
   // The dialogs fade in over 100 ms.
   await Bun.sleep(300);
-  const shot = await browser.send("Page.captureScreenshot", { format: "png" });
+  const box = side.clip
+    ? await browser.eval<{ x: number; y: number; width: number; height: number }>(
+        `(() => { const r = document.querySelector(${JSON.stringify(side.clip)}).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
+      )
+    : undefined;
+  const shot = await browser.send("Page.captureScreenshot", {
+    format: "png",
+    ...(box && { clip: { ...box, scale: 1 } }),
+  });
   writeFileSync(out, Buffer.from(shot.data, "base64"));
   await browser.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  return box ? [Math.round(box.width), Math.round(box.height)] : size;
 }
