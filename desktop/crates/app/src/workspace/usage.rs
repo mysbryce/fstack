@@ -4,7 +4,7 @@ use super::format;
 use super::measure::{Face, text_width};
 use crate::fonts;
 use crate::theme::Tokens;
-use crate::ui::{Dialog, ScrollY, Size, Tw, Ui, agent_mark, dialog_header};
+use crate::ui::{Dialog, ScrollY, Size, Tip, Tw, Ui, agent_mark, dialog_header};
 use fstack_core::{Outcome, Param, TurnStat};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -15,6 +15,18 @@ fn tokens(s: &TurnStat) -> u64 {
 
 pub fn tokens_text(ui: &Ui, s: &TurnStat) -> SharedString {
     ui.tp("usage.tokens", &[("n", Param::from(format::count(tokens(s))))])
+}
+
+/// The page's `title` over a turn's tokens: its three counts.
+pub fn detail_text(ui: &Ui, s: &TurnStat) -> SharedString {
+    ui.tp(
+        "usage.detail",
+        &[
+            ("input", Param::from(format::count(s.input))),
+            ("cached", Param::from(format::count(s.cached))),
+            ("output", Param::from(format::count(s.output))),
+        ],
+    )
 }
 
 pub fn time_text(ui: &Ui, ms: u64) -> SharedString {
@@ -288,7 +300,13 @@ impl Render for UsageDialog {
                             .child(config_text(&ui, s)),
                     ),
                 )
-                .child(cell(2, true).child(tokens_text(&ui, s)).font_features(fonts::tabular()))
+                .child(
+                    cell(2, true)
+                        .id(("usage-tokens", n))
+                        .tip(detail_text(&ui, s))
+                        .child(tokens_text(&ui, s))
+                        .font_features(fonts::tabular()),
+                )
                 .child(
                     cell(3, true)
                         .child(time_text(&ui, s.ms))

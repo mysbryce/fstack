@@ -2,7 +2,7 @@
 
 use super::menu::{APP_COMMANDS, Menu, MenuItem, Trigger, menu_items, opens_with_command, panel, trigger_at};
 use crate::backend::{self, Answer, Env, Failure};
-use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer};
+use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer};
 use base64::Engine as _;
 use fstack_agents::protocol::parse_task_line;
 use fstack_core::{AgentKind, BoardEdit, CliCommand, Locale, Params, Session};
@@ -46,26 +46,6 @@ struct Attachment {
     id: u64,
     name: String,
     stored: Stored,
-}
-
-/// A hover title, as the browser shows one for the page's `title` attribute.
-struct Tip(SharedString);
-
-impl Render for Tip {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let ui = Ui::new(window, cx);
-        div()
-            .max_w(ui.r(24.))
-            .rounded(ui.radius(0.6))
-            .border_1()
-            .border_color(ui.tk.border)
-            .bg(ui.tk.popover)
-            .text_color(ui.tk.popover_foreground)
-            .px(ui.r(0.5))
-            .py(ui.r(0.25))
-            .text(&ui, Size::Xs)
-            .child(self.0.clone())
-    }
 }
 
 /// A file on its way to an attachment: from disk (picked or dropped), or bytes (a pasted image).
@@ -720,9 +700,7 @@ impl Composer {
         };
         div()
             .id(("composer-file", id as usize))
-            .when_some(title, |d, title| {
-                d.tooltip(move |_, cx| cx.new(|_| Tip(title.clone())).into())
-            })
+            .when_some(title, |d, title| d.tip(title))
             .flex()
             .flex_none()
             .items_center()
