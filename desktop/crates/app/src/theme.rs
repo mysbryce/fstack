@@ -56,6 +56,15 @@ pub struct Tokens {
     pub warn: Hsla,
     pub bad: Hsla,
     pub info: Hsla,
+    /// `--code-*`: the colors of highlighted code, and of the file icons that borrow them.
+    pub code_text: Hsla,
+    pub code_keyword: Hsla,
+    pub code_title: Hsla,
+    pub code_string: Hsla,
+    pub code_number: Hsla,
+    pub code_type: Hsla,
+    pub code_tag: Hsla,
+    pub code_comment: Hsla,
 }
 
 impl Global for Tokens {}
@@ -99,6 +108,14 @@ fn tokens_of(set: &HashMap<String, String>, dark: bool) -> Tokens {
         warn: c("warn"),
         bad: c("bad"),
         info: c("info"),
+        code_text: c("code-text"),
+        code_keyword: c("code-keyword"),
+        code_title: c("code-title"),
+        code_string: c("code-string"),
+        code_number: c("code-number"),
+        code_type: c("code-type"),
+        code_tag: c("code-tag"),
+        code_comment: c("code-comment"),
     }
 }
 

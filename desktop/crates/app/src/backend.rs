@@ -3,6 +3,9 @@
 //! The views call nothing else, so where the data comes from can change without touching them. It is the runtime's:
 //! every answer and every refusal is what the server of the page gives.
 
+mod files;
+pub use files::*;
+
 use fstack_core::{
     AgentKind, BoardEdit, Catalog, CliCommand, FolderList, Locale, Params, Provider, SkillInfo, StreamEvent, Workspace,
     WorkspaceConfig, translate,

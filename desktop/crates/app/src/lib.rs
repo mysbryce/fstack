@@ -11,6 +11,7 @@ mod settings;
 mod shell;
 #[cfg(test)]
 mod testing;
+pub mod tabs;
 pub mod thai;
 pub mod theme;
 mod ui;
@@ -30,10 +31,11 @@ pub fn init(cx: &mut App) {
     gpui_kit::init(cx);
     fonts::register(cx);
     theme::init(cx);
+    tabs::init(cx);
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 24] = [
+pub const SCREENS: [&str; 31] = [
     "home",
     "workspace",
     "ws-review",
@@ -58,6 +60,14 @@ pub const SCREENS: [&str; 24] = [
     "provider-form",
     "provider-form-edit",
     "provider-delete",
+    // The tabs, over the code workspace of the parity data.
+    "tabs-file-ts",
+    "tabs-file-rs-edited",
+    "tabs-completion",
+    "tabs-conflict",
+    "tabs-line-menu",
+    "tabs-graph",
+    "tabs-graph-node",
 ];
 
 /// Starts the scroll area `id` (a dialog is `<name>-scroll`, the settings page `settings-main`) `px` down, for a snapshot
@@ -96,6 +106,9 @@ fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
 
 /// A screen by name, in the state a person would see it: with `env` for what it reads.
 pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    if name.starts_with("tabs-") {
+        return tabs::screen(name, env, window, cx);
+    }
     let route = match name {
         "home" => Route::Home,
         "workspace" | "form-edit" | "form-delete" => {
@@ -223,6 +236,10 @@ mod tests {
             include_str!("workspace/review.rs"),
             include_str!("workspace/shared.rs"),
             include_str!("workspace/usage.rs"),
+            include_str!("tabs/strip.rs"),
+            include_str!("tabs/file_view.rs"),
+            include_str!("tabs/graph_view.rs"),
+            include_str!("tabs/path_menu.rs"),
         ];
         let mut checked = 0;
         for source in sources {
