@@ -246,6 +246,11 @@ impl Rail {
         self.refresh(true, window, cx);
     }
 
+    /// A file of the folder was saved: its changes and the tab on show are read again, as the page invalidates them.
+    pub fn file_saved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.refresh(true, window, cx);
+    }
+
     /// Reads what the tab on show needs. `all`: again even what is already here.
     fn refresh(&mut self, all: bool, window: &mut Window, cx: &mut Context<Self>) {
         if all || self.changes.pending() {

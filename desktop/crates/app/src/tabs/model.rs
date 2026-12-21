@@ -59,6 +59,8 @@ pub enum TabsEvent {
     Go(Tab),
     /// The last tab closed.
     Home,
+    /// A file of this workspace was saved: the lists of the folder and the code graph read it again, as the page's do.
+    Saved(String),
 }
 
 /// The tabs, the tab on show (the page's route: `/w/$id?file=&line=&graph=`) and the drafts of unsaved files.

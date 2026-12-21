@@ -40,6 +40,8 @@ pub struct Shell {
     update: Entity<UpdateNotice>,
     /// While the window is asked to close with edits not saved: what holds the focus of the question that stops it.
     leaving: Option<FocusHandle>,
+    /// Tells the open workspace's rail that a file was saved.
+    saves: Option<Subscription>,
 }
 
 /// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
@@ -86,6 +88,7 @@ impl Shell {
         cx.subscribe(&tabs, |this, _, event: &TabsEvent, cx| match event {
             TabsEvent::Go(tab) => this.go(Route::Workspace(tab.ws.clone()), cx),
             TabsEvent::Home => this.go(Route::Home, cx),
+            TabsEvent::Saved(_) => {}
         })
         .detach();
         Shell {
@@ -100,6 +103,7 @@ impl Shell {
             chrome: Default::default(),
             update,
             leaving: None,
+            saves: None,
         }
     }
 
@@ -488,16 +492,25 @@ impl Shell {
     /// The page of the workspace the route shows, made when the route first reaches it and dropped when it leaves, so each
     /// visit starts from a fresh stream and an empty message box, as the page's route does.
     /// A file or the graph opened from the rail is a tab, and the file on show lights its row in the Files tab.
-    fn wire_rail(&self, rail: &Entity<Rail>, ws: &str, cx: &mut Context<Self>) {
-        let (tabs, ws) = (self.tabs.clone(), ws.to_owned());
+    fn wire_rail(&mut self, rail: &Entity<Rail>, ws: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (tabs, id) = (self.tabs.clone(), ws.to_owned());
         cx.subscribe(rail, move |_, _, event: &RailEvent, cx| {
             let tab = match event {
-                RailEvent::OpenFile(path) => PageTab::file(&ws, path),
-                RailEvent::OpenGraph => PageTab::graph(&ws),
+                RailEvent::OpenFile(path) => PageTab::file(&id, path),
+                RailEvent::OpenGraph => PageTab::graph(&id),
             };
             tabs.update(cx, |tabs, cx| tabs.go(tab, None, cx));
         })
         .detach();
+        // A save in this workspace is news to its rail; the old rail's listener goes with the last page.
+        let (watched, id) = (rail.downgrade(), ws.to_owned());
+        self.saves = Some(
+            cx.subscribe_in(&self.tabs, window, move |_, _, event: &TabsEvent, window, cx| {
+                if matches!(event, TabsEvent::Saved(saved) if *saved == id) {
+                    watched.update(cx, |rail, cx| rail.file_saved(window, cx)).ok();
+                }
+            }),
+        );
         let rail = rail.clone();
         let viewing = move |tabs: &Entity<Tabs>, cx: &mut App| {
             let file = tabs.read(cx).active().and_then(|tab| tab.file.clone());
@@ -527,7 +540,7 @@ impl Shell {
             })
             .detach();
             let rail = crate::workspace::mount_rail(&page, env.clone(), window, cx);
-            self.wire_rail(&rail, &id, cx);
+            self.wire_rail(&rail, &id, window, cx);
             let (tabs, mounting) = (self.tabs.clone(), page.clone());
             self.mounted = Some(cx.new(|cx| Mount::new(mounting, tabs, env, window, cx)));
             self.page = Some((id, page));
@@ -610,7 +623,7 @@ mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
     use super::{AgentKind, Env, PageTab, Route, Shell, Tab, Ui, backend};
     use crate::prefs::{self, Prefs};
-    use crate::tabs::{BodyEvent, Draft};
+    use crate::tabs::{BodyEvent, Draft, TabsEvent};
     use crate::workspace::RailEvent;
     use fstack_core::Locale;
     use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext, WindowHandle};
@@ -640,6 +653,28 @@ mod tests {
             env,
             folder,
             _data: data,
+        }
+    }
+
+    /// A workspace of one Claude over `cwd`.
+    fn config(cwd: &str) -> fstack_core::WorkspaceConfig {
+        fstack_core::WorkspaceConfig {
+            name: "Shop".into(),
+            cwd: cwd.to_owned(),
+            permission: fstack_core::Permission::Edit,
+            allow: Vec::new(),
+            instructions: String::new(),
+            orchestrator: fstack_core::AgentConfig {
+                agent: AgentKind::Claude,
+                model: String::new(),
+                effort: String::new(),
+            },
+            fallbacks: Vec::new(),
+            roster: Vec::new(),
+            agents: vec![AgentKind::Claude],
+            budget: 0,
+            max_workers: 6,
+            review: false,
         }
     }
 
@@ -744,24 +779,7 @@ mod tests {
         let cwd = folder.path().to_string_lossy().into_owned();
         let made = std::cell::RefCell::new(String::new());
         let rig = rig(cx, |env| {
-            let config = fstack_core::WorkspaceConfig {
-                name: "Shop".into(),
-                cwd: cwd.clone(),
-                permission: fstack_core::Permission::Edit,
-                allow: Vec::new(),
-                instructions: String::new(),
-                orchestrator: fstack_core::AgentConfig {
-                    agent: AgentKind::Claude,
-                    model: String::new(),
-                    effort: String::new(),
-                },
-                fallbacks: Vec::new(),
-                roster: Vec::new(),
-                agents: vec![AgentKind::Claude],
-                budget: 0,
-                max_workers: 6,
-                review: false,
-            };
+            let config = config(&cwd);
             made.replace(backend::create(env, &config).unwrap().id);
             Route::Workspace(made.borrow().clone())
         });
@@ -835,6 +853,62 @@ mod tests {
         rig.window
             .read_with(cx, |shell, _| assert_eq!(shell.route, Route::Home))
             .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn saving_a_file_reads_the_rails_changes_again(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+                .args(args)
+                .current_dir(folder.path())
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        std::fs::write(folder.path().join("a.ts"), "export {};\n").unwrap();
+        git(&["init", "-q"]);
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "first"]);
+        let cwd = folder.path().to_string_lossy().into_owned();
+        let made = std::cell::RefCell::new(String::new());
+        let rig = rig(cx, |env| {
+            made.replace(backend::create(env, &config(&cwd)).unwrap().id);
+            Route::Workspace(made.borrow().clone())
+        });
+        let id = made.take();
+        cx.update_window(rig.window.into(), |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        let rail = rig
+            .window
+            .read_with(cx, |shell, cx| {
+                shell
+                    .page
+                    .as_ref()
+                    .and_then(|(_, page)| page.read(cx).rail())
+                    .expect("the page has its rail")
+            })
+            .unwrap();
+        let changed = |cx: &mut TestAppContext| rail.read_with(cx, |r, _| r.changes().map(|c| c.files.len()));
+        crate::testing::pump(cx, "the first read", |cx| changed(cx).is_some());
+        assert_eq!(changed(cx), Some(0));
+
+        // What the editor saves is a change of the folder: the rail is told, and reads it.
+        std::fs::write(folder.path().join("a.ts"), "export const a = 1;\n").unwrap();
+        let tabs = rig.window.read_with(cx, |shell, _| shell.tabs()).unwrap();
+        tabs.update(cx, |_, cx| cx.emit(TabsEvent::Saved("another".into())));
+        cx.run_until_parked();
+        assert_eq!(changed(cx), Some(0), "a save in another workspace is no news here");
+        tabs.update(cx, |_, cx| cx.emit(TabsEvent::Saved(id)));
+        crate::testing::pump(cx, "the changes read again", |cx| changed(cx) == Some(1));
     }
 
     #[gpui_kit::test]

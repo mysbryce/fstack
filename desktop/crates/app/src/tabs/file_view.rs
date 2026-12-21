@@ -2,7 +2,7 @@
 
 use super::editor::{Ask, CodeEditor, EditorEvent};
 use super::file_icon::file_icon;
-use super::model::{Draft, Tab, Tabs};
+use super::model::{Draft, Tab, Tabs, TabsEvent};
 use super::path_menu::{Lines, path_menu, prompt_path};
 use crate::backend::{self, Env, Failure};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, icon};
@@ -243,7 +243,11 @@ impl FileView {
                     mtime: view.mtime,
                 });
                 self.data = Ok(view);
-                self.tabs.update(cx, |tabs, cx| tabs.set_draft(&tab, keep, cx));
+                let ws = self.ws.clone();
+                self.tabs.update(cx, |tabs, cx| {
+                    tabs.set_draft(&tab, keep, cx);
+                    cx.emit(TabsEvent::Saved(ws));
+                });
             }
             Err(err) => self.save_error = Some(err),
         }
