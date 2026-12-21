@@ -412,7 +412,7 @@ impl Render for ProviderForm {
 pub fn list(ui: &Ui, settings: &Settings, cx: &mut Context<Settings>) -> Vec<AnyElement> {
     let tk = ui.tk;
     let (list, error) = match &settings.providers {
-        Ok(list) => (list.clone(), None),
+        Ok(list) => (list.clone(), settings.removal.as_ref().map(|err| err.text(ui.locale))),
         Err(err) => (Vec::new(), Some(err.text(ui.locale))),
     };
     let rows = list.into_iter().map(|p| {

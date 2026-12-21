@@ -47,6 +47,8 @@ pub struct Settings {
     env: Env,
     tab: Tab,
     pub providers: Result<Vec<Provider>, Failure>,
+    /// Why the last removal failed: shown over the list, which stays, as the page's `remove.error` is.
+    pub removal: Option<Failure>,
     /// The provider the user is asked to confirm deleting.
     pub confirm: Option<Provider>,
     provider_form: Option<Entity<ProviderForm>>,
@@ -61,6 +63,7 @@ impl Settings {
         Settings {
             shell,
             providers: backend::providers(&env),
+            removal: None,
             env,
             tab,
             confirm: None,
@@ -104,8 +107,9 @@ impl Settings {
 
     pub fn remove_provider(&mut self, id: &str, cx: &mut Context<Self>) {
         self.confirm = None;
+        self.removal = None;
         if let Err(err) = backend::remove_provider(&self.env, id) {
-            self.providers = Err(err);
+            self.removal = Some(err);
             return cx.notify();
         }
         self.reload_providers(cx);
@@ -490,5 +494,35 @@ impl Render for Settings {
                     .clone()
                     .map(|p| providers::confirm_delete(&ui, &p, cx).into_any_element()),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{Settings, Tab};
+    use crate::backend::Env;
+    use crate::prefs::{self, Prefs};
+    use gpui_kit::{TestAppContext, WeakEntity};
+
+    #[gpui_kit::test]
+    fn a_removal_that_fails_says_why_and_keeps_the_list(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(Prefs::default(), None, cx);
+        });
+        let window =
+            cx.add_window(|window, cx| Settings::new(WeakEntity::new_invalid(), env, Tab::Providers, window, cx));
+        window
+            .update(cx, |settings, _, cx| settings.remove_provider("no-such-provider", cx))
+            .unwrap();
+        window
+            .read_with(cx, |settings, _| {
+                assert!(settings.removal.is_some(), "the refusal is kept to be shown");
+                assert!(settings.providers.is_ok(), "and the list stays");
+            })
+            .unwrap();
     }
 }
