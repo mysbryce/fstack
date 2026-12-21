@@ -614,6 +614,13 @@ fn load(shared: &Arc<Shared>, saved: fstack_core::SavedWorkspace) -> Arc<Ws> {
         .unwrap_or_else(|p| p.into_inner())
         .insert(id, ws.clone());
     let mut rt = ws.lock();
+    // A retry that was waiting when the app stopped carries on. Its timer is set before the tidying below, which may clear
+    // the retry (a reset, a session without a queue): the timer still pumps the workspace, as the page's server has it.
+    for name in rt.names() {
+        if rt.session(&name).is_some_and(|s| s.retry.is_some()) {
+            wake_retry(&mut rt, &name);
+        }
+    }
     // What was running when the app stopped is not running now.
     for name in rt.names() {
         let Some(s) = rt.session_mut(&name) else { continue };
@@ -631,12 +638,6 @@ fn load(shared: &Arc<Shared>, saved: fstack_core::SavedWorkspace) -> Arc<Ws> {
     for name in rt.names() {
         if let Some(after) = rt.session(&name).and_then(|s| s.after.clone()) {
             team::settle_member(&mut rt, &after);
-        }
-    }
-    // A retry that was waiting when the app stopped carries on.
-    for name in rt.names() {
-        if rt.session(&name).is_some_and(|s| s.retry.is_some()) {
-            wake_retry(&mut rt, &name);
         }
     }
     drop(rt);

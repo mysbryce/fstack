@@ -446,3 +446,39 @@ fn stopping_a_cli_stops_everything_it_started() {
     }
     lab.stop();
 }
+
+#[test]
+fn a_retry_due_when_the_app_stopped_carries_on_after_its_member_is_reset() {
+    let mut lab = Lab::new(json!([
+        { "for": "claude", "match": ["[from user]\nrun it again"], "reply": "Done again." },
+    ]));
+    lab.start();
+    let ws = lab.create(json!({}));
+    lab.stop();
+    // A worker that was in a retry when the app stopped, with a reset waiting for its turn to end: the reset clears the
+    // retry, and what is queued for the worker still runs, as the Bun server runs it.
+    let file = lab.data.join("workspaces").join(format!("{}.json", ws.id));
+    let mut saved: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let mut worker = saved["sessions"][0].clone();
+    worker["name"] = json!("alpha");
+    worker["role"] = json!("worker");
+    worker["agent"] = json!("codex");
+    worker["status"] = json!("running");
+    worker["inbox"] = json!([{ "id": 90, "from": "user", "text": "run it again" }]);
+    worker["retry"] = json!({ "at": 1, "attempt": 1, "kind": "quota" });
+    worker["after"] = json!({ "to": "alpha", "action": "reset", "agent": "claude" });
+    saved["sessions"].as_array_mut().unwrap().push(worker);
+    std::fs::write(&file, saved.to_string()).unwrap();
+
+    lab.start();
+    let s = lab.settle(&ws.id);
+    let alpha = s.sessions.iter().find(|x| x.name == "alpha").unwrap();
+    assert_eq!(alpha.agent, fstack_core::AgentKind::Claude);
+    assert_eq!(
+        said(&s, "alpha", LogKind::Reply)[0].text,
+        "Done again.",
+        "{}",
+        common::show(&s)
+    );
+    lab.stop();
+}
