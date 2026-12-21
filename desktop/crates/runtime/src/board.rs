@@ -131,7 +131,7 @@ pub fn track_dispatch(rt: &mut Rt, owner: &str, body: &str) {
                 let id = next_task_id(b);
                 b.tasks.push(Task {
                     id,
-                    title: goal.chars().take(300).collect(),
+                    title: fstack_agents::protocol::js::head(&goal, 300),
                     owner: owner.into(),
                     status: TaskStatus::Doing,
                     at: now,

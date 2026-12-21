@@ -28,12 +28,15 @@ pub const HANDOFF_MAX: usize = 12_000;
 pub const HANDOFF_ASK: &str = "Your CLI conversation has grown large, so it will be closed after this turn and a new one will start, to keep turns cheap.\nWrite a handoff note for the new conversation: what you are working on and why, what is done, what is left, files you changed, decisions and open questions.\nReply with the note only, as plain text, without dispatch, shared, plan or report blocks. Do not start any new work in this turn.";
 
 /// Input tokens (cached included) in one turn at which a session hands off and its CLI conversation starts over.
-pub fn rotate_at() -> u64 {
-    std::env::var("FSTACK_ROTATE_AT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or(150_000)
+pub fn rotate_at() -> f64 {
+    rotate_value(std::env::var("FSTACK_ROTATE_AT").ok().as_deref())
+}
+
+/// `Number(value) || 150000`: any number but 0 counts, a negative one (rotate every turn) too.
+fn rotate_value(v: Option<&str>) -> f64 {
+    v.and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|n| *n != 0.0 && !n.is_nan())
+        .unwrap_or(150_000.0)
 }
 
 pub fn now_ms() -> u64 {
@@ -542,4 +545,26 @@ pub fn agent_kind(name: &str) -> Option<AgentKind> {
     AgentKind::ALL
         .into_iter()
         .find(|a| fstack_agents::protocol::agent_name(*a) == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rotate_value;
+
+    #[test]
+    fn the_rotation_size_is_read_as_javascripts_number_or_150000_reads_it() {
+        for (value, want) in [
+            (None, 150_000.0),
+            (Some(""), 150_000.0),
+            (Some("0"), 150_000.0),
+            (Some("abc"), 150_000.0),
+            (Some("NaN"), 150_000.0),
+            (Some("50"), 50.0),
+            (Some(" 5 "), 5.0),
+            (Some("1e5"), 100_000.0),
+            (Some("-5"), -5.0),
+        ] {
+            assert_eq!(rotate_value(value), want, "{value:?}");
+        }
+    }
 }
