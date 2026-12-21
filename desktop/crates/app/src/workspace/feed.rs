@@ -470,7 +470,15 @@ fn tools(ui: &Rows, id: u64, entries: &[Rc<LogEntry>], window: &mut Window, cx: 
                 .child(icon("wrench", ui.r(0.875), tk.muted_foreground))
                 .child(div().flex_none().child(said))
                 .when(!is_open, |d| {
-                    d.child(div().min_w_0().truncate().mono(ui, Size::Rem(0.6875)).child(last))
+                    d.child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .mono(ui, Size::Rem(0.6875))
+                            // The page's mono takes the summary's `text-xs` leading (4/3), not its own 1.6.
+                            .line_height(relative(4. / 3.))
+                            .child(last),
+                    )
                 }),
         )
         .when(is_open, |d| {
@@ -490,7 +498,13 @@ fn tools(ui: &Rows, id: u64, entries: &[Rc<LogEntry>], window: &mut Window, cx: 
                             .flex()
                             .gap(ui.r(0.5))
                             .child(div().flex_none().child(text(&e.from)))
-                            .child(div().min_w_0().mono(ui, Size::Rem(0.6875)).child(e.text.clone()))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .mono(ui, Size::Rem(0.6875))
+                                    .line_height(relative(4. / 3.))
+                                    .child(e.text.clone()),
+                            )
                     })),
             )
         })
@@ -1727,6 +1741,27 @@ mod tests {
             rig.frame(cx);
         }
         eprintln!("BENCH one frame of 50 turns, 100 replies: {:?}", start.elapsed() / 10);
+    }
+
+    /// The heights of the rows of a feed, each with the gap the page puts above it, as the page makes them.
+    fn heights(cx: &mut TestAppContext, log: &[(LogKind, &str, Option<&str>, &str)]) -> Vec<f32> {
+        let rig = Rig::new(cx, &talk(log));
+        rig.frame(cx);
+        let rows = rig.list(cx, ListState::item_count);
+        (0..rows)
+            .map(|ix| f32::from(rig.list(cx, |list| list.bounds_for_item(ix)).unwrap().size.height))
+            .collect()
+    }
+
+    #[gpui_kit::test]
+    fn a_fold_of_tool_calls_is_as_tall_as_the_page_s(cx: &mut TestAppContext) {
+        let log = [
+            (LogKind::Message, "user", Some("orchestrator"), "Run it."),
+            (LogKind::Activity, "tester", None, "ran npm test"),
+            (LogKind::Reply, "orchestrator", None, "Done."),
+        ];
+        // The page: a 28px summary under a 12px gap.
+        assert_eq!(heights(cx, &log)[2], 40.);
     }
 
     #[gpui_kit::test]
