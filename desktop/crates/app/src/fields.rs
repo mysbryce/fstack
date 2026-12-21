@@ -162,6 +162,8 @@ pub fn permission_choice(ui: &Ui, permission: Permission, on: OnChange) -> impl 
                 div()
                     .flex()
                     .flex_col()
+                    .flex_1()
+                    .min_w_0()
                     .gap(ui.r(0.125))
                     .child(div().text(ui, Size::Sm).medium().child(ui.t(name)))
                     .child(
