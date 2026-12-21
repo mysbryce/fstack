@@ -75,8 +75,8 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - [x] **8. Feed and composer.** Feed entries, report cards, the review card, markdown, the usage table, shared context. The composer with the `/` and `$` menus, attachments, fstack's own commands. _Done when_ a real workspace's history matches the page side by side, and every composer command works.
 - [ ] **9. Right rail.** Sessions and the team, the task board, the file explorer, changes, git with its dialogs. _Done when_ every action in the guide's rail sections works and each panel matches the page side by side.
 - [x] **10. Tabs.** The tab strip, file view, the code editor with LSP completion and the line-range menu, the graph view. _Done when_ editing, saving and completing a TypeScript and a Rust file works with their language servers, and the tabs and editor match the page side by side.
-- [ ] **11. Alerts.** The attention count in the window title and taskbar, native notifications with the same rules and the same off-by-default. _Done when_ each alert in the guide fires once and clears when seen.
-- [ ] **12. Updates.** The desktop updater (check, download, SHA-256, swap the binary, restart), the update notice, and a local release script that builds the Windows zip and publishes it with `gh release`. _Done when_ an update from one local test release to the next works end to end.
+- [x] **11. Alerts.** The attention count in the window title and taskbar, native notifications with the same rules and the same off-by-default. _Done when_ each alert in the guide fires once and clears when seen.
+- [x] **12. Updates.** The desktop updater (check, download, SHA-256, swap the binary, restart), the update notice, and a local release script that builds the Windows zip and publishes it with `gh release`. _Done when_ an update from one local test release to the next works end to end.
 - [ ] **13. Parity and switch-over.** Walk the guide in the desktop app and close every gap. Then the README and AGENTS.md describe the desktop app, and the Bun app and `desktop/tools/` are removed. _Done when_ the guide holds in the desktop app; the removal waits for the user's go-ahead.
 
 ## What Phase 0 found about GPUI on Windows
@@ -143,7 +143,7 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 
 ## What Phase 12 found about updates
 
-- **Done so far.** The updater crate and `release.ps1`; the update notice waits for the app shell. `bun desktop/tools/update-e2e.ts` passes all 28 checks on two local release builds: update and restart as the new version, a bad checksum refused with nothing changed, a held `fgraph.exe` rolled back, `.old` files cleaned on the next start, quiet failed checks.
+- **Tested end to end.** `bun desktop/tools/update-e2e.ts` passes all 28 checks on two local release builds: update and restart as the new version, a bad checksum refused with nothing changed, a held `fgraph.exe` rolled back, `.old` files cleaned on the next start, quiet failed checks. `bun desktop/tools/update-gui-e2e.ts` does it through the real window on a hidden desktop (`update-gui.ps1` presses Update): the notice shows, the old program ends, the new one opens with no notice and cleans the `.old` files.
 - **What the notice calls.** One `Updater::new()` per app. `info(locale, runtime.busy())` off the UI thread when the window opens and each day; on Update, `apply(|| runtime.busy())` on a worker thread, showing `updater.phase()`'s `Phase::key()`. On `Ok(applied)`, save and `shutdown()` the runtime, then `applied.restart(args)`, which returns only on failure, with the files put back. Errors show with `err.message(locale)`. The app calls `fstack_updater::cleanup()` once at start, off the UI thread.
 - **The swap.** A running exe can be renamed but not overwritten: both files become `.old`, the new ones take their names, and the next start deletes the `.old` files.
 - **Downloads.** Only from `github.com/mysbryce/fstack/releases/download/`, or the stand-in's own address when `FSTACK_RELEASES_URL` is set. Not tried: an HTTPS download through rustls, an install folder the user cannot write to, other antivirus locks.
@@ -171,6 +171,13 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - **Language servers.** TypeScript runs through `tsc --lsp` (TypeScript 7 from a `node_modules` above the program), Rust through `rust-analyzer` on PATH. Servers are keyed by name and folder; `lsp::stop_servers_in(root)` stops one folder's servers and `stop_servers()` all of them, which only `Runtime::shutdown` calls. `complete` returns `None` when a server dies mid-request, and the editor then stops asking for the rest of its session, as the Bun app does.
 - **Parity.** Tabs screens differ by 0.5–2.5%. The page-side step deletes only `main + aside` (the workspace rail), so the graph's own node list stays and is compared. The GPUI Component editor's caret drifts slightly from the page's; a hover highlight can appear where the real cursor sits over the hidden window. 12 px sans text sits about 1 px lower than on the page everywhere (`Tw::text` in `ui/mod.rs`); Chrome's half-pixel line heights round differently from GPUI's whole pixels.
 - **Not exercised.** A graph with many nodes, a long search result, a node whose name or path truncates.
+
+## What Phase 11 found about alerts
+
+- **Where the count shows.** The window title (`(N) name · fstack`) and a red overlay badge on the taskbar button (`ITaskbarList3::SetOverlayIcon`, the number up to 9, then `9+`), both set by `Shell::chrome()`. A badge was chosen over a flash: it holds until the window is seen and carries the number. Like the page, only the open workspace page is watched.
+- **Notifications.** GPUI's own notification API, off by default, tagged by workspace id, with the workspace name and the reason, never message text. Clicking one brings the window forward; seeing the window clears the count and dismisses it. Tests record notifications on the test platform, so no toast shows; a real toast and a click on a minimized window were not tried, since they show on the screen.
+- **The update notice.** `Shell` holds `update: Entity<UpdateNotice>`, a bar above the sidebar and page (Settings too). `Env` has an `updater` field; `Lab` and `Env::offline` point it at a dead address, so tests never reach api.github.com. The page-side parity step stubs `/api/update`. Dialogs differ from the page by its backdrop blur (2.6–3.1%), the bar and Settings rows by 1.1–1.7%.
+- **Left for later.** A failed restart after the windows close only reaches stderr (`shortcut:` in `update.rs`).
 
 ## Working rules for each phase
 
