@@ -14,6 +14,7 @@ pub enum Variant {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BtnSize {
     Default,
+    Xs,
     Sm,
     Icon,
     IconSm,
@@ -98,6 +99,7 @@ impl RenderOnce for Button {
         let tk = ui.tk;
         let (h, gap, px_, text, rounded) = match self.size {
             BtnSize::Default => (2., 0.375, 0.625, Size::Sm, ui.radius(1.)),
+            BtnSize::Xs => (1.5, 0.25, 0.5, Size::Xs, ui.radius(0.8).min(px(10.))),
             BtnSize::Sm => (1.75, 0.25, 0.625, Size::Rem(0.8), ui.radius(0.8).min(px(12.))),
             BtnSize::Icon => (2., 0., 0., Size::Sm, ui.radius(1.)),
             BtnSize::IconSm => (1.75, 0., 0., Size::Sm, ui.radius(0.8).min(px(12.))),

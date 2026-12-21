@@ -6,6 +6,7 @@
 
 mod answer;
 mod button;
+mod context_menu;
 mod dialog;
 mod form;
 mod scroll;
@@ -13,6 +14,7 @@ mod select;
 
 pub use answer::*;
 pub use button::*;
+pub use context_menu::*;
 pub use dialog::*;
 pub use form::*;
 pub use scroll::*;
