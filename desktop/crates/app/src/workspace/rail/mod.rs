@@ -18,7 +18,7 @@ use crate::backend::{self, Answer, Env, Failure};
 use crate::tabs::path_menu::{Insert, path_menu, prompt_path};
 use crate::ui::ContextMenu;
 use crate::ui::MenuRow;
-use crate::ui::{Size, Tw, Ui, on_answer};
+use crate::ui::{Size, Tw, Ui, on_answer, ring_shadow};
 use fstack_core::{GitOp, WorkspaceChanges};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -383,6 +383,11 @@ impl Rail {
         }
     }
 
+    /// The key that opens a context menu from the keyboard: the page's browser fires `contextmenu` on it, on Shift+F10 too.
+    fn is_menu_key(e: &KeyDownEvent) -> bool {
+        e.keystroke.key == "menu" || (e.keystroke.key == "f10" && e.keystroke.modifiers.shift)
+    }
+
     fn open_menu(&mut self, target: Target, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.menu = Some((target, at));
         cx.notify();
@@ -585,6 +590,13 @@ impl Render for Rail {
                 },
             ),
         ];
+        let soft = BoxShadow {
+            color: hsla(0., 0., 0., 0.05),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(2.),
+            spread_radius: px(0.),
+            inset: false,
+        };
         let header = div()
             .flex()
             .flex_none()
@@ -598,8 +610,19 @@ impl Render for Rail {
                     .gap(ui.r(0.25))
                     .children(tabs.into_iter().map(|(tab, key, extra)| {
                         let selected = self.tab == tab;
+                        let (ringed, lifted) = (soft.clone(), soft.clone());
                         div()
                             .id(SharedString::from(format!("rail-tab-{tab:?}")))
+                            // A button: Tab reaches it, Enter and Space click it, and it shows a ring while the keyboard is on it.
+                            .focusable()
+                            .tab_stop(true)
+                            .focus_visible(move |s| {
+                                s.shadow(if selected {
+                                    vec![ring_shadow(2., tk.ring), ringed]
+                                } else {
+                                    vec![ring_shadow(2., tk.ring)]
+                                })
+                            })
                             .flex()
                             .items_center()
                             .gap(ui.r(0.375))
@@ -616,13 +639,7 @@ impl Render for Rail {
                                 d.bg(tk.background)
                                     .semibold()
                                     .text_color(tk.foreground)
-                                    .shadow(vec![BoxShadow {
-                                        color: hsla(0., 0., 0., 0.05),
-                                        offset: point(px(0.), px(1.)),
-                                        blur_radius: px(2.),
-                                        spread_radius: px(0.),
-                                        inset: false,
-                                    }])
+                                    .shadow(vec![lifted])
                             })
                             .on_click(cx.listener(move |rail, _, window, cx| rail.set_tab(tab, window, cx)))
                             .child(ui.t(key))
