@@ -210,12 +210,15 @@ pub fn dialog_header(ui: &Ui, title: SharedString, description: SharedString, ti
         )
 }
 
-/// `DialogFooter`: `-mx-4 -mb-4 flex ... rounded-b-xl border-t bg-muted/50 p-4`, the buttons in a row.
+/// `DialogFooter`: `-mx-4 -mb-4 flex flex-col-reverse ... sm:flex-row border-t bg-muted/50 p-4`: the buttons in a row, and
+/// below the `sm` width a column of full width with the last button on top (a call that wants them centred there, as the
+/// page's `items-center` does, says so).
 pub fn dialog_footer(ui: &Ui) -> Div {
     let tk = ui.tk;
     div()
         .flex()
-        .items_center()
+        .when(ui.sm(), |d| d.items_center())
+        .when(!ui.sm(), |d| d.flex_col_reverse())
         .gap(ui.r(0.5))
         .mx(-ui.r(1.))
         .mb(-ui.r(1.))
@@ -224,4 +227,49 @@ pub fn dialog_footer(ui: &Ui) -> Div {
         .border_t_1()
         .border_color(tk.border)
         .bg(tk.muted.opacity(0.5))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dialog_footer;
+    use crate::ui::Ui;
+    use gpui_kit::{
+        Context, InteractiveElement as _, IntoElement, ParentElement, Render, Styled, TestAppContext,
+        VisualTestContext, Window, div, px, size,
+    };
+    use std::ops::Deref;
+
+    struct Host;
+
+    impl Render for Host {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let ui = Ui::new(window, cx);
+            let button = |id: &'static str| div().id(id).debug_selector(|| id.into()).w(px(60.)).h(px(30.));
+            div()
+                .size_full()
+                .child(dialog_footer(&ui).child(button("first")).child(button("last")))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_footer_is_a_row_from_sm_and_a_column_with_the_last_button_on_top_below_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|_, _| Host);
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        let [first, last] = ["first", "last"].map(|id| cx.debug_bounds(id).unwrap());
+        assert_eq!(first.top(), last.top(), "wide: side by side");
+        assert!(first.left() < last.left());
+
+        cx.simulate_resize(size(px(500.), px(800.)));
+        cx.run_until_parked();
+        let [first, last] = ["first", "last"].map(|id| cx.debug_bounds(id).unwrap());
+        assert!(
+            last.bottom() <= first.top(),
+            "narrow: the last one above the first, {last:?} {first:?}"
+        );
+        assert_eq!(first.size.width, last.size.width, "and both as wide as the footer");
+    }
 }

@@ -237,6 +237,7 @@ impl Render for FolderPicker {
         )
         .child(
             dialog_footer(ui)
+                .items_center()
                 .justify_between()
                 .child(
                     div()

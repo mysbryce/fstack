@@ -887,6 +887,7 @@ impl Render for WorkspaceForm {
             )
             .children(advanced);
         let footer = dialog_footer(ui)
+            .items_center()
             .justify_between()
             .child(if editing {
                 Button::new("workspace-delete", ui)
