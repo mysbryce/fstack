@@ -22,6 +22,7 @@ use crate::backend::{self, Env};
 use crate::shell::Shell;
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, icon};
 use attention::Attention;
+use feed::Feed;
 use fstack_core::{
     Health, HealthState, Param, Permission, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState,
 };
@@ -70,6 +71,8 @@ pub struct WorkspacePage {
     /// The clock the running cards count from, in ms.
     now: u64,
     composer: Entity<Composer>,
+    /// The history and the working cards: a list of rows, of which only the ones in view are built.
+    feed: Entity<Feed>,
     review: Option<Entity<ReviewCard>>,
     shared: Entity<SharedPanel>,
     shared_edit: Option<Entity<SharedEdit>>,
@@ -96,6 +99,7 @@ const POLL: Duration = Duration::from_millis(50);
 impl WorkspacePage {
     pub fn new(shell: WeakEntity<Shell>, env: Env, id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer = cx.new(|cx| Composer::new(env.clone(), id.clone(), window, cx));
+        let feed = cx.new(|cx| Feed::new(cx));
         let shared = cx.new(|_| SharedPanel::new(Default::default()));
         let subs = vec![
             cx.subscribe(&composer, |this, _, event: &ComposerEvent, cx| match event {
@@ -127,6 +131,7 @@ impl WorkspacePage {
             write_to: "orchestrator".into(),
             now: now_ms(),
             composer,
+            feed,
             review: None,
             shared,
             shared_edit: None,
@@ -425,7 +430,9 @@ impl WorkspacePage {
             .as_ref()
             .is_some_and(|s| s.sessions.iter().any(|x| x.status == SessionStatus::Running) || !s.drafts.is_empty());
         if !self.pump(window, cx) && running && self.now / 1000 != before {
-            cx.notify();
+            // Only the running cards read the clock.
+            let now = self.now;
+            self.feed.update(cx, |feed, cx| feed.set_now(now, cx));
         }
     }
 
@@ -435,6 +442,8 @@ impl WorkspacePage {
             self.composer.update(cx, |composer, cx| {
                 composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
             });
+            self.feed
+                .update(cx, |feed, cx| feed.set(state, self.focus(), self.now, cx));
         }
         cx.emit(WorkspaceEvent::Changed);
         cx.notify();
@@ -448,6 +457,8 @@ impl WorkspacePage {
             composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
         });
         self.shared.update(cx, |panel, cx| panel.set_shared(&state.shared, cx));
+        self.feed
+            .update(cx, |feed, cx| feed.set(state, self.focus(), self.now, cx));
         if let Some(dialog) = &self.usage {
             dialog.update(cx, |dialog, cx| dialog.set_turns(&state.turns, cx));
         }
@@ -667,9 +678,7 @@ impl Render for WorkspacePage {
                             .child(ui.t("ws.settings")),
                     ),
             );
-        let focus = self.focus().map(str::to_owned);
-        let now = self.now;
-        let log = feed::feed(&ui, state, focus.as_deref(), now, window, cx);
+        let log = self.feed.clone();
         let state = self.state.as_ref().expect("checked above");
         let banner = state.paused.then(|| {
             let spent = budget > 0 && used >= budget;
@@ -772,11 +781,14 @@ impl Render for WorkspacePage {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{UsageEvent, WorkspaceEvent, WorkspacePage, backend};
+    use super::{Feed, UsageEvent, WorkspaceEvent, WorkspacePage, backend};
     use crate::testing::{self, Lab, meeting, pump};
     use fstack_core::{LogKind, SessionStatus};
     use gpui_kit::prelude::*;
-    use gpui_kit::{AvailableSpace, TestAppContext, VisualTestContext, WeakEntity, WindowHandle, div, point, px, size};
+    use gpui_kit::{
+        AvailableSpace, Context, IntoElement, Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+        WeakEntity, Window, WindowHandle, div, point, px, size,
+    };
     use serde_json::{Value, json};
     use std::ops::Deref;
     use std::{cell::Cell, rc::Rc};
@@ -962,5 +974,162 @@ mod tests {
             .unwrap();
         rig.until(cx, "the card to go", |p| p.review.is_none());
         rig.paint(cx);
+    }
+
+    /// A view for a tab to put over the feed.
+    struct Cover;
+
+    impl Render for Cover {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().absolute().inset_0()
+        }
+    }
+
+    impl Rig {
+        /// Draws the window itself, so that a turn of the wheel has a frame to land on (`paint` draws one over it).
+        fn show(&self, cx: &mut TestAppContext) {
+            cx.update_window(self.window.into(), |_, window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        }
+
+        fn feed<T>(&self, cx: &mut TestAppContext, f: impl FnOnce(&Feed) -> T) -> T {
+            self.window.read_with(cx, |page, cx| f(page.feed.read(cx))).unwrap()
+        }
+
+        /// A turn of the wheel over the feed by `dy` px, up when it is positive, and the frame that follows.
+        fn wheel(&self, cx: &mut TestAppContext, dy: f32) {
+            let at = self.feed(cx, |f| f.list().viewport_bounds().center());
+            VisualTestContext::from_window(*self.window.deref(), cx)
+                .into_mut()
+                .simulate_event(ScrollEvent {
+                    position: at,
+                    delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                    ..Default::default()
+                });
+            self.show(cx);
+        }
+
+        /// How far the feed is from its bottom, in px.
+        fn gap(&self, cx: &mut TestAppContext) -> f32 {
+            self.feed(cx, |f| {
+                let list = f.list();
+                f32::from((list.max_offset_for_scrollbar().y + list.scroll_px_offset_for_scrollbar().y).max(px(0.)))
+            })
+        }
+
+        fn replies(&self, cx: &mut TestAppContext) -> usize {
+            self.read(cx, |p| {
+                p.state()
+                    .map_or(0, |s| s.log.iter().filter(|e| e.kind == LogKind::Reply).count())
+            })
+        }
+    }
+
+    #[gpui_kit::test]
+    fn an_answer_streams_into_its_card_while_the_clock_runs(cx: &mut TestAppContext) {
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nstream"], "chunks": ["Alpha ", "beta ", "gamma ", "delta"], "chunk_ms": 600 }]),
+            json!({}),
+        );
+        rig.show(cx);
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "stream", None, false).unwrap();
+
+        // Each look at the card, in the order they came: it grows, a word at a time, and ends as the log's reply.
+        let mut seen: Vec<String> = Vec::new();
+        let mut clock: Vec<u64> = Vec::new();
+        pump(cx, "the answer to end", |cx| {
+            rig.show(cx);
+            if let Some(draft) = rig.feed(cx, |f| f.drafts().into_iter().next())
+                && seen.last() != Some(&draft)
+            {
+                seen.push(draft);
+            }
+            clock.push(rig.feed(cx, Feed::clock));
+            rig.replies(cx) > 0
+        });
+        assert!(seen.len() >= 2, "the card showed {seen:?}");
+        assert!(
+            seen.windows(2).all(|w| w[1].starts_with(&w[0])),
+            "it only grows: {seen:?}"
+        );
+        assert!(seen[0].len() < "Alpha beta gamma delta".len());
+        assert!(
+            clock.last() > clock.first(),
+            "the clock the card counts from moved with the real one: {clock:?}"
+        );
+        assert!(
+            rig.feed(cx, |f| f.drafts().is_empty()),
+            "the card goes when the reply is in the log"
+        );
+        rig.show(cx);
+    }
+
+    #[gpui_kit::test]
+    fn the_wheel_leaves_the_bottom_and_the_feed_follows_again_when_the_reader_is_back(cx: &mut TestAppContext) {
+        let long: String = (1..=40)
+            .map(|n| format!("Paragraph {n} of a long answer.\n\n"))
+            .collect();
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nlong"], "reply": long }]),
+            json!({}),
+        );
+        rig.show(cx);
+        let ask = |cx: &mut TestAppContext, replies: usize| {
+            backend::send(&rig.lab.env, &rig.id, "orchestrator", "long", None, false).unwrap();
+            pump(cx, "the reply", |cx| rig.replies(cx) == replies);
+            rig.show(cx);
+        };
+        ask(cx, 1);
+        assert!(rig.gap(cx) < 1.5, "it follows an answer to the bottom: {}", rig.gap(cx));
+        assert!(rig.feed(cx, |f| f.list().is_following_tail()));
+
+        // Up with the wheel: what comes next does not pull the reader back.
+        rig.wheel(cx, 500.);
+        assert!((rig.gap(cx) - 500.).abs() < 2., "{}", rig.gap(cx));
+        assert!(!rig.feed(cx, |f| f.list().is_following_tail()));
+        rig.window
+            .update(cx, |page, window, cx| page.insert("keep me", window, cx))
+            .unwrap();
+        ask(cx, 2);
+        // (Rows that came in are measured as they come into reach, so the gap is not the same to the pixel.)
+        assert!(rig.gap(cx) > 400., "the reader was not pulled down: {}", rig.gap(cx));
+        assert!(!rig.feed(cx, |f| f.list().is_following_tail()));
+
+        // A file or graph view over the feed: the feed stays where it is under it, and so does the message box.
+        let cover = rig.window.update(cx, |_, _, cx| cx.new(|_| Cover)).unwrap();
+        rig.window
+            .update(cx, |page, _, cx| page.set_tab_content(Some(cover.into()), cx))
+            .unwrap();
+        rig.show(cx);
+        let kept = rig.gap(cx);
+        rig.window
+            .update(cx, |page, _, cx| page.set_tab_content(None, cx))
+            .unwrap();
+        rig.show(cx);
+        assert!((rig.gap(cx) - kept).abs() < 2., "{} after {kept}", rig.gap(cx));
+        let text = rig
+            .window
+            .read_with(cx, |page, cx| page.composer.read(cx).text(cx))
+            .unwrap();
+        assert_eq!(text.trim(), "keep me");
+
+        // Back to within 80px of the bottom, as the page counts it: the next answer is followed.
+        for _ in 0..4 {
+            let away = rig.gap(cx);
+            if away < 70. {
+                break;
+            }
+            rig.wheel(cx, -(away - 60.));
+        }
+        assert!(rig.gap(cx) < 80., "{}", rig.gap(cx));
+        ask(cx, 3);
+        assert!(rig.gap(cx) < 1.5, "it follows again: {}", rig.gap(cx));
+        assert!(rig.feed(cx, |f| f.list().is_following_tail()));
     }
 }
