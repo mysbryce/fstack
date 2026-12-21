@@ -64,7 +64,7 @@ The app checks every reply's blocks before acting on any of them:
 - The only attributes are `to`, `agent`, `model`, `effort` and `shared`. Each may appear once, written as `name="value"` or `name='value'`.
 - Every block needs a closing tag and a message. Each session gets at most one block per reply, and a reply holds at most one `<shared>` block.
 - `to` must be a valid nickname other than `user`, `app` or the sender itself. A worker can message only existing sessions, and only the orchestrator sets `agent`, `model`, `effort` or `shared`.
-- `agent` must match an existing session's CLI. `model` and `effort` must come from that CLI's list; `claude` also accepts full `claude-*` ids.
+- `agent` must match an existing session's CLI. `model` and `effort` must come from that CLI's list.
 
 When anything is wrong, none of that reply's blocks are delivered and the shared context is not changed: half a plan is harder to recover from than none. The text outside the blocks still reaches the user, and the agent gets the list of errors to fix and resend. Three malformed replies in a row from one session pause the workspace.
 
@@ -95,7 +95,7 @@ A worker that still fails is reported to whoever messaged it, with the kind of f
 
 ### Hang watch
 
-There is no timeout: tests and builds may run for a long time. Instead, when a running CLI has printed no text, reasoning or tool call for 45 seconds, the app checks it every 15 seconds. It reads the CLI's process tree (`Get-CimInstance Win32_Process` on Windows, `ps` elsewhere), measures its CPU use and scans its latest plain output. Heartbeats such as claude's `tool_progress` do not count as output.
+There is no timeout: tests and builds may run for a long time. Instead, when a running CLI has printed no text, reasoning or tool call for 45 seconds, the app checks it every 15 seconds. It reads the CLI's process tree (`Get-CimInstance Win32_Process` on Windows, `ps` elsewhere; the desktop app reads the system's process list itself), measures its CPU use and scans its latest plain output. Heartbeats such as claude's `tool_progress` do not count as output.
 
 | State                 | Meaning                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
@@ -298,7 +298,7 @@ A CLI command with the same name as one of fstack's (a project `/task`, say) is 
 
 Type `$` anywhere for the target CLI's skills and plugins. The menu inserts each CLI's own syntax: `$skill` for codex (plugins as `[@name](plugin://id)`), `/skill` for claude and agy. claude and agy expand a skill only at the start of a message, so one picked mid-text moves to the start; if the message already starts with a command, the skill goes in by name for the model to load. A codex skill picked from the menu, or typed in full and sent with Enter while the menu shows it, ties the message to codex like a slash command: if the session switches CLI first, the message is refused or dropped instead of reaching another CLI in syntax it does not read. A message with commands or skills for two CLIs is refused. Dropped messages, and messages still queued when you stop a session, stay out of the history a fresh orchestrator reads.
 
-The paperclip attaches files; pasting or dropping files works too. Each file is saved to `.fstack/attachments/` in the workspace folder (with a `.gitignore` of `*`), at most 20 MB, and the message lists their full paths, so a message still queued when the folder changes points at the right files. If `.fstack` or its `attachments` folder is a link that leads out of the workspace folder, nothing is written. All three CLIs read a file, images included, when a message names its path. An fstack command sends nothing, so attachments stay for the next message. Changing the workspace folder clears the ones not sent yet.
+The paperclip attaches files; pasting or dropping files works too. Each file is saved to `.fstack/attachments/` in the workspace folder (`.fstack/` has a `.gitignore` that keeps them out of git), at most 20 MB, and the message lists their full paths, so a message still queued when the folder changes points at the right files. If `.fstack` or its `attachments` folder is a link that leads out of the workspace folder, nothing is written. All three CLIs read a file, images included, when a message names its path. An fstack command sends nothing, so attachments stay for the next message. Changing the workspace folder clears the ones not sent yet.
 
 Limit: the codex plugin mention syntax comes from the codex binary and is untested.
 
@@ -439,7 +439,7 @@ At Edit files, a workspace can list commands agents may run without approval, on
 
 Every level allows `fgraph` without approval: Read only gets `fgraph find`, `fgraph show` and `fgraph file`, and Edit files gets all of `fgraph`, so sessions keep the code graph even when they may run nothing else. The api agent at Read only gets its shell for those three alone.
 
-Each line is a plain command and its arguments: brackets, `*`, `;`, `&`, `|`, `<`, `>`, a backtick, `$`, quotes and `\` are refused, so a line cannot widen its own rule. Both CLIs refuse a compound command such as `npm test && rm x` even when its first part is listed. Use Full when a session must run anything else.
+Each line is a plain command and its arguments: parentheses, `*`, `;`, `&`, `|`, `<`, `>`, a backtick, `$`, quotes and `\` are refused, so a line cannot widen its own rule. Both CLIs refuse a compound command such as `npm test && rm x` even when its first part is listed. Use Full when a session must run anything else.
 
 ## Data
 
