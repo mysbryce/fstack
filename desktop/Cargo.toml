@@ -38,6 +38,15 @@ sys-locale = "=0.3.2"
 url = "=2.5.9"
 which = "=8.0.7"
 uuid = { version = "=1.29.3", features = ["v4"] }
+# The taskbar button's unseen count (an overlay icon): the `windows` crate GPUI already builds, and the window's handle.
+raw-window-handle = "=0.6.2"
+windows = { version = "=0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 # The api agent: reqwest on rustls (ring crypto, the OS's root certificates) and the crates its tools need.
 reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-native-roots"] }

@@ -2036,12 +2036,14 @@ dependencies = [
  "indexmap",
  "jiff 0.2.46",
  "markdown",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "sys-locale",
  "tempfile",
  "tokio",
  "uuid",
+ "windows 0.62.2",
 ]
 
 [[package]]

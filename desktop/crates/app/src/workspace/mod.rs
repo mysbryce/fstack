@@ -3,6 +3,7 @@
 //! Phase 9 mounts the rail with `set_rail`, Phase 10 the tab strip with `set_tabs` and a file or graph view with
 //! `set_tab_content`; the feed, the paused banner, the review card, the composer and the shared-context panel are here.
 
+mod attention;
 mod composer;
 mod feed;
 mod format;
@@ -19,6 +20,7 @@ mod usage;
 use crate::backend::{self, Env};
 use crate::shell::Shell;
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, icon};
+use attention::Attention;
 use fstack_core::{
     Health, HealthState, Param, Permission, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState,
 };
@@ -30,6 +32,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc::UnboundedReceiver;
 use usage::{UsageDialog, UsageEvent};
 
+pub use attention::title as window_title;
 pub use composer::{Composer, ComposerEvent};
 
 /// What other views of the workspace should react to.
@@ -67,6 +70,10 @@ pub struct WorkspacePage {
     shared_edit: Option<Entity<SharedEdit>>,
     usage: Option<Entity<UsageDialog>>,
     slots: Slots,
+    /// What needs the user while the window is away, for the window title, the taskbar and the notifications.
+    attention: Attention,
+    /// A notification of this workspace is up, and looking at the window takes it down.
+    toasted: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -96,6 +103,12 @@ impl WorkspacePage {
                     SharedEvent::Edit(text) => this.edit_shared(text.clone(), window, cx),
                 },
             ),
+            // Looking at the window is seeing what it counted.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.looked(cx);
+                }
+            }),
         ];
         let events = backend::subscribe(&env, &id).ok();
         let mut page = WorkspacePage {
@@ -114,6 +127,8 @@ impl WorkspacePage {
             shared_edit: None,
             usage: None,
             slots: Slots::default(),
+            attention: Attention::default(),
+            toasted: false,
             _subs: subs,
         };
         // The snapshot is queued before `subscribe` returns, so the first frame already has the workspace.
@@ -336,11 +351,49 @@ impl WorkspacePage {
             }
         }
         if changed {
+            self.attend(window, cx);
             self.sync(window, cx);
             cx.emit(WorkspaceEvent::Changed);
             cx.notify();
         }
         changed
+    }
+
+    /// What the window's title and taskbar count: alerts raised while the window was away, not yet seen.
+    pub fn unseen(&self) -> usize {
+        self.attention.unseen()
+    }
+
+    /// Counts what the change needs from the user, and tells it in a notification when the user asked for them.
+    fn attend(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(state) = &self.state else { return };
+        let prefs = crate::prefs::get(cx);
+        let (notify, locale) = (prefs.notify, prefs.locale);
+        let alerts = self.attention.observe(state, window.is_window_active(), locale);
+        if alerts.is_empty() || !notify {
+            return;
+        }
+        // The workspace's id is the tag, so a newer alert replaces the one still up. Names and reasons only.
+        cx.show_system_notification(SystemNotification {
+            tag: self.id.clone().into(),
+            title: state.workspace.config.name.clone().into(),
+            body: alerts.join("\n").into(),
+            actions: Vec::new(),
+        });
+        self.toasted = true;
+    }
+
+    /// The window is in front: what was counted is seen, and its notification is done.
+    fn looked(&mut self, cx: &mut Context<Self>) {
+        let counted = self.attention.unseen() > 0;
+        self.attention.see();
+        if std::mem::take(&mut self.toasted) {
+            cx.dismiss_system_notification(&self.id).detach();
+        }
+        if counted {
+            cx.emit(WorkspaceEvent::Changed);
+            cx.notify();
+        }
     }
 
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
