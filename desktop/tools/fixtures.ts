@@ -1160,6 +1160,8 @@ const providerList = [
               extra_body: { think: true, budget: 4096, tags: [] },
               stop: ["###", "\n\n"],
               seed: null,
+              // Whole-number keys: JSON.stringify writes them first, smallest first, whatever order they were added in.
+              logit_bias: { "50256": -100, "7": 1 },
             },
           },
           { name: "plain", params: {} },

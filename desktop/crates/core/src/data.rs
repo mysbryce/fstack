@@ -4,6 +4,7 @@
 use crate::api_session::Message;
 use crate::saved::{CliCommands, SavedProvider, SavedWorkspace};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -94,10 +95,30 @@ pub fn load_providers(data: &Path) -> io::Result<Vec<SavedProvider>> {
 /// Indented by two spaces, as providers.ts writes it.
 pub fn save_providers(data: &Path, providers: &[SavedProvider]) -> io::Result<()> {
     let path = providers_file(data);
+    // The efforts' request JSON is free-form: written in the order JavaScript gives its keys.
+    let mut value = serde_json::to_value(providers).map_err(|err| invalid(&path, err))?;
+    js_key_order(&mut value);
     write_atomic(
         &path,
-        &serde_json::to_vec_pretty(providers).map_err(|err| invalid(&path, err))?,
+        &serde_json::to_vec_pretty(&value).map_err(|err| invalid(&path, err))?,
     )
+}
+
+/// Orders every object's keys as `JSON.stringify` does: whole-number keys (`"0"`, `"7"`, `"50256"`) first, smallest
+/// first, then the rest as they were added. A `logit_bias` map in an effort's JSON holds such keys.
+fn js_key_order(value: &mut Value) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(js_key_order),
+        Value::Object(map) => {
+            let mut entries: Vec<(String, Value)> = std::mem::take(map).into_iter().collect();
+            entries.iter_mut().for_each(|(_, v)| js_key_order(v));
+            // Array indexes run up to 2^32 - 2, without a sign or a leading zero.
+            let index = |k: &str| k.parse::<u32>().ok().filter(|n| *n != u32::MAX && n.to_string() == k);
+            entries.sort_by_key(|(k, _)| index(k).map_or((1, 0), |n| (0, n)));
+            map.extend(entries);
+        }
+        _ => {}
+    }
 }
 
 pub fn load_cli_commands(data: &Path) -> io::Result<CliCommands> {
@@ -230,6 +251,34 @@ mod tests {
         // Five workspaces, two conversations, the providers and the command names.
         assert_eq!(found.len(), 9, "{found:?}");
         assert!(found.iter().all(|(_, same)| *same), "{found:?}");
+    }
+
+    #[test]
+    fn a_providers_file_gets_its_keys_in_the_order_javascript_writes_them() {
+        let fixture = std::fs::read_to_string(fixtures().join("data/providers.json")).unwrap();
+        // The fixture is what JSON.stringify wrote: the whole-number keys of the bias map first, smallest first.
+        let (sorted, added) = (
+            "\"7\": 1,\n                \"50256\": -100",
+            "\"50256\": -100,\n                \"7\": 1",
+        );
+        assert!(fixture.contains(sorted));
+        // Typed in another order, they come out the same.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(providers_file(dir.path()), fixture.replace(sorted, added)).unwrap();
+        save_providers(dir.path(), &load_providers(dir.path()).unwrap()).unwrap();
+        assert_eq!(std::fs::read_to_string(providers_file(dir.path())).unwrap(), fixture);
+    }
+
+    #[test]
+    fn keys_that_are_not_whole_numbers_keep_the_order_they_were_added_in() {
+        let mut value = serde_json::json!({ "b": 1, "10": 2, "a": { "z": 1, "2": 2, "1": 3 }, "9": 4, "01": 5, "-1": 6, "4294967295": 7 });
+        js_key_order(&mut value);
+        fn keys(v: &Value) -> Vec<&str> {
+            v.as_object().unwrap().keys().map(String::as_str).collect()
+        }
+        // 4294967295 is past the last array index (2^32 - 2), and a leading zero or a sign makes a name of it.
+        assert_eq!(keys(&value), ["9", "10", "b", "a", "01", "-1", "4294967295"]);
+        assert_eq!(keys(&value["a"]), ["1", "2", "z"]);
     }
 
     // A file from before backfilled fields existed gains them on load, as `hydrate` in state.ts adds them. The bytes
