@@ -448,6 +448,14 @@ const SAVE_OVER = (file: string) => ({
 });
 
 export const TAB_SCENARIOS: Scenario[] = [
+  // The home page lists the open tabs, with none on show.
+  {
+    name: "home-tabs",
+    screen: "home-tabs",
+    data: "code",
+    viewport: TAB_VIEW,
+    page: () => ({ url: "/", tabs: OPEN_TABS, steps: [THAI_WRAP] }),
+  },
   tab("tabs-file-ts", "?file=web%2Fcart.ts"),
   tab("tabs-file-rs-edited", "?file=src%2Flib.rs", [CARET_END, { type: "//" }]),
   // Taller than the file, so the page and the app need no scroll to show the caret and the menu under it.

@@ -45,7 +45,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 56] = [
+pub const SCREENS: [&str; 57] = [
     "home",
     "workspace",
     "ws-review",
@@ -86,6 +86,7 @@ pub const SCREENS: [&str; 56] = [
     "provider-form-edit",
     "provider-delete",
     // The tabs, over the code workspace of the parity data.
+    "home-tabs",
     "tabs-file-ts",
     "tabs-file-rs-edited",
     "tabs-completion",
@@ -181,7 +182,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         });
         return Some(shell.into());
     }
-    if name.starts_with("tabs-") {
+    if name.starts_with("tabs-") || name == "home-tabs" {
         return tabs::screen(name, env, window, cx);
     }
     let route = match name {

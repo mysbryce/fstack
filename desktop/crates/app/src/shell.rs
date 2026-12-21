@@ -3,7 +3,7 @@
 use crate::backend::{self, Env};
 use crate::fields::Models;
 use crate::settings::{Settings, Tab};
-use crate::tabs::{Mount, Tab as PageTab, Tabs, TabsEvent};
+use crate::tabs::{Mount, Tab as PageTab, TabStrip, Tabs, TabsEvent};
 use crate::ui::{
     BtnSize, Button, Dialog, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
 };
@@ -34,6 +34,8 @@ pub struct Shell {
     tabs: Entity<Tabs>,
     /// The tab strip and the file or graph view that sit in `page`.
     mounted: Option<Entity<Mount>>,
+    /// The strip over the home page, which lists the open tabs with none on show.
+    home_strip: Entity<TabStrip>,
     /// The title and the unseen count the window was last given.
     chrome: (String, usize),
     /// The bar that says a newer release is out, over every page.
@@ -91,6 +93,7 @@ impl Shell {
             TabsEvent::Saved(_) => {}
         })
         .detach();
+        let home_strip = cx.new(|cx| TabStrip::new(env.clone(), tabs.clone(), cx));
         Shell {
             workspaces: backend::workspaces(&env),
             env,
@@ -100,6 +103,7 @@ impl Shell {
             page: None,
             tabs,
             mounted: None,
+            home_strip,
             chrome: Default::default(),
             update,
             leaving: None,
@@ -223,6 +227,9 @@ impl Shell {
         if let Route::Settings(tab) = &route {
             self.settings.update(cx, |settings, cx| settings.show(*tab, cx));
         }
+        if route == Route::Home {
+            self.tabs.update(cx, |tabs, cx| tabs.show_home(cx));
+        }
         self.route = route;
         cx.notify();
     }
@@ -245,13 +252,17 @@ impl Shell {
                         this.open(&workspace.id, cx);
                     }
                 }
-                FormEvent::Deleted => this.route = Route::Home,
+                FormEvent::Deleted => {
+                    this.route = Route::Home;
+                    this.tabs.update(cx, |tabs, cx| tabs.show_home(cx));
+                }
                 FormEvent::Closed => {}
             }
             this.workspaces = backend::workspaces(&this.env);
             if let Some(mount) = this.mounted.clone() {
                 mount.update(cx, |mount, cx| mount.workspaces_changed(cx));
             }
+            this.home_strip.update(cx, |strip, cx| strip.reload(cx));
             this.form = None;
             cx.notify();
         })
@@ -440,64 +451,69 @@ impl Shell {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .items_center()
-            .justify_center()
+            .child(self.home_strip.clone())
             .child(
                 div()
                     .flex()
                     .flex_col()
+                    .flex_1()
+                    .min_h_0()
                     .items_center()
-                    .max_w(ui.r(28.))
-                    .px(ui.r(1.5))
-                    .py(ui.r(2.5))
-                    .text_center()
+                    .justify_center()
                     .child(
                         div()
                             .flex()
-                            .justify_center()
-                            .gap(ui.r(0.5))
-                            .child(avatar(AgentKind::Claude))
-                            .child(avatar(AgentKind::Codex))
-                            .child(avatar(AgentKind::Agy)),
-                    )
-                    .child(
-                        div()
-                            .mt(ui.r(1.5))
-                            .text_tight(ui, Size::X2)
-                            .child(ui.t(if self.workspaces.is_empty() {
-                                "home.start"
-                            } else {
-                                "home.pick"
-                            })),
-                    )
-                    .child(
-                        div()
-                            .mt(ui.r(0.75))
-                            .text(ui, Size::Sm)
-                            .line_height(relative(1.625))
-                            .text_color(tk.muted_foreground)
-                            .child(ui.t("home.body")),
-                    )
-                    .child(
-                        div()
-                            .mt(ui.r(1.5))
+                            .flex_col()
+                            .items_center()
+                            .max_w(ui.r(28.))
+                            .px(ui.r(1.5))
+                            .py(ui.r(2.5))
+                            .text_center()
                             .child(
-                                Button::new("home-create", ui)
-                                    .pill()
-                                    .on_click(
-                                        cx.listener(|this, _, window, cx| this.open_workspace_form(None, window, cx)),
-                                    )
-                                    .child(icon("plus", ui.r(1.), tk.primary_foreground))
-                                    .child(ui.t("home.create")),
+                                div()
+                                    .flex()
+                                    .justify_center()
+                                    .gap(ui.r(0.5))
+                                    .child(avatar(AgentKind::Claude))
+                                    .child(avatar(AgentKind::Codex))
+                                    .child(avatar(AgentKind::Agy)),
                             )
-                            .px(ui.r(0.)),
-                    )
-                    .child(
-                        div()
-                            .mt(ui.r(2.) + ui.strut(0.6))
-                            .text(ui, Size::Xs)
-                            .text_color(tk.muted_foreground)
-                            .child(ui.t("home.local")),
+                            .child(div().mt(ui.r(1.5)).text_tight(ui, Size::X2).child(ui.t(
+                                if self.workspaces.is_empty() {
+                                    "home.start"
+                                } else {
+                                    "home.pick"
+                                },
+                            )))
+                            .child(
+                                div()
+                                    .mt(ui.r(0.75))
+                                    .text(ui, Size::Sm)
+                                    .line_height(relative(1.625))
+                                    .text_color(tk.muted_foreground)
+                                    .child(ui.t("home.body")),
+                            )
+                            .child(
+                                div()
+                                    .mt(ui.r(1.5))
+                                    .child(
+                                        Button::new("home-create", ui)
+                                            .pill()
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.open_workspace_form(None, window, cx)
+                                            }))
+                                            .child(icon("plus", ui.r(1.), tk.primary_foreground))
+                                            .child(ui.t("home.create")),
+                                    )
+                                    .px(ui.r(0.)),
+                            )
+                            .child(
+                                div()
+                                    .mt(ui.r(2.) + ui.strut(0.6))
+                                    .text(ui, Size::Xs)
+                                    .text_color(tk.muted_foreground)
+                                    .child(ui.t("home.local")),
+                            ),
                     ),
             )
     }
@@ -713,6 +729,39 @@ mod tests {
                 assert_eq!(shell.workspaces, made);
                 assert_eq!(shell.route, Route::Workspace(made[0].id.clone()));
                 assert!(shell.form.is_none(), "the form closes once the workspace is made");
+            })
+            .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn the_home_page_has_no_tab_on_show_but_keeps_the_open_ones(cx: &mut TestAppContext) {
+        let folder_dir = tempfile::tempdir().unwrap();
+        let cwd = folder_dir.path().to_string_lossy().into_owned();
+        let made = std::cell::RefCell::new(None);
+        let rig = rig(cx, |env| {
+            let workspace = backend::create(env, &config(&cwd)).unwrap();
+            made.replace(Some(workspace.id.clone()));
+            Route::Workspace(workspace.id)
+        });
+        let id = made.take().unwrap();
+        rig.window
+            .update(cx, |shell, _, cx| {
+                shell
+                    .tabs()
+                    .update(cx, |tabs, cx| tabs.go(PageTab::file(&id, "src/a.rs"), None, cx));
+                shell.go(Route::Home, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        rig.window
+            .read_with(cx, |shell, cx| {
+                let tabs = shell.tabs().read(cx);
+                assert_eq!(tabs.active(), None, "a route without a tab shows none");
+                assert_eq!(
+                    tabs.shown(&shell.workspaces).len(),
+                    2,
+                    "and the workspace and file tabs stay open"
+                );
             })
             .unwrap();
     }
