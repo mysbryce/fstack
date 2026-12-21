@@ -125,6 +125,14 @@ impl RenderOnce for Select {
             None::<usize>
         });
         let is_open = *open.read(cx);
+        // Radix moves the focus into the list it opens, so a text box that had it lets go. The trigger's handle stands in for
+        // the list, and takes the focus when a list starts open (a click or a key has given it already).
+        let started = window.use_keyed_state(SharedString::from(format!("{}-started", self.id)), cx, |_, _| false);
+        if start_open && !*started.read(cx) {
+            started.update(cx, |s, _| *s = true);
+            let focus = focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+        }
         let values: Vec<SharedString> = self.options.iter().map(|o| o.value.clone()).collect();
         let current = self.options.iter().find(|o| o.value == self.value);
         let width = *wide.read(cx);
@@ -132,7 +140,8 @@ impl RenderOnce for Select {
         let on_change = self.on_change.clone();
         let size = if self.mono { Size::Xs } else { Size::Sm };
 
-        let keyboard_focus = focus.is_focused(window) && window.last_input_was_keyboard();
+        // The focus is in the list while it is down, so the trigger shows no ring until it closes.
+        let keyboard_focus = !is_open && focus.is_focused(window) && window.last_input_was_keyboard();
         let trigger = div()
             .id(SharedString::from(format!("{}-trigger", self.id)))
             .track_focus(&focus)
@@ -368,14 +377,15 @@ mod tests {
     use super::{Select, SelectOption};
     use crate::ui::Ui;
     use gpui_kit::{
-        Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, ParentElement, PlatformInput, Render, Styled,
-        TestAppContext, VisualTestContext, Window, div, px,
+        Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
+        ParentElement, PlatformInput, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
     };
     use std::cell::RefCell;
     use std::ops::Deref;
     use std::rc::Rc;
 
-    struct Host(Rc<RefCell<Vec<String>>>);
+    /// What the select chose, and a text box that has the focus to begin with.
+    struct Host(Rc<RefCell<Vec<String>>>, FocusHandle);
 
     impl Render for Host {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -387,7 +397,19 @@ mod tests {
                 .child(Select::new(&ui, "pick", "a", options, move |v, _, _| {
                     chosen.borrow_mut().push(v.to_string())
                 }))
+                .child(div().id("box").track_focus(&self.1))
         }
+    }
+
+    fn host(chosen: Rc<RefCell<Vec<String>>>, window: &mut Window, cx: &mut Context<Host>) -> Host {
+        let text_box = cx.focus_handle();
+        window.focus(&text_box, cx);
+        Host(chosen, text_box)
+    }
+
+    /// Whether the text box the host began with still has the focus.
+    fn box_has_focus(cx: &mut VisualTestContext, window: gpui_kit::WindowHandle<Host>) -> bool {
+        window.update(cx, |host, window, _| host.1.is_focused(window)).unwrap()
     }
 
     /// A key as the keyboard sends it: down, then up, which is when a focused control takes Enter as a click.
@@ -416,7 +438,7 @@ mod tests {
         let chosen = Rc::new(RefCell::new(Vec::new()));
         let window = cx.add_window({
             let chosen = chosen.clone();
-            move |_, _| Host(chosen)
+            move |window, cx| host(chosen, window, cx)
         });
         let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
         cx.run_until_parked();
@@ -431,5 +453,34 @@ mod tests {
             ["c"],
             "Down opens, then moves on to b and c, and Enter takes c"
         );
+    }
+    #[gpui_kit::test]
+    fn a_list_that_opens_takes_the_focus_from_a_text_box(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|window, cx| host(Rc::default(), window, cx));
+        let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        vcx.run_until_parked();
+        assert!(box_has_focus(vcx, window), "the box has it at first");
+        // A click on the trigger, which is the first thing in the host.
+        vcx.simulate_click(point(px(20.), px(10.)), Modifiers::none());
+        assert!(vcx.debug_bounds("pick-list").is_some(), "the click opens the list");
+        assert!(!box_has_focus(vcx, window), "and the box lets go");
+    }
+
+    #[gpui_kit::test]
+    fn a_list_that_starts_open_takes_it_too(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+            crate::open_select("pick", cx);
+        });
+        let window = cx.add_window(|window, cx| host(Rc::default(), window, cx));
+        let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        vcx.run_until_parked();
+        assert!(vcx.debug_bounds("pick-list").is_some(), "the list is down");
+        assert!(!box_has_focus(vcx, window), "the box does not keep the focus");
     }
 }
