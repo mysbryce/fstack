@@ -1,5 +1,6 @@
 //! `components/ui/context-menu.tsx`: the menu a right-click opens, at the pointer.
 
+use super::menu::{Choose, Nav, on_keys};
 use super::{Size, Tw, Ui, icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -47,8 +48,10 @@ impl MenuRow {
     }
 }
 
-/// The menu over everything else, with an optional `ContextMenuLabel` first. A press outside closes it.
-// shortcut: no arrow-key walk through the rows (Radix has one); add it with the first menu that needs the keyboard.
+/// The menu over everything else, with an optional `ContextMenuLabel` first. A press outside closes it. The keyboard
+/// works as in Radix: the arrows, Home and End walk the rows, Enter picks, Escape closes, and the focus goes back to
+/// where it was.
+// shortcut: no type-ahead (a letter jumps to the row that starts with it), add it when a menu has enough rows to need it.
 #[derive(IntoElement)]
 pub struct ContextMenu {
     ui: Ui,
@@ -106,13 +109,17 @@ pub fn shadow_md() -> Vec<BoxShadow> {
 }
 
 impl RenderOnce for ContextMenu {
-    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let ui = &self.ui;
         let tk = ui.tk;
         let size = window.viewport_size();
         let close = self.on_close.clone();
         let close_right = self.on_close.clone();
         let id = self.id;
+        let nav = window.use_keyed_state(SharedString::from(format!("{id}-nav")), cx, |window, cx| {
+            Nav::new(None, window, cx)
+        });
+        let (focus, lit) = (nav.read(cx).focus().clone(), nav.read(cx).active());
         // p-1, the label (`text-[0.6875rem]` at the page's 1.6 line height, py-1) and rows of py-1.5 around a `text-sm` line.
         let (rule, rows_n) = (
             self.items.iter().filter(|i| i.separator).count() as f32,
@@ -122,6 +129,22 @@ impl RenderOnce for ContextMenu {
             + ui.r(0.6875 * 1.6 + 0.5) * f32::from(self.label.is_some())
             + ui.r(2.) * (rows_n - rule)
             + (ui.r(0.5) + px(1.)) * rule;
+        // A click and Enter do the same: give the focus back, do the row's work, close.
+        let choose: Choose = {
+            let picks: Vec<Action> = self.items.iter().map(|item| item.on_select.clone()).collect();
+            let (close, nav) = (self.on_close.clone(), nav.clone());
+            Rc::new(move |i, window, cx| {
+                Nav::restore(&nav, window, cx);
+                picks[i](window, cx);
+                close(window, cx);
+            })
+        };
+        let keys = on_keys(
+            &nav,
+            self.items.iter().map(|item| !item.separator).collect(),
+            choose.clone(),
+            self.on_close.clone(),
+        );
         let rows = self.items.into_iter().enumerate().map(|(i, item)| {
             if item.separator {
                 return div()
@@ -131,7 +154,7 @@ impl RenderOnce for ContextMenu {
                     .bg(tk.border)
                     .into_any_element();
             }
-            let (close, select) = (self.on_close.clone(), item.on_select);
+            let (choose, nav) = (choose.clone(), nav.clone());
             let (color, wash) = if item.destructive {
                 (tk.destructive, tk.destructive.opacity(0.1))
             } else {
@@ -148,17 +171,17 @@ impl RenderOnce for ContextMenu {
                 .text(ui, Size::Sm)
                 .cursor_default()
                 .when(item.destructive, |d| d.text_color(color))
-                .hover(move |s| s.bg(wash).text_color(color))
+                .when(lit == Some(i), |d| d.bg(wash).text_color(color))
+                .on_hover(move |over, _, cx| nav.update(cx, |nav, cx| nav.point(i, *over, cx)))
                 .child(icon(item.icon, ui.r(1.), tk.muted_foreground))
                 .child(item.text)
-                .on_click(move |_, window, cx| {
-                    select(window, cx);
-                    close(window, cx);
-                })
+                .on_click(move |_, window, cx| choose(i, window, cx))
                 .into_any_element()
         });
         let menu = div()
             .id(SharedString::from(format!("{id}-menu")))
+            .track_focus(&focus)
+            .on_key_down(keys)
             .absolute()
             // Radix opens it 2px to the right of the pointer, and shifts it up when it would run off the window.
             .left((self.at.x + px(2.)).min(size.width - ui.r(12.5)))
