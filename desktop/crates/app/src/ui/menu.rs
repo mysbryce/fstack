@@ -1,4 +1,4 @@
-//! The list of `components/ui/select.tsx` under a control that is not a `<select>`: the status of a task. It also holds
+//! The list of `components/ui/select.tsx` over a control that is not a `<select>`: the status of a task. It also holds
 //! the keyboard of every menu of the app (`Nav`), which Radix gives them all the same way.
 
 use super::{Size, Tw, Ui, icon, ring_shadow};
@@ -150,9 +150,9 @@ fn popup_shadow(ui: &Ui) -> Vec<BoxShadow> {
     ]
 }
 
-/// A list under the control it belongs to, over it when the window has no room below: put it as the control's sibling
-/// inside a `relative` wrapper that is the control's size. `items` is `None` while it is closed. A press anywhere else
-/// closes it, and so does Escape; the arrow keys walk the items and Enter picks.
+/// A list over the control it belongs to, with the checked item on the control (under it, with none checked): put it as
+/// the control's sibling inside a `relative` wrapper that is the control's size. `items` is `None` while it is closed. A
+/// press anywhere else closes it, and so does Escape; the arrow keys walk the items and Enter picks.
 #[derive(IntoElement)]
 pub struct Dropdown {
     ui: Ui,
@@ -214,7 +214,7 @@ impl RenderOnce for Dropdown {
                 .flex()
                 .w_full()
                 .items_center()
-                .gap(ui.r(0.375))
+                .gap(ui.r(0.5))
                 .rounded(ui.radius(0.8))
                 .py(ui.r(0.25))
                 .pr(ui.r(2.))
@@ -254,17 +254,20 @@ impl RenderOnce for Dropdown {
             .shadow(popup_shadow(ui))
             .on_mouse_down_out(move |_, window, cx| on_close(window, cx))
             .children(rows);
-        // The page's `sideOffset` of 4: below the control, and above it when the window ends first.
-        wrap.child(
-            deferred(
-                anchored()
-                    .attach(*at.read(cx), Anchor::BottomLeft)
-                    .offset(point(px(0.), px(4.)))
-                    .snap_to_window_with_margin(px(8.))
-                    .child(list),
-            )
-            .with_priority(1),
-        )
+        // Radix's item-aligned popup, as `Select` sets it: the checked item lies over the control and the list grows up and
+        // down from there.
+        let place = anchored().snap_to_window_with_margin(px(10.));
+        let place = match first {
+            Some(at_row) => {
+                let row = Size::Sm.leading(ui.rem) + ui.r(0.5);
+                let middle = row * (at_row as f32 + 0.5);
+                place.offset(point(px(0.), at.read(cx).size.height / 2. - middle))
+            }
+            None => place
+                .attach(*at.read(cx), Anchor::BottomLeft)
+                .offset(point(px(0.), px(4.))),
+        };
+        wrap.child(deferred(place.child(list)).with_priority(1))
     }
 }
 
@@ -473,14 +476,18 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_dropdown_opens_under_its_control(cx: &mut TestAppContext) {
-        let (list, _) = list_for(cx, Some(10.));
-        assert_eq!((list.left(), list.top()), (px(20.), px(10. + 28. + 4.)), "{list:?}");
+    fn a_dropdown_puts_its_checked_item_over_its_control(cx: &mut TestAppContext) {
+        let (list, _) = list_for(cx, Some(100.));
+        let row = list.size.height / 3.;
+        // The control is 28px tall from 100: its middle is 114, which is the middle of the second row.
+        let middle: f32 = (list.top() + row * 1.5).into();
+        assert_eq!(list.left(), px(20.), "{list:?}");
+        assert!((middle - 114.).abs() < 0.01, "{list:?}");
     }
 
     #[gpui_kit::test]
-    fn a_dropdown_opens_over_its_control_when_the_window_ends_below_it(cx: &mut TestAppContext) {
+    fn a_dropdown_stays_inside_the_window_by_its_margin(cx: &mut TestAppContext) {
         let (list, end) = list_for(cx, None);
-        assert_eq!(list.bottom(), end - px(40.) - px(4.), "{list:?}");
+        assert_eq!(list.bottom(), end - px(10.), "{list:?}");
     }
 }
