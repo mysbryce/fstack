@@ -52,7 +52,8 @@ pub fn command(shared: &Shared, bin: &str, cwd: &Path) -> io::Result<Command> {
     let program = which::which_in(bin, Some(&path), cwd).map_err(|_| {
         io::Error::new(
             io::ErrorKind::NotFound,
-            format!("executable not found in PATH: \"{bin}\""),
+            // Bun's own words for it, which the page shows.
+            format!("Executable not found in $PATH: \"{bin}\""),
         )
     })?;
     let mut c = fstack_folder::exec::command(program);
