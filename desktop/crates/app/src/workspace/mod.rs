@@ -652,6 +652,7 @@ impl Render for WorkspacePage {
                         .bg(tk.muted)
                         .px(ui.r(0.625))
                         .py(ui.r(0.125))
+                        .debug_selector(|| "offline".into())
                         .text(&ui, Size::Xs)
                         .child(icon("wifi-off", ui.r(0.875), tk.foreground))
                         .child(ui.t("ws.offline")),
@@ -663,6 +664,7 @@ impl Render for WorkspacePage {
                     .flex()
                     .flex_none()
                     .gap(ui.r(0.375))
+                    .debug_selector(|| "header-end".into())
                     .when(running && !state.paused, |d| {
                         d.child(
                             Button::new("stop-all", &ui)
@@ -712,13 +714,16 @@ impl Render for WorkspacePage {
                     .bg(tk.muted)
                     .px(ui.r(1.))
                     .py(ui.r(0.75))
+                    // GPUI measures text as max-content, so without `min_w_0` the words never wrap and push the button out.
                     .child(
                         div()
+                            .min_w_0()
+                            .debug_selector(|| "paused-text".into())
                             .text(&ui, Size::Sm)
                             .child(StyledText::new(said).with_highlights([(from..len, muted)])),
                     )
                     .child(
-                        div().ml_auto().flex_none().child(
+                        div().ml_auto().flex_none().debug_selector(|| "resume".into()).child(
                             Button::new("resume", &ui)
                                 .size(BtnSize::Sm)
                                 .pill()
@@ -919,6 +924,103 @@ mod tests {
             (None, "orchestrator".into())
         );
         rig.paint(cx);
+    }
+
+    /// The banner under the feed at the width the rail leaves it (1280 px with the 24rem rail): its words wrap beside the
+    /// button, which stays inside the column.
+    fn banner_fits(rig: &Rig, cx: &mut TestAppContext) {
+        let cx = VisualTestContext::from_window(*rig.window.deref(), cx).into_mut();
+        cx.simulate_resize(size(px(1280.), px(800.)));
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let text = cx.debug_bounds("paused-text").expect("the banner is drawn");
+        let button = cx.debug_bounds("resume").expect("the banner has its button");
+        assert!(
+            button.right() <= px(1280. - 384.),
+            "the button is out of the column: {button:?}"
+        );
+        assert!(
+            text.right() <= button.left(),
+            "the words run under the button: {text:?} {button:?}"
+        );
+        assert!(text.size.height > px(30.), "the words are on one line: {text:?}");
+    }
+
+    #[gpui_kit::test]
+    fn a_paused_banner_wraps_its_words_beside_its_button(cx: &mut TestAppContext) {
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nwork"], "hang": true }]),
+            json!({}),
+        );
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "work", None, false).unwrap();
+        rig.lab.started(0);
+        rig.until(cx, "the orchestrator to run", |p| {
+            p.state()
+                .is_some_and(|s| s.sessions.iter().any(|x| x.status == SessionStatus::Running))
+        });
+        rig.window.read_with(cx, |page, _| page.stop(None)).unwrap();
+        rig.until(cx, "the team to pause", |p| p.state().is_some_and(|s| s.paused));
+        banner_fits(&rig, cx);
+    }
+
+    #[gpui_kit::test]
+    fn the_banner_of_a_used_up_budget_wraps_too(cx: &mut TestAppContext) {
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nwork"], "reply": "done", "usage": [100, 0, 60] }]),
+            json!({ "budget": 120 }),
+        );
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "work", None, false).unwrap();
+        rig.until(cx, "the turn to end", |p| {
+            p.state()
+                .is_some_and(|s| s.log.iter().any(|e| e.kind == LogKind::Reply && e.text == "done"))
+        });
+        // The turn after the one that used the budget up does not start: that pauses the team.
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "more", None, false).unwrap();
+        rig.until(cx, "the budget to pause the team", |p| {
+            p.state().is_some_and(|s| s.paused)
+        });
+        banner_fits(&rig, cx);
+    }
+
+    #[gpui_kit::test]
+    fn the_header_keeps_its_buttons_in_the_column_when_the_page_is_offline_and_busy(cx: &mut TestAppContext) {
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nwork"], "hang": true }]),
+            json!({ "budget": 400_000 }),
+        );
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "work", None, false).unwrap();
+        rig.lab.started(0);
+        rig.until(cx, "the orchestrator to run", |p| {
+            p.state()
+                .is_some_and(|s| s.sessions.iter().any(|x| x.status == SessionStatus::Running))
+        });
+        rig.window
+            .update(cx, |page, _, cx| {
+                page.connected = false;
+                cx.notify();
+            })
+            .unwrap();
+        let cx = VisualTestContext::from_window(*rig.window.deref(), cx).into_mut();
+        cx.simulate_resize(size(px(1280.), px(800.)));
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let chip = cx.debug_bounds("offline").expect("the chip is drawn");
+        let end = cx.debug_bounds("header-end").expect("the buttons are drawn");
+        assert!(
+            end.right() <= px(1280. - 384.),
+            "the buttons are out of the column: {end:?}"
+        );
+        assert!(
+            chip.right() <= end.left(),
+            "the chip runs under the buttons: {chip:?} {end:?}"
+        );
     }
 
     #[gpui_kit::test]
