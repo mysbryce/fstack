@@ -754,4 +754,34 @@ mod tests {
             "a Tab on its own indents"
         );
     }
+
+    #[gpui_kit::test]
+    fn a_new_line_keeps_the_indent_above_and_tab_moves_the_lines_a_selection_touches_by_the_files_indent(
+        cx: &mut TestAppContext,
+    ) {
+        let (window, editor) = open(cx, "if (a) {\n    b");
+        let text = |cx: &mut TestAppContext| editor.read_with(cx, |e, cx| e.text(cx));
+        keys(cx, window, "enter");
+        assert_eq!(
+            text(cx),
+            "if (a) {\n    b\n    ",
+            "the new line starts at the indent of the one above"
+        );
+        keys(cx, window, "ctrl-a tab");
+        assert_eq!(
+            text(cx),
+            "    if (a) {\n        b\n        ",
+            "every touched line moves one indent"
+        );
+        keys(cx, window, "shift-tab");
+        assert_eq!(text(cx), "if (a) {\n    b\n    ", "and Shift+Tab moves them back");
+    }
+
+    #[gpui_kit::test]
+    fn ctrl_space_opens_the_menu_without_typing(cx: &mut TestAppContext) {
+        let (window, editor) = open(cx, "cart.");
+        assert!(editor.read_with(cx, |e, _| e.suggestions()).is_empty());
+        keys(cx, window, "ctrl-space");
+        assert_eq!(editor.read_with(cx, |e, _| e.suggestions()), ["add", "total"]);
+    }
 }

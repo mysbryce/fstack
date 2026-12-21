@@ -513,6 +513,44 @@ mod tests {
         assert_eq!(at, Some((point(px(40.), px(80.)), None)));
     }
 
+    #[gpui_kit::test]
+    fn a_save_keeps_the_files_line_endings_and_a_change_on_disk_since_the_edits_began_is_refused(
+        cx: &mut TestAppContext,
+    ) {
+        let lab = Lab::new(json!([]));
+        std::fs::write(lab.work.join("a.txt"), "a\r\nb\r\n").unwrap();
+        std::fs::write(lab.work.join("u.txt"), "a\nb\n").unwrap();
+        let ws = lab.create(json!({}));
+        testing::init(cx);
+        let tabs = cx.new(|_| Tabs::new(None));
+        let open = |cx: &mut TestAppContext, file: &'static str| {
+            let (env, id, tabs) = (lab.env.clone(), ws.id.clone(), tabs.clone());
+            let window = cx.add_window(|window, cx| FileView::new(env, &id, file, None, tabs, window, cx));
+            pump(cx, "the file", |cx| {
+                window.read_with(cx, |v, _| v.data.is_ok()).unwrap()
+            });
+            window
+        };
+        let (crlf, lf) = (open(cx, "a.txt"), open(cx, "u.txt"));
+        crlf.update(cx, |v, _, cx| v.save("a\nB\n".into(), false, cx)).unwrap();
+        lf.update(cx, |v, _, cx| v.save("a\nB\n".into(), false, cx)).unwrap();
+        assert_eq!(std::fs::read(lab.work.join("a.txt")).unwrap(), b"a\r\nB\r\n");
+        assert_eq!(std::fs::read(lab.work.join("u.txt")).unwrap(), b"a\nB\n");
+
+        // Another program wrote the file after it was read: the save is refused and the file is left as it is.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(lab.work.join("u.txt"), "other\n").unwrap();
+        lf.update(cx, |v, _, cx| v.save("mine\n".into(), false, cx)).unwrap();
+        assert_eq!(std::fs::read(lab.work.join("u.txt")).unwrap(), b"other\n");
+        assert!(
+            lf.read_with(cx, |v, _| v.save_error.is_some()).unwrap(),
+            "the tab says so"
+        );
+        // "Save over it" writes anyway.
+        lf.update(cx, |v, _, cx| v.save("mine\n".into(), true, cx)).unwrap();
+        assert_eq!(std::fs::read(lab.work.join("u.txt")).unwrap(), b"mine\n");
+    }
+
     /// What `Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })` answers.
     #[test]
     fn sizes_are_counted_as_the_page_counts_them() {

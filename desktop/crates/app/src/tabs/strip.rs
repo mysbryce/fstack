@@ -261,3 +261,59 @@ impl Render for TabStrip {
             .into_any_element()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::TabStrip;
+    use crate::tabs::model::{Draft, Tab, Tabs};
+    use crate::testing::{self, Lab};
+    use gpui_kit::{AppContext as _, TestAppContext};
+    use serde_json::json;
+
+    #[gpui_kit::test]
+    fn a_tab_with_edits_not_saved_asks_before_it_closes_and_a_clean_one_closes_at_once(cx: &mut TestAppContext) {
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        testing::init(cx);
+        let tabs = cx.new(|_| Tabs::new(None));
+        let env = lab.env.clone();
+        let strip = cx.new(|cx| TabStrip::new(env, tabs.clone(), cx));
+        let (own, clean, edited) = (
+            Tab::workspace(&ws.id),
+            Tab::file(&ws.id, "a.ts"),
+            Tab::file(&ws.id, "b.ts"),
+        );
+        for tab in [&own, &clean, &edited] {
+            tabs.update(cx, |t, cx| t.go(tab.clone(), None, cx));
+        }
+        tabs.update(cx, |t, cx| {
+            t.set_draft(
+                &edited,
+                Some(Draft {
+                    text: "x".into(),
+                    mtime: 1.,
+                }),
+                cx,
+            )
+        });
+        let shown = |cx: &mut TestAppContext| strip.read_with(cx, |s, cx| s.shown(cx));
+        assert_eq!(shown(cx), [own.clone(), clean.clone(), edited.clone()]);
+
+        strip.update(cx, |s, cx| s.close(clean.clone(), cx));
+        assert_eq!(shown(cx), [own.clone(), edited.clone()], "nothing to lose: it closes");
+
+        strip.update(cx, |s, cx| s.close(edited.clone(), cx));
+        assert_eq!(
+            shown(cx),
+            [own.clone(), edited.clone()],
+            "edits not saved: it asks first"
+        );
+        assert_eq!(strip.read_with(cx, |s, _| s.ask.clone()), Some(edited.clone()));
+
+        // "Close anyway" is the dialog's yes: the tab and its edits go.
+        strip.update(cx, |s, cx| s.close_now(&edited, cx));
+        assert_eq!(shown(cx), [own]);
+        assert!(strip.read_with(cx, |s, _| s.ask.is_none()));
+    }
+}
