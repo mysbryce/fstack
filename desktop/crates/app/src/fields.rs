@@ -1,8 +1,8 @@
 //! `components/settings/workspace-fields.tsx`: the controls the workspace form and the settings page share.
 
 use crate::ui::{
-    BtnSize, Button, Select, SelectOption, Size, TextField, Tw, Ui, Variant, agent_mark, agent_name, card, checkbox,
-    field, hint, icon, legend, radio,
+    BtnSize, Button, Select, SelectOption, Size, TextField, Tip, Tw, Ui, Variant, agent_mark, agent_name, card,
+    checkbox, field, hint, icon, legend, radio,
 };
 use fstack_core::{AgentConfig, AgentKind, Catalog, Permission, WorkspaceDefaults};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -139,7 +139,14 @@ pub fn ai_choice(
         .child(agent_mark(a, ui.r(0.875), tk.foreground))
         .child(div().medium().child(agent_name(a)))
         .when(AgentKind::IMAGE.contains(&a), |d| {
-            d.child(div().ml_auto().child(icon("image", ui.r(1.), tk.muted_foreground)))
+            // The page's `<title>` inside the icon.
+            d.child(
+                div()
+                    .id(SharedString::from(format!("images-{}", agent_name(a))))
+                    .ml_auto()
+                    .tip(ui.t("form.images"))
+                    .child(icon("image", ui.r(1.), tk.muted_foreground)),
+            )
         })
         .into_any_element()
     });
