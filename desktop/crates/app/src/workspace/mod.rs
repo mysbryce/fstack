@@ -328,7 +328,8 @@ impl WorkspacePage {
         };
         let stalled = Health {
             state: HealthState::Stalled,
-            last_output_at: at - 200_000,
+            // Past the watch's four minutes of silence: it calls a process with no CPU stuck only after that.
+            last_output_at: at - 250_000,
             cpu: Some(0.),
             procs: vec![Proc {
                 pid: 4120,
