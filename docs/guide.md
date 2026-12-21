@@ -254,6 +254,8 @@ Completion comes from the language server for the file's kind, the program a cod
 
 fstack runs one server per workspace folder and kind of file, started when an editor first takes focus and stopped after 10 idle minutes, so later completions come from memory: TypeScript answers in a few milliseconds. While a word grows, its menu is filtered from the last answer without asking again. A kind of file with no server installed completes from the words already in the file. A server installed while fstack runs is used after fstack restarts.
 
+The desktop app finds TypeScript's server in a `node_modules` above the program and the others on the PATH, pyright included; its release zip holds neither, so until they are installed those files complete from the words in the file.
+
 A save goes through only if the file is as it was when the edits began. If an agent or another program changed it since, the tab says so and offers to save over it or to drop the edits. Files over 300 KB, or not UTF-8 text, open read only.
 
 Right-click in the editor for the same menu as the file tree. With text selected it also puts just those lines in the message, as `path:10-20`, so an agent reads them without going through the whole file.
