@@ -579,9 +579,16 @@ try {
           const stem = `${s.name}.${look.theme}.${look.locale}${look.textSize ? `.${look.textSize}` : ""}`;
           const page = path.join(out, "parts", `${stem}.page.png`);
           const app = path.join(out, "parts", `${stem}.app.png`);
-          const shot = s.appOnly
-            ? undefined
-            : await shoot(browser, PORT, s.page(text), look, s.viewport ?? s.size ?? size, page);
+          // A step can race the page (a click before its dialog is in): one more try, and then the sheet is marked and the run
+          // goes on instead of ending with the sheets it has not reached.
+          const take = () => shoot(browser, PORT, s.page(text), look, s.viewport ?? s.size ?? size, page);
+          let shot: Awaited<ReturnType<typeof shoot>> | undefined;
+          try {
+            shot = s.appOnly ? undefined : await take().catch(take);
+          } catch (err) {
+            rows.push(`${stem.padEnd(40)} page failed: ${String(err).split("\n")[0]}`);
+            continue;
+          }
           const seen = shot?.size;
           if (pageOnly) {
             rows.push(`${stem.padEnd(40)} ${seen?.join("x")}`);
