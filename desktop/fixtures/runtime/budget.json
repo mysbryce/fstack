@@ -1,0 +1,18 @@
+{
+  "config": {"budget": 130},
+  "script": [
+    {"for": "claude", "reply": "Done.", "usage": [100, 0, 20]}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "one"]},
+    {"settle": true},
+    {"send": ["orchestrator", "two"]},
+    {"settle": true},
+    {"send": ["orchestrator", "three"]},
+    {"waitPaused": true},
+    {"resume": true},
+    {"settle": true},
+    {"send": ["orchestrator", "four"]},
+    {"waitPaused": true}
+  ]
+}

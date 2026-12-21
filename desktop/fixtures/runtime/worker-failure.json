@@ -1,0 +1,12 @@
+{
+  "config": {},
+  "script": [
+    {"for": "claude", "match": ["[from user]\nbuild it"], "reply": "Sending it.\n<dispatch to=\"alpha\">\nGoal: Write it\nWrite the thing.\n</dispatch>"},
+    {"for": "codex", "error": "Invalid API key. Please run /login"},
+    {"for": "claude", "match": ["[from app]"], "reply": "I will tell the user."}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "build it"]},
+    {"settle": true}
+  ]
+}

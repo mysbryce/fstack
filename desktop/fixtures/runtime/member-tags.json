@@ -1,0 +1,18 @@
+{
+  "config": {},
+  "script": [
+    {"for": "claude", "match": ["[from user]\nbuild it"], "reply": "Starting w1.\n<dispatch to=\"w1\" agent=\"codex\">\nGoal: Job one\nDo it.\n</dispatch>", "usage": [100, 0, 10]},
+    {"for": "codex", "match": ["[from orchestrator]\nGoal: Job one"], "reply": "Did it.\n<report status=\"partial\">\nchanged: a.txt\nleft: the rest\n</report>", "usage": [50, 0, 5]},
+    {"for": "claude", "match": ["[from w1]"], "reply": "Noted."},
+    {"for": "claude", "match": ["[from user]\nreset w1"], "reply": "Resetting.\n<member to=\"w1\" action=\"reset\" agent=\"claude\"/>"},
+    {"for": "claude", "match": ["[from user]\nremove w1"], "reply": "Removing.\n<member to=\"w1\" action=\"remove\"/>"}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "build it"]},
+    {"settle": true},
+    {"send": ["orchestrator", "reset w1"]},
+    {"settle": true},
+    {"send": ["orchestrator", "remove w1"]},
+    {"settle": true}
+  ]
+}

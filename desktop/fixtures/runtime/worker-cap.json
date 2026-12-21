@@ -1,0 +1,11 @@
+{
+  "config": {"maxWorkers": 1},
+  "script": [
+    {"for": "claude", "match": ["[from user]\ntwo"], "reply": "Two.\n<dispatch to=\"w1\" agent=\"codex\">\nGoal: One\nDo it.\n</dispatch>\n<dispatch to=\"w2\" agent=\"codex\">\nGoal: Two\nDo it.\n</dispatch>"},
+    {"for": "claude", "match": ["broke the block format"], "reply": "One then."}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "two"]},
+    {"settle": true}
+  ]
+}

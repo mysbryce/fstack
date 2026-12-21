@@ -1,0 +1,10 @@
+{
+  "config": {},
+  "script": [
+    {"for": "claude", "reply": "<dispatch to=\"gamma\" agent=\"gpt\">\nBad.\n</dispatch>"}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "build it"]},
+    {"waitPaused": true}
+  ]
+}
