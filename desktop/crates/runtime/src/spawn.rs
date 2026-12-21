@@ -31,13 +31,16 @@ pub fn bin_dir(data: &Path) -> PathBuf {
     data.join("bin")
 }
 
-/// The folders a session finds commands in: fstack's own, the ones the app was told of, then the PATH it started with.
-fn search_path(shared: &Shared) -> OsString {
-    let Options { path, .. } = &shared.options;
+/// The folders a session finds commands in: fstack's own, the ones the app was told of, then the PATH it started with
+/// (unless the app was told to keep to its own).
+fn search_path(data: &Path, options: &Options) -> OsString {
+    let Options { path, isolated, .. } = options;
+    let mut dirs = vec![bin_dir(data)];
+    dirs.extend(path.iter().cloned());
     let inherited = std::env::var_os("PATH").unwrap_or_default();
-    let dirs = std::iter::once(bin_dir(&shared.data))
-        .chain(path.iter().cloned())
-        .chain(std::env::split_paths(&inherited));
+    if !isolated {
+        dirs.extend(std::env::split_paths(&inherited));
+    }
     std::env::join_paths(dirs).unwrap_or(inherited)
 }
 
@@ -45,7 +48,7 @@ fn search_path(shared: &Shared) -> OsString {
 /// fgraph first on the PATH and the folder it works on in `FSTACK_CWD`. `.cmd` and `.bat` shims are found as well as
 /// `.exe`: `Command::new` alone finds only the latter.
 pub fn command(shared: &Shared, bin: &str, cwd: &Path) -> io::Result<Command> {
-    let path = search_path(shared);
+    let path = search_path(&shared.data, &shared.options);
     let program = which::which_in(bin, Some(&path), cwd).map_err(|_| {
         io::Error::new(
             io::ErrorKind::NotFound,
@@ -215,5 +218,17 @@ mod tests {
             cmd.ends_with(&format!("{}\" %*\r\n", console.file_name().unwrap().to_string_lossy())),
             "{cmd}"
         );
+    }
+
+    #[test]
+    fn an_isolated_search_leaves_out_the_machines_path() {
+        let mut options = Options {
+            path: vec!["one".into()],
+            ..Default::default()
+        };
+        let folders = |o: &Options| std::env::split_paths(&search_path(Path::new("data"), o)).count();
+        assert!(folders(&options) > 2, "the machine's PATH comes after fstack's folders");
+        options.isolated = true;
+        assert_eq!(folders(&options), 2);
     }
 }

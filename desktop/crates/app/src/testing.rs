@@ -105,6 +105,7 @@ impl Lab {
             Options {
                 path: vec![bin.clone()],
                 home: Some(home),
+                ..Default::default()
             },
         )
         .expect("the runtime starts");
