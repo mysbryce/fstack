@@ -4,7 +4,8 @@
 //! with the page's sizes, margins and borders. A paragraph's text is one `inline::Para` element, a fenced block one
 //! `code::CodeBlock`; lists, quotes and tables are boxes around them.
 
-mod code;
+// The rail's diffs scroll sideways the same way a code block does.
+pub(super) mod code;
 mod inline;
 
 use crate::thai::breakable;

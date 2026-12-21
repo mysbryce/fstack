@@ -5,6 +5,7 @@ use super::files::{letter, tone};
 use super::{Loaded, Rail, Target};
 use crate::backend;
 use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon};
+use crate::workspace::markdown::code::HScroll;
 use fstack_core::{DiffLayer, FileChange, FileDiff, GitOp, Param, RepoState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -167,7 +168,7 @@ impl Rail {
             .child(div().flex().max_h(ui.r(20.)).overflow_hidden().child(ScrollY::new(
                 ui,
                 format!("diff-{path}"),
-                body,
+                HScroll::new(ui, format!("diff-x-{path}"), body).min_full(),
             )))
             .when(data.truncated, |d| {
                 d.child(
