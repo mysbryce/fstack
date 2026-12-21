@@ -1,4 +1,8 @@
 //! `components/feed/feed.tsx`: the history as turns of cards, then the cards of the sessions working now.
+//!
+//! The page keeps every card in the document and the browser paints what is on screen. GPUI would measure and lay out
+//! every card on every frame (about 33 ms for 100 dense replies), so the feed is a virtual list: each turn's label, each
+//! card and the cards of the working sessions are rows, and only the rows in view, and a little around them, are built.
 
 use super::format;
 use super::live::{self, live_card};
@@ -7,12 +11,17 @@ use super::measure::{Face, text_width, widest};
 use super::usage::{turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
-use crate::ui::{ScrollY, Size, Tw, Ui, icon};
+use crate::ui::{ScrollPresets, Size, Tw, Ui, icon};
 use fstack_agents::protocol::report_text;
-use fstack_core::{AgentKind, LogEntry, LogKind, Param, Report, ReportStatus, Session, SessionStatus, WorkspaceState};
+use fstack_core::{
+    AgentKind, Health, Locale, LogEntry, LogKind, Param, Report, ReportStatus, Session, SessionStatus, WorkspaceState,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::ops::Deref;
+use std::rc::Rc;
 
 /// Who a name in the log is: a session on one of the CLIs, the user, or the app itself.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -48,24 +57,26 @@ impl Who {
     }
 }
 
-enum Item<'a> {
-    Entry { entry: &'a LogEntry, sent_to: Vec<&'a str> },
-    Tools { id: u64, entries: Vec<&'a LogEntry> },
+/// One thing in a turn: a card, or a run of tool calls folded to a line.
+#[derive(Clone)]
+enum Item {
+    Entry { entry: Rc<LogEntry>, sent_to: Vec<String> },
+    Tools { id: u64, entries: Vec<Rc<LogEntry>> },
 }
 
-struct Turn<'a> {
+struct Turn {
     id: u64,
     at: u64,
-    items: Vec<Item<'a>>,
+    items: Vec<Item>,
 }
 
 /// A turn starts at each message from the user. A worker's reply and its forward to the sender become one item.
-fn build_turns<'a>(entries: &[&'a LogEntry]) -> Vec<Turn<'a>> {
+fn build_turns(entries: &[Rc<LogEntry>]) -> Vec<Turn> {
     let mut turns: Vec<Turn> = Vec::new();
     let mut answered = false;
     // Replies by sender and text, to match the forward that carries the same words.
     let mut replies: HashMap<String, (usize, usize)> = HashMap::new();
-    for &e in entries {
+    for e in entries {
         let from_user = e.kind == LogKind::Message && e.from == "user";
         if turns.is_empty() || (from_user && answered) {
             turns.push(Turn {
@@ -80,10 +91,10 @@ fn build_turns<'a>(entries: &[&'a LogEntry]) -> Vec<Turn<'a>> {
         let turn = &mut turns[at];
         if e.kind == LogKind::Activity {
             match turn.items.last_mut() {
-                Some(Item::Tools { entries, .. }) => entries.push(e),
+                Some(Item::Tools { entries, .. }) => entries.push(e.clone()),
                 _ => turn.items.push(Item::Tools {
                     id: e.id,
-                    entries: vec![e],
+                    entries: vec![e.clone()],
                 }),
             }
             continue;
@@ -99,7 +110,7 @@ fn build_turns<'a>(entries: &[&'a LogEntry]) -> Vec<Turn<'a>> {
             && let Some(&(t, i)) = replies.get(&key)
         {
             if let Item::Entry { sent_to, .. } = &mut turns[t].items[i] {
-                sent_to.push(e.to.as_deref().unwrap_or(""));
+                sent_to.push(e.to.clone().unwrap_or_default());
             }
             continue;
         }
@@ -107,16 +118,45 @@ fn build_turns<'a>(entries: &[&'a LogEntry]) -> Vec<Turn<'a>> {
             replies.insert(key, (at, turn.items.len()));
         }
         turn.items.push(Item::Entry {
-            entry: e,
+            entry: e.clone(),
             sent_to: Vec::new(),
         });
     }
     turns
 }
 
-/// What a `<details>` keeps: whether it is open.
-pub fn open_state(window: &mut Window, cx: &mut App, key: String, initial: bool) -> Entity<bool> {
-    window.use_keyed_state(SharedString::from(key), cx, move |_, _| initial)
+/// The folds of the feed, by name: a `<details>` is open or not.
+type Toggles = Rc<RefCell<HashMap<String, Entity<bool>>>>;
+
+/// What a row's builders need besides the window: the page's look, and the folds. The folds belong to the feed and not to
+/// a row's element, which GPUI forgets once the row is not drawn for a frame, so a card that scrolled out of view comes
+/// back as the reader left it.
+#[derive(Clone)]
+pub struct Rows {
+    ui: Ui,
+    toggles: Toggles,
+}
+
+impl Deref for Rows {
+    type Target = Ui;
+
+    fn deref(&self) -> &Ui {
+        &self.ui
+    }
+}
+
+impl Rows {
+    /// The fold `key`, closed unless `initial` says it starts open. Opening or closing one draws the feed again.
+    pub fn open(&self, window: &Window, cx: &mut App, key: String, initial: bool) -> Entity<bool> {
+        if let Some(open) = self.toggles.borrow().get(&key) {
+            return open.clone();
+        }
+        let open = cx.new(|_| initial);
+        let view = window.current_view();
+        cx.observe(&open, move |_, cx| cx.notify(view)).detach();
+        self.toggles.borrow_mut().insert(key, open.clone());
+        open
+    }
 }
 
 pub fn flip(open: &Entity<bool>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
@@ -165,7 +205,7 @@ fn display_name(ui: &Ui, name: &str) -> SharedString {
 
 /// Caps tall content with a fade; the full text is one click away.
 pub fn collapsible(
-    ui: &Ui,
+    ui: &Rows,
     key: &str,
     fade: Hsla,
     content: impl IntoElement,
@@ -173,8 +213,8 @@ pub fn collapsible(
     cx: &mut App,
 ) -> Div {
     let tk = ui.tk;
-    let open = open_state(window, cx, format!("{key}-open"), false);
-    let tall = open_state(window, cx, format!("{key}-tall"), false);
+    let open = ui.open(window, cx, format!("{key}-open"), false);
+    let tall = ui.open(window, cx, format!("{key}-tall"), false);
     let (is_open, is_tall) = (*open.read(cx), *tall.read(cx));
     let limit = 26. * ui.rem;
     let clip = div()
@@ -380,9 +420,9 @@ pub fn plain(ui: &Ui, key: &str) -> String {
 }
 
 /// A run of tool calls, folded to one line.
-fn tools(ui: &Ui, id: u64, entries: &[&LogEntry], window: &mut Window, cx: &mut App) -> Div {
+fn tools(ui: &Rows, id: u64, entries: &[Rc<LogEntry>], window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
-    let open = open_state(window, cx, format!("tools-{id}"), false);
+    let open = ui.open(window, cx, format!("tools-{id}"), false);
     let is_open = *open.read(cx);
     let mut names: Vec<&str> = Vec::new();
     for e in entries {
@@ -485,7 +525,7 @@ fn notice(ui: &Ui, e: &LogEntry) -> Div {
     )
 }
 
-fn user_message(ui: &Ui, e: &LogEntry, sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
+fn user_message(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
     let to = e.to.as_deref().unwrap_or("");
     let bubble = collapsible(
@@ -535,9 +575,9 @@ fn user_message(ui: &Ui, e: &LogEntry, sessions: &[Session], window: &mut Window
 }
 
 /// An agent-to-agent message, folded to one line.
-fn handoff(ui: &Ui, e: &LogEntry, sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
+fn handoff(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
-    let open = open_state(window, cx, format!("handoff-{}", e.id), false);
+    let open = ui.open(window, cx, format!("handoff-{}", e.id), false);
     let is_open = *open.read(cx);
     let to = e.to.as_deref().unwrap_or("");
     let mark = |name: &str| Who::find(sessions, name).map(|w| w.mark(ui.r(0.875), tk.muted_foreground));
@@ -624,7 +664,7 @@ fn min_content(window: &Window, text: &str, size: f32) -> Pixels {
     px(text_width(window, word, Face::Figures, 400., size))
 }
 
-fn reply(ui: &Ui, e: &LogEntry, sent_to: &[&str], sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
+fn reply(ui: &Rows, e: &LogEntry, sent_to: &[String], sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
     let found = Who::find(sessions, &e.from);
     // The CLI that wrote it, when known: the session may run another one now.
@@ -672,7 +712,7 @@ fn reply(ui: &Ui, e: &LogEntry, sent_to: &[&str], sessions: &[Session], window: 
     reply_card(ui, &e.from, who, false, meta, body)
 }
 
-fn item(ui: &Ui, item: &Item, sessions: &[Session], window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+fn item(ui: &Rows, item: &Item, sessions: &[Session], window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     match item {
         Item::Tools { id, entries } => Some(tools(ui, *id, entries, window, cx).into_any_element()),
         Item::Entry { entry, sent_to } => match entry.kind {
@@ -689,9 +729,9 @@ fn item(ui: &Ui, item: &Item, sessions: &[Session], window: &mut Window, cx: &mu
 
 /// The entries the feed shows. A focused session keeps its own and what was sent to it, and the notices about it or
 /// about the whole workspace (paused, budget).
-fn shown<'a>(log: &'a [LogEntry], focus: Option<&str>) -> Vec<&'a LogEntry> {
+fn shown(log: &[Rc<LogEntry>], focus: Option<&str>) -> Vec<Rc<LogEntry>> {
     let Some(focus) = focus else {
-        return log.iter().collect();
+        return log.to_vec();
     };
     log.iter()
         .filter(|e| {
@@ -705,6 +745,7 @@ fn shown<'a>(log: &'a [LogEntry], focus: Option<&str>) -> Vec<&'a LogEntry> {
                         _ => false,
                     })
         })
+        .cloned()
         .collect()
 }
 
@@ -720,124 +761,437 @@ pub fn live_sessions<'a>(state: &'a WorkspaceState, focus: Option<&str>) -> Vec<
         .collect()
 }
 
-/// The feed: turns of cards, then a card for each session working now, in a column that sticks to the bottom.
-pub fn feed(
-    ui: &Ui,
-    state: &WorkspaceState,
-    focus: Option<&str>,
+/// A row of the list. A turn opens with its label; its items follow.
+enum Row {
+    Turn { n: usize, id: u64, at: u64 },
+    Item(Item),
+}
+
+/// What tells a row from what it was a moment ago: a row with the same one needs no new measure.
+type Sig = (u8, u64, usize);
+
+impl Row {
+    fn sig(&self) -> Sig {
+        match self {
+            Row::Turn { n, id, .. } => (0, *id, *n),
+            Row::Item(Item::Entry { entry, sent_to }) => (1, entry.id, sent_to.len()),
+            Row::Item(Item::Tools { id, entries }) => (2, *id, entries.len()),
+        }
+    }
+}
+
+fn rows_of(turns: Vec<Turn>) -> Vec<Row> {
+    let mut rows = Vec::new();
+    for (i, turn) in turns.into_iter().enumerate() {
+        rows.push(Row::Turn {
+            n: i + 1,
+            id: turn.id,
+            at: turn.at,
+        });
+        rows.extend(turn.items.into_iter().map(Row::Item));
+    }
+    rows
+}
+
+/// The row after the last turn, when there is one.
+#[derive(Clone, Copy, PartialEq)]
+enum Tail {
+    /// Nothing was said yet.
+    Empty,
+    /// The cards of the sessions working now.
+    Live,
+}
+
+impl Tail {
+    fn sig(self) -> Sig {
+        (3 + self as u8, 0, 0)
+    }
+}
+
+/// A session at work, with what its card shows.
+struct Working {
+    session: Session,
+    draft: Option<String>,
+    thinking: Option<String>,
+    health: Option<Health>,
+    tool: Option<String>,
+}
+
+/// What the rows are built from. It is shared with the list's closure, which GPUI keeps for a frame.
+#[derive(Default)]
+struct Data {
+    rows: Vec<Row>,
+    tail: Option<Tail>,
+    sessions: Vec<Session>,
+    working: Vec<Working>,
+    /// The clock the running cards count from, in ms.
     now: u64,
-    window: &mut Window,
-    cx: &mut App,
-) -> ScrollY {
+    focus: Option<String>,
+}
+
+impl Data {
+    fn count(&self) -> usize {
+        self.rows.len() + usize::from(self.tail.is_some())
+    }
+}
+
+/// The newest tool call of a running session, if it came after the turn began.
+fn latest_tool(state: &WorkspaceState, s: &Session) -> Option<String> {
+    let last = state.log.iter().rev().find(|e| e.from == s.name)?;
+    (last.kind == LogKind::Activity && last.at >= s.started_at.unwrap_or(0)).then(|| last.text.clone())
+}
+
+fn working(state: &WorkspaceState, focus: Option<&str>) -> Vec<Working> {
+    live_sessions(state, focus)
+        .into_iter()
+        .map(|s| Working {
+            session: s.clone(),
+            draft: state.drafts.get(&s.name).cloned(),
+            thinking: state.thinking.get(&s.name).cloned(),
+            health: state.health.get(&s.name).cloned(),
+            tool: latest_tool(state, s),
+        })
+        .collect()
+}
+
+/// `feed.turn`: the rule with the turn's number and time.
+fn turn_label(ui: &Ui, n: usize, at: u64) -> Div {
     let tk = ui.tk;
-    let entries = shown(&state.log, focus);
-    let turns = build_turns(&entries);
-    let live = live_sessions(state, focus);
-    let sessions = &state.sessions;
-    let empty = turns.is_empty() && live.is_empty();
-    let tool = |s: &Session| -> Option<String> {
-        let last = state.log.iter().rev().find(|e| e.from == s.name)?;
-        (last.kind == LogKind::Activity && last.at >= s.started_at.unwrap_or(0)).then(|| last.text.clone())
-    };
-    let sections: Vec<AnyElement> = turns
-        .iter()
-        .enumerate()
-        .map(|(i, turn)| {
-            let items: Vec<AnyElement> = turn
-                .items
-                .iter()
-                .filter_map(|it| item(ui, it, sessions, window, cx))
-                .collect();
-            let label = ui.tp("feed.turn", &[("n", Param::from(i as u64 + 1))]);
-            let line = || div().h(px(1.)).flex_1().bg(tk.border);
+    let label = ui.tp("feed.turn", &[("n", Param::from(n as u64))]);
+    let line = || div().h(px(1.)).flex_1().bg(tk.border);
+    div()
+        .flex()
+        .items_center()
+        .gap(ui.r(0.75))
+        .text(ui, Size::Xs)
+        .text_color(tk.muted_foreground)
+        .child(line())
+        .child(
+            div()
+                .rounded_full()
+                .border_1()
+                .border_color(tk.border)
+                .px(ui.r(0.625))
+                .py(ui.r(0.125))
+                .font_features(fonts::tabular())
+                .child(format!("{label}, {}", format::time(ui.locale, at))),
+        )
+        .child(line())
+}
+
+fn empty(ui: &Ui, focus: Option<&str>) -> Div {
+    let tk = ui.tk;
+    div()
+        .py(ui.r(6.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .text_center()
+        .child(div().text(ui, Size::Lg).medium().child(match focus {
+            Some(name) => ui.tp("feed.emptyFocus", &[("name", Param::from(name))]),
+            None => ui.t("feed.empty"),
+        }))
+        .when(focus.is_none(), |d| {
+            d.child(
+                div()
+                    .mt(ui.r(0.5))
+                    .max_w(ui.r(28.))
+                    .text(ui, Size::Sm)
+                    .line_height(relative(1.625))
+                    .text_color(tk.muted_foreground)
+                    .child(ui.t("feed.emptyHint")),
+            )
+        })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many rows were built, for a test to see that only the rows in view are.
+    static BUILT: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Row `ix` as the page lays it out: the column's width and side padding, and the gap above it that the page's `gap-3`
+/// (within a turn) and `gap-10` (between turns) give, so that the rows together are as tall as the page's column.
+fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> AnyElement {
+    #[cfg(test)]
+    BUILT.with(|b| b.set(b.get() + 1));
+    let (first, last) = (ix == 0, ix + 1 == data.count());
+    let (key, above, content) = match (data.rows.get(ix), data.tail) {
+        (Some(Row::Turn { n, id, at }), _) => (
+            format!("turn-{id}"),
+            if first { 2. } else { 2.5 },
+            turn_label(ui, *n, *at).into_any_element(),
+        ),
+        (Some(Row::Item(it)), _) => (
+            match it {
+                Item::Entry { entry, .. } => format!("entry-{}", entry.id),
+                Item::Tools { id, .. } => format!("tools-{id}"),
+            },
+            0.75,
+            item(ui, it, &data.sessions, window, cx).unwrap_or_else(|| div().into_any_element()),
+        ),
+        // The cards follow the last turn at the turn's own gap: `-mt-7` takes 1.75rem off the feed's 2.5rem.
+        (None, Some(Tail::Live)) => (
+            "live".to_owned(),
+            if first { 0.25 } else { 0.75 },
             div()
                 .flex()
                 .flex_col()
                 .gap(ui.r(0.75))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(ui.r(0.75))
-                        .text(ui, Size::Xs)
-                        .text_color(tk.muted_foreground)
-                        .child(line())
-                        .child(
-                            div()
-                                .rounded_full()
-                                .border_1()
-                                .border_color(tk.border)
-                                .px(ui.r(0.625))
-                                .py(ui.r(0.125))
-                                .font_features(fonts::tabular())
-                                .child(format!("{label}, {}", format::time(ui.locale, turn.at))),
-                        )
-                        .child(line()),
-                )
-                .children(items)
-                .id(SharedString::from(format!("turn-{}", turn.id)))
-                .into_any_element()
-        })
-        .collect();
-    let cards: Vec<AnyElement> = live
-        .iter()
-        .map(|s| {
-            let who = Who::find(sessions, &s.name);
-            live_card(
-                ui,
-                s,
-                who,
-                state.drafts.get(&s.name).map(String::as_str),
-                state.thinking.get(&s.name).map(String::as_str),
-                state.health.get(&s.name),
-                tool(s).as_deref(),
-                now,
-                window,
-                cx,
-            )
-            .into_any_element()
-        })
-        .collect();
-    let column = div()
-        .flex()
-        .flex_col()
-        .gap(ui.r(2.5))
+                .children(data.working.iter().map(|w| {
+                    let who = Who::find(&data.sessions, &w.session.name);
+                    live_card(
+                        ui,
+                        &w.session,
+                        who,
+                        w.draft.as_deref(),
+                        w.thinking.as_deref(),
+                        w.health.as_ref(),
+                        w.tool.as_deref(),
+                        data.now,
+                        window,
+                        cx,
+                    )
+                }))
+                .into_any_element(),
+        ),
+        (None, _) => (
+            "empty".to_owned(),
+            2.,
+            empty(ui, data.focus.as_deref()).into_any_element(),
+        ),
+    };
+    div()
+        .id(SharedString::from(key))
         .w_full()
-        .max_w(ui.r(48.))
-        .mx_auto()
-        .px(ui.r(1.5))
-        .py(ui.r(2.))
-        .when(empty, |d| {
-            d.child(
-                div()
-                    .py(ui.r(6.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .text_center()
-                    .child(div().text(ui, Size::Lg).medium().child(match focus {
-                        Some(name) => ui.tp("feed.emptyFocus", &[("name", Param::from(name))]),
-                        None => ui.t("feed.empty"),
-                    }))
-                    .when(focus.is_none(), |d| {
-                        d.child(
-                            div()
-                                .mt(ui.r(0.5))
-                                .max_w(ui.r(28.))
-                                .text(ui, Size::Sm)
-                                .line_height(relative(1.625))
-                                .text_color(tk.muted_foreground)
-                                .child(ui.t("feed.emptyHint")),
-                        )
-                    }),
-            )
-        })
-        .children(sections)
-        .when(!cards.is_empty(), |d| {
-            // A card follows the last turn at the turn's own gap, not the feed's.
-            d.child(div().flex().flex_col().gap(ui.r(0.75)).mt(-ui.r(1.75)).children(cards))
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .w_full()
+                .max_w(ui.r(48.))
+                .px(ui.r(1.5))
+                .pt(ui.r(above))
+                .pb(ui.r(if last { 2. } else { 0. }))
+                .child(content),
+        )
+        .into_any_element()
+}
+
+/// The reader is at the bottom while within this many px of it.
+const PINNED: f32 = 80.;
+/// A feed of up to this many rows is measured whole when it opens.
+const MEASURED_WHOLE: usize = 40;
+/// How far past the edge of the view rows are built, in px.
+const OVERDRAW: f32 = 300.;
+/// What a row is taken to be until it has been built, so the scrollbar has a size from the first frame.
+const HINT: f32 = 160.;
+/// The scrollbar's track, as `ScrollY` draws it.
+const TRACK: f32 = 10.;
+
+/// The feed: turns of cards, then a card for each session working now, in a column that sticks to the bottom.
+pub struct Feed {
+    list: ListState,
+    data: Rc<RefCell<Data>>,
+    toggles: Toggles,
+    /// The whole log, so that an entry arriving costs one more and not a copy of them all.
+    log: Vec<Rc<LogEntry>>,
+    /// What each row of the list was when it was last measured.
+    sigs: Vec<Sig>,
+    /// The track's room is last frame's layout: a change draws one more frame.
+    seen: Cell<(Pixels, Pixels)>,
+    /// The size and language the rows were measured in: a change measures them again.
+    look: Cell<Option<(u32, Locale, bool)>>,
+    /// A snapshot's scroll preset, applied once the rows are measured.
+    preset: Cell<Option<f32>>,
+}
+
+impl Feed {
+    pub fn new(cx: &App) -> Self {
+        let preset = cx.try_global::<ScrollPresets>().and_then(|p| p.0.get("feed").copied());
+        let list = ListState::new(0, ListAlignment::Top, px(OVERDRAW));
+        list.set_follow_mode(FollowMode::Tail);
+        Feed {
+            list,
+            data: Rc::default(),
+            toggles: Rc::default(),
+            log: Vec::new(),
+            sigs: Vec::new(),
+            seen: Cell::new((px(0.), px(0.))),
+            look: Cell::new(None),
+            preset: Cell::new(preset),
+        }
+    }
+
+    /// Whether the reader is at the bottom, where the feed follows what is added.
+    fn pinned(&self) -> bool {
+        if self.list.is_following_tail() {
+            return true;
+        }
+        let max = self.list.max_offset_for_scrollbar().y;
+        let at = -self.list.scroll_px_offset_for_scrollbar().y;
+        max - at < px(PINNED)
+    }
+
+    /// Takes in what the log gained since the last time. Whether it changed.
+    fn take(&mut self, log: &[LogEntry]) -> bool {
+        let kept = self.log.len();
+        let same = kept <= log.len()
+            && (kept == 0 || (self.log[0].id == log[0].id && self.log[kept - 1].id == log[kept - 1].id));
+        if !same {
+            self.log.clear();
+        }
+        let from = self.log.len();
+        self.log.extend(log[from..].iter().cloned().map(Rc::new));
+        !same || from != log.len()
+    }
+
+    /// What the page knows of the workspace now.
+    pub fn set(&mut self, state: &WorkspaceState, focus: Option<&str>, now: u64, cx: &mut Context<Self>) {
+        let pinned = self.pinned();
+        let grew = self.take(&state.log);
+        let moved = self.data.borrow().focus.as_deref() != focus;
+        let mut data = self.data.borrow_mut();
+        data.sessions.clone_from(&state.sessions);
+        data.working = working(state, focus);
+        data.now = now;
+        if grew || moved {
+            data.rows = rows_of(build_turns(&shown(&self.log, focus)));
+            data.focus = focus.map(str::to_owned);
+        }
+        data.tail = if !data.working.is_empty() {
+            Some(Tail::Live)
+        } else if data.rows.is_empty() {
+            Some(Tail::Empty)
+        } else {
+            None
+        };
+        let sigs: Vec<Sig> = data.rows.iter().map(Row::sig).chain(data.tail.map(Tail::sig)).collect();
+        drop(data);
+        let old = std::mem::replace(&mut self.sigs, sigs);
+        let fresh = moved || old.is_empty();
+        if fresh {
+            // From the start: a short feed is measured whole, so its scrollbar is exact; a long one gives each row a
+            // guess until it is built, so the scrollbar has a size before the reader has been through it.
+            let len = self.sigs.len();
+            if len <= MEASURED_WHOLE || self.preset.get().is_some() {
+                self.list.reset(len);
+                self.list.clone().measure_all();
+            } else {
+                self.list.reset_with_uniform_height(len, px(HINT));
+            }
+        } else {
+            // Only what changed in the middle is measured again, so the rows around it keep their heights.
+            let before = old.iter().zip(&self.sigs).take_while(|(a, b)| a == b).count();
+            let after = old[before..]
+                .iter()
+                .rev()
+                .zip(self.sigs[before..].iter().rev())
+                .take_while(|(a, b)| a == b)
+                .count();
+            if before + after < old.len() || before + after < self.sigs.len() {
+                // shortcut: a row spliced in has no height until built (the list takes no hint for it), so the thumb runs short.
+                self.list
+                    .splice(before..old.len() - after, self.sigs.len() - before - after);
+            }
+        }
+        if pinned || fresh {
+            self.list.set_follow_mode(FollowMode::Tail);
+        }
+        cx.notify();
+    }
+
+    /// The clock moved: the running cards count on.
+    pub fn set_now(&mut self, now: u64, cx: &mut Context<Self>) {
+        self.data.borrow_mut().now = now;
+        cx.notify();
+    }
+
+    /// What the page's tests look at: the list, the streaming text on the cards and the clock they count from.
+    #[cfg(test)]
+    pub(super) fn list(&self) -> &ListState {
+        &self.list
+    }
+
+    #[cfg(test)]
+    pub(super) fn drafts(&self) -> Vec<String> {
+        self.data
+            .borrow()
+            .working
+            .iter()
+            .filter_map(|w| w.draft.clone())
+            .collect()
+    }
+
+    #[cfg(test)]
+    pub(super) fn clock(&self) -> u64 {
+        self.data.borrow().now
+    }
+}
+
+impl Render for Feed {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = Ui::new(window, cx);
+        let tk = ui.tk;
+        // Rows measured at another size or in another language are measured again.
+        let look = (ui.rem.to_bits(), ui.locale, tk.dark);
+        if self.look.replace(Some(look)).is_some_and(|was| was != look) {
+            self.list.remeasure();
+        }
+        // A snapshot's scroll: from the top once every row is measured, or left at the bottom when it is past it.
+        if let Some(want) = self.preset.get()
+            && self.list.viewport_bounds().size.height > px(0.)
+            && self.list.item_count() > 0
+        {
+            self.preset.set(None);
+            if px(want) < self.list.max_offset_for_scrollbar().y {
+                self.list.set_follow_mode(FollowMode::Normal);
+                self.list.scroll_to(ListOffset {
+                    item_ix: 0,
+                    offset_in_item: px(0.),
+                });
+                self.list.scroll_by(px(want));
+            }
+            window.on_next_frame(|window, _| window.refresh());
+        }
+        let max = self.list.max_offset_for_scrollbar().y;
+        let viewport = self.list.viewport_bounds().size.height;
+        let overflow = max > px(1.);
+        if self.seen.replace((max, viewport)) != (max, viewport) {
+            window.on_next_frame(|window, _| window.refresh());
+        }
+        let thumb = overflow.then(|| {
+            let height = (viewport * (viewport / (viewport + max))).max(px(24.));
+            let at = (-self.list.scroll_px_offset_for_scrollbar().y).max(px(0.)).min(max);
+            div()
+                .absolute()
+                .top((at / max) * (viewport - height))
+                .right(px(3.))
+                .w(px(4.))
+                .h(height)
+                .rounded_full()
+                .bg(tk.input)
         });
-    ScrollY::new(ui, "feed", column).fill().pin_bottom()
+        let rows = Rows {
+            ui,
+            toggles: self.toggles.clone(),
+        };
+        let data = self.data.clone();
+        let items = list(self.list.clone(), move |ix, window, cx| {
+            row(ix, &rows, &data.borrow(), window, cx)
+        })
+        .size_full();
+        div()
+            .flex()
+            .min_h_0()
+            .min_w_0()
+            .w_full()
+            .h_full()
+            .child(div().flex_1().min_w_0().h_full().child(items))
+            .when(overflow, |d| {
+                d.child(div().relative().flex_none().w(px(TRACK)).h_full().children(thumb))
+            })
+    }
 }
 
 #[cfg(test)]
@@ -845,6 +1199,7 @@ mod tests {
     use super::*;
     // `super::*` brings gpui's `test` attribute: the built-in one is named again so it wins.
     use core::prelude::v1::test;
+    use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, WindowHandle};
 
     fn entry(id: u64, kind: LogKind, from: &str, to: Option<&str>, text: &str) -> LogEntry {
         LogEntry {
@@ -866,7 +1221,7 @@ mod tests {
     }
 
     fn turns_of(log: &[LogEntry]) -> Vec<Vec<String>> {
-        let refs: Vec<&LogEntry> = log.iter().collect();
+        let refs: Vec<Rc<LogEntry>> = log.iter().cloned().map(Rc::new).collect();
         build_turns(&refs)
             .iter()
             .map(|t| {
@@ -919,7 +1274,259 @@ mod tests {
             other,
             entry(5, LogKind::Notice, "app", None, "all"),
         ];
+        let log: Vec<Rc<LogEntry>> = log.into_iter().map(Rc::new).collect();
         let ids: Vec<u64> = shown(&log, Some("alpha")).iter().map(|e| e.id).collect();
         assert_eq!(ids, [1, 3, 5]);
+    }
+
+    /// A fixture workspace's state with `n` dense turns in its log, for what a long history costs to draw: each is a
+    /// message, and replies from a worker and from the orchestrator, with a tool call before them when `tools` is set.
+    fn dense_state(n: u64, tools: bool) -> WorkspaceState {
+        let file: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/data/workspaces/44444444-0000-4000-8000-000000000004.json"
+        ))
+        .unwrap();
+        let reply = |i: u64, from: &str| {
+            let mut e = entry(i, LogKind::Reply, from, None, "");
+            e.text = format!(
+                "## Step {i}\n\nChanged the **cart** total to round to cents; see `src/cart.ts` and [the notes](https://example.com/{i}). \
+                 The change is small, but this paragraph is long enough that it wraps onto several lines at the width of the feed.\n\n\
+                 - the first item has a `code` chip in it\n- the second is long enough to need a line of its own at this width, and then a little more\n- the third\n\n\
+                 ```rust\nfn total(items: &[Item]) -> f64 {{\n    items.iter().map(|i| i.price).sum()\n}}\n```\n\n\
+                 | name | count |\n| --- | --- |\n| apples | {i} |\n| pears | 2 |\n"
+            );
+            e
+        };
+        let mut sessions = file["sessions"].clone();
+        for s in sessions.as_array_mut().unwrap() {
+            s["queued"] = 0.into();
+        }
+        let mut log = Vec::new();
+        let mut id = 0;
+        let mut next = || {
+            id += 1;
+            id
+        };
+        for _ in 0..n {
+            log.push(entry(
+                next(),
+                LogKind::Message,
+                "user",
+                Some("orchestrator"),
+                "Please round the totals.",
+            ));
+            if tools {
+                log.push(entry(next(), LogKind::Activity, "tester", None, "ls src"));
+            }
+            log.push(reply(next(), "tester"));
+            log.push(reply(next(), "orchestrator"));
+        }
+        WorkspaceState {
+            workspace: serde_json::from_value(file["workspace"].clone()).unwrap(),
+            sessions: serde_json::from_value(sessions).unwrap(),
+            log,
+            paused: false,
+            drafts: Default::default(),
+            thinking: Default::default(),
+            health: Default::default(),
+            shared: Default::default(),
+            board: Default::default(),
+            turns: Vec::new(),
+            review: None,
+            retired: Default::default(),
+        }
+    }
+
+    const NOW: u64 = 1_700_000_000_000;
+
+    /// The window's own view, around a feed that fills it.
+    struct Probe(Entity<Feed>);
+
+    impl Render for Probe {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().flex().child(self.0.clone())
+        }
+    }
+
+    /// A feed in a window, drawn by the window itself so that a click or a turn of the wheel has a frame to land on.
+    struct Rig {
+        window: WindowHandle<Probe>,
+        feed: Entity<Feed>,
+    }
+
+    impl Rig {
+        fn new(cx: &mut TestAppContext, state: &WorkspaceState) -> Rig {
+            crate::testing::init(cx);
+            let window = cx.add_window(|_, cx| Probe(cx.new(|cx| Feed::new(cx))));
+            let feed = window.read_with(cx, |p, _| p.0.clone()).unwrap();
+            let rig = Rig { window, feed };
+            rig.set(cx, state);
+            rig.frame(cx);
+            rig
+        }
+
+        fn set(&self, cx: &mut TestAppContext, state: &WorkspaceState) {
+            self.feed.update(cx, |f, cx| f.set(state, None, NOW, cx));
+        }
+
+        fn frame(&self, cx: &mut TestAppContext) {
+            cx.update_window(self.window.into(), |_, window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        }
+
+        fn list<R>(&self, cx: &mut TestAppContext, f: impl FnOnce(&ListState) -> R) -> R {
+            self.feed.read_with(cx, |feed, _| f(&feed.list))
+        }
+
+        /// A turn of the wheel by `dy` px, up when it is positive, and the frame that follows.
+        fn wheel(&self, cx: &mut TestAppContext, dy: f32) {
+            VisualTestContext::from_window(self.window.into(), cx)
+                .into_mut()
+                .simulate_event(ScrollEvent {
+                    position: point(px(500.), px(300.)),
+                    delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                    ..Default::default()
+                });
+            self.frame(cx);
+        }
+
+        /// How far the reader is from the bottom, in px.
+        fn gap(&self, cx: &mut TestAppContext) -> f32 {
+            self.list(cx, |list| {
+                let at = -list.scroll_px_offset_for_scrollbar().y;
+                f32::from((list.max_offset_for_scrollbar().y - at).max(px(0.)))
+            })
+        }
+
+        fn following(&self, cx: &mut TestAppContext) -> bool {
+            self.list(cx, ListState::is_following_tail)
+        }
+    }
+
+    fn built() -> usize {
+        BUILT.with(Cell::get)
+    }
+
+    #[gpui_kit::test]
+    fn only_the_rows_in_view_are_built(cx: &mut TestAppContext) {
+        crate::testing::init(cx);
+        // The first frame is the rig's: count what it builds.
+        BUILT.with(|b| b.set(0));
+        let rig = Rig::new(cx, &dense_state(50, false));
+        let rows = rig.list(cx, ListState::item_count);
+        assert_eq!(rows, 200, "a label and three cards for each of 50 turns");
+        assert!(
+            built() < 40,
+            "{} of {rows} rows were built in the first frames",
+            built()
+        );
+        assert!(rig.following(cx), "it starts at the bottom");
+
+        // And it keeps to that when the reader goes up: a frame builds what is in view, not what was passed.
+        rig.wheel(cx, 3000.);
+        BUILT.with(|b| b.set(0));
+        rig.frame(cx);
+        assert!(
+            built() < 40,
+            "{} rows were built in a frame after scrolling up",
+            built()
+        );
+    }
+
+    #[gpui_kit::test]
+    fn a_frame_of_a_long_feed(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, &dense_state(50, false));
+        let start = std::time::Instant::now();
+        for _ in 0..10 {
+            rig.frame(cx);
+        }
+        eprintln!("BENCH one frame of 50 turns, 100 replies: {:?}", start.elapsed() / 10);
+    }
+
+    #[gpui_kit::test]
+    fn the_feed_follows_what_is_added_until_the_reader_leaves_the_bottom(cx: &mut TestAppContext) {
+        let mut state = dense_state(10, false);
+        let rig = Rig::new(cx, &state);
+        assert!(rig.gap(cx) < 1., "it starts at the bottom");
+
+        let more = |state: &mut WorkspaceState, text: &str| {
+            let id = state.log.last().map_or(1, |e| e.id + 1);
+            state.log.push(entry(id, LogKind::Reply, "orchestrator", None, text));
+        };
+        more(&mut state, "one more\n\nwith two paragraphs\n\nand a third");
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(rig.gap(cx) < 1., "an entry that arrives is followed");
+
+        // The wheel up leaves it; what arrives then does not pull the reader back.
+        rig.wheel(cx, 400.);
+        let left = rig.gap(cx);
+        assert!((left - 400.).abs() < 2., "{left}");
+        assert!(!rig.following(cx));
+        more(&mut state, "and another");
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(rig.gap(cx) > 380., "{}", rig.gap(cx));
+        assert!(!rig.following(cx));
+
+        // Back to within 80px of the bottom: the reader is at the bottom again, as the page counts it.
+        // (The rows added since count only once they are built, so the way down is found in two steps.)
+        for _ in 0..2 {
+            let away = rig.gap(cx);
+            rig.wheel(cx, -(away - 60.));
+        }
+        assert!((rig.gap(cx) - 60.).abs() < 2., "{}", rig.gap(cx));
+        more(&mut state, "a last one");
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(rig.gap(cx) < 1., "{}", rig.gap(cx));
+        assert!(rig.following(cx));
+    }
+
+    #[gpui_kit::test]
+    fn a_fold_opened_stays_open_when_its_row_goes_out_of_view_and_comes_back(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, &dense_state(10, true));
+        // Up to the first turn: its label, the user's message, then the tool calls, the row at 2.
+        let top = ListOffset {
+            item_ix: 0,
+            offset_in_item: px(0.),
+        };
+        rig.list(cx, |list| list.scroll_to(top));
+        rig.frame(cx);
+        let tools_at = 2;
+        let at = rig
+            .list(cx, |list| list.bounds_for_item(tools_at))
+            .expect("the row is in view");
+        // Into the summary line: the column's left edge, the row's padding, then the summary's own.
+        let click = point(
+            at.left() + (at.size.width - px(768.)) / 2. + px(24. + 24.),
+            at.top() + px(12. + 10.),
+        );
+        let closed = at.size.height;
+        let mouse = VisualTestContext::from_window(rig.window.into(), cx).into_mut();
+        mouse.simulate_click(click, Modifiers::none());
+        rig.frame(cx);
+        let open = rig
+            .feed
+            .read_with(cx, |f, cx| *f.toggles.borrow().get("tools-2").expect("a fold").read(cx));
+        assert!(open, "the click opened it");
+        let height = rig.list(cx, |list| list.bounds_for_item(tools_at)).unwrap().size.height;
+        assert!(height > closed, "{height:?} over {closed:?}");
+
+        // Away, far enough that the row is not built, and back.
+        rig.list(cx, ListState::scroll_to_end);
+        rig.frame(cx);
+        assert!(
+            rig.list(cx, |list| list.bounds_for_item(tools_at)).is_none(),
+            "the row is not in view"
+        );
+        rig.list(cx, |list| list.scroll_to(top));
+        rig.frame(cx);
+        let back = rig.list(cx, |list| list.bounds_for_item(tools_at)).unwrap().size.height;
+        assert_eq!(back, height, "it comes back open");
     }
 }

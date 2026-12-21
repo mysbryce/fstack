@@ -1,6 +1,6 @@
 //! The cards of the sessions working now: `LiveCard`, `Brewing`, `Typing`, `HealthChip` and `HealthDetails` of feed.tsx.
 
-use super::feed::{Who, chevron, flip, open_state, plain, reply_card};
+use super::feed::{Rows, Who, chevron, flip, plain, reply_card};
 use super::format;
 use super::markdown::md;
 use super::measure::{Face, widest};
@@ -212,9 +212,9 @@ fn capped(ui: &Ui, id: &str, max: f32, content: impl IntoElement) -> Div {
         .child(ScrollY::new(ui, SharedString::from(id.to_owned()), content))
 }
 
-fn health_details(ui: &Ui, name: &str, health: &Health, window: &mut Window, cx: &mut App) -> Div {
+fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
-    let open = open_state(window, cx, format!("health-{name}"), loud(health.state));
+    let open = ui.open(window, cx, format!("health-{name}"), loud(health.state));
     let is_open = *open.read(cx);
     let labels = ["health.lastOutput", "health.cpu", "health.checked"];
     let wide = widest(window, labels.iter().map(|k| plain(ui, k)), Face::Sans, 0.75 * ui.rem);
@@ -261,10 +261,7 @@ fn health_details(ui: &Ui, name: &str, health: &Health, window: &mut Window, cx:
                             .flex()
                             .flex_col()
                             .gap(ui.r(0.25))
-                            .child(row(
-                                "health.lastOutput",
-                                elapsed_text(ui, health.checked_at, health.last_output_at),
-                            ))
+                            .child(row("health.lastOutput", elapsed_text(ui, now, health.last_output_at)))
                             .child(row("health.cpu", div().font_features(fonts::tabular()).child(cpu)))
                             .child(row(
                                 "health.checked",
@@ -338,7 +335,7 @@ fn health_details(ui: &Ui, name: &str, health: &Health, window: &mut Window, cx:
 /// A session that is working right now: what it is thinking, its latest tool, then its answer as it streams.
 #[allow(clippy::too_many_arguments)]
 pub fn live_card(
-    ui: &Ui,
+    ui: &Rows,
     session: &Session,
     who: Option<Who>,
     draft: Option<&str>,
@@ -363,7 +360,7 @@ pub fn live_card(
         })
         .children(health.map(|h| health_chip(ui, h)));
     let thoughts = thinking.map(|text| {
-        let open = open_state(window, cx, format!("thoughts-{name}"), draft.is_none());
+        let open = ui.open(window, cx, format!("thoughts-{name}"), draft.is_none());
         let is_open = *open.read(cx);
         div()
             .text(ui, Size::Sm)
@@ -415,7 +412,7 @@ pub fn live_card(
             .text_color(tk.muted_foreground)
             .child(md(ui, format!("live-{name}"), &tail(d, 1500)))
     });
-    let details = health.map(|h| health_details(ui, name, h, window, cx));
+    let details = health.map(|h| health_details(ui, name, h, now, window, cx));
     let body = div()
         .flex()
         .flex_col()
