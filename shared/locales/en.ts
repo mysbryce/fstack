@@ -390,12 +390,16 @@ export const en: Record<keyof typeof th, string> = {
   "prefs.notify": "Notifications",
   "prefs.notifyHint":
     "Desktop alerts when the team needs you while this tab is in the background. Keep the workspace open in a tab. The tab title always counts what you have not seen.",
+  "prefs.notifyHintApp":
+    "Desktop alerts when the team needs you while this window is in the background. The window title and the taskbar always count what you have not seen.",
   "prefs.notifyOff": "Turn on notifications",
   "prefs.notifyOn": "On (click to turn off)",
   "prefs.notifyDenied": "The browser blocks notifications for this page. Allow them in the browser's site settings.",
   "prefs.updates": "Check for updates",
   "prefs.updatesHint":
     "Asks GitHub for the newest fstack release when this page opens and once a day after that, and shows a notice when there is one. It sends nothing about you.",
+  "prefs.updatesHintApp":
+    "Asks GitHub for the newest fstack release when fstack opens and once a day after that, and shows a notice when there is one. It sends nothing about you.",
   "prefs.updatesOff": "Turn on update checks",
   "prefs.updatesOn": "On (click to turn off)",
   "update.out": "fstack {version} is out",
@@ -407,6 +411,7 @@ export const en: Record<keyof typeof th, string> = {
   "update.release": "Open the release on GitHub",
   "update.title": "Updating fstack to {version}",
   "update.keepOpen": "Keep this tab open. The page reloads when the new version is running.",
+  "update.keepOpenApp": "Keep fstack open. It restarts by itself when the new version is in place.",
   "update.phase.fetch": "Fetching the release from origin",
   "update.phase.merge": "Switching to {version}",
   "update.phase.submodules": "Updating submodules",
