@@ -20,7 +20,7 @@ use fstack_core::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -918,8 +918,6 @@ thread_local! {
 /// Row `ix` as the page lays it out: the column's width and side padding, and the gap above it that the page's `gap-3`
 /// (within a turn) and `gap-10` (between turns) give, so that the rows together are as tall as the page's column.
 fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> AnyElement {
-    #[cfg(test)]
-    BUILT.with(|b| b.set(b.get() + 1));
     let (first, last) = (ix == 0, ix + 1 == data.count());
     let (key, above, content) = match (data.rows.get(ix), data.tail) {
         (Some(Row::Turn { n, id, at }), _) => (
@@ -1008,7 +1006,10 @@ pub struct Feed {
     /// The size and language the rows were measured in: a change measures them again.
     look: Cell<Option<(u32, Locale, bool)>>,
     /// A snapshot's scroll preset, applied once the rows are measured.
-    preset: Cell<Option<f32>>,
+    preset: Rc<Cell<Option<f32>>>,
+    /// The rows that have been drawn out of sight once, and the width they were drawn at: see `render`.
+    probed: Rc<RefCell<HashSet<usize>>>,
+    width: Rc<Cell<Pixels>>,
     /// What the reader has selected, and the focus that Ctrl+C is heard on once they have.
     select: Selection,
     focus: FocusHandle,
@@ -1027,7 +1028,9 @@ impl Feed {
             sigs: Vec::new(),
             seen: Cell::new((px(0.), px(0.))),
             look: Cell::new(None),
-            preset: Cell::new(preset),
+            preset: Rc::new(Cell::new(preset)),
+            probed: Rc::default(),
+            width: Rc::default(),
             select: Selection::default(),
             focus: cx.focus_handle(),
         }
@@ -1082,8 +1085,7 @@ impl Feed {
         let fresh = moved || old.is_empty();
         if fresh {
             self.select.clear();
-            // shortcut: a row not painted yet is measured without its Show all button (whether it is tall is known once it is
-            // painted), so rows above the view can be a button short until reached; measure by prepaint when that shows.
+            self.probed.borrow_mut().clear();
             // From the start: a short feed is measured whole, so its scrollbar is exact; a long one gives each row a
             // guess until it is built, so the scrollbar has a size before the reader has been through it.
             let len = self.sigs.len();
@@ -1104,6 +1106,7 @@ impl Feed {
                 .count();
             if before + after < old.len() || before + after < self.sigs.len() {
                 self.select.forget_from(before);
+                self.probed.borrow_mut().retain(|&ix| ix < before);
                 // shortcut: a row spliced in has no height until built (the list takes no hint for it), so the thumb runs short.
                 self.list
                     .splice(before..old.len() - after, self.sigs.len() - before - after);
@@ -1150,23 +1153,8 @@ impl Render for Feed {
         // Rows measured at another size or in another language are measured again.
         let look = (ui.rem.to_bits(), ui.locale, tk.dark);
         if self.look.replace(Some(look)).is_some_and(|was| was != look) {
+            self.probed.borrow_mut().clear();
             self.list.remeasure();
-        }
-        // A snapshot's scroll: from the top once every row is measured, or left at the bottom when it is past it.
-        if let Some(want) = self.preset.get()
-            && self.list.viewport_bounds().size.height > px(0.)
-            && self.list.item_count() > 0
-        {
-            self.preset.set(None);
-            if px(want) < self.list.max_offset_for_scrollbar().y {
-                self.list.set_follow_mode(FollowMode::Normal);
-                self.list.scroll_to(ListOffset {
-                    item_ix: 0,
-                    offset_in_item: px(0.),
-                });
-                self.list.scroll_by(px(want));
-            }
-            window.on_next_frame(|window, _| window.refresh());
         }
         let max = self.list.max_offset_for_scrollbar().y;
         let viewport = self.list.viewport_bounds().size.height;
@@ -1182,10 +1170,69 @@ impl Render for Feed {
             select: self.select.clone(),
         };
         let data = self.data.clone();
-        let items = list(self.list.clone(), move |ix, window, cx| {
-            row(ix, &rows, &data.borrow(), window, cx)
+        let (probed, width) = (self.probed.clone(), self.width.clone());
+        let items = list(self.list.clone(), {
+            let rows = rows.clone();
+            move |ix, window, cx| {
+                let data = data.borrow();
+                // A row is taller painted than laid out alone: what painting teaches it (the Show all button, a code block's
+                // sideways bar) is in its height only once it has been painted. So before a row is first measured it is laid
+                // out and prepainted far out of sight, with a selection of its own that nobody reads, and the measure that
+                // follows is the one the page has, not a guess that the first frame corrects.
+                if width.get() > px(0.) && probed.borrow_mut().insert(ix) {
+                    let quiet = Rows {
+                        select: Selection::default(),
+                        ..rows.clone()
+                    };
+                    let space = size(AvailableSpace::Definite(width.get()), AvailableSpace::MinContent);
+                    row(ix, &quiet, &data, window, cx).prepaint_as_root(point(px(0.), px(-1e6)), space, window, cx);
+                }
+                #[cfg(test)]
+                BUILT.with(|b| b.set(b.get() + 1));
+                row(ix, &rows, &data, window, cx)
+            }
         })
         .size_full();
+        // The width the list lays its rows out at, which is the room these two cover, read before the list is laid out.
+        let measure = {
+            let (probed, width) = (self.probed.clone(), self.width.clone());
+            canvas(
+                move |bounds, _, _| {
+                    if width.replace(bounds.size.width) != bounds.size.width {
+                        probed.borrow_mut().clear();
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full()
+        };
+        // A snapshot's scroll, from the top once the list has measured every row, which it has by the time this runs after it.
+        // shortcut: it waits for the first rows only, so a feed that fills in later is measured as the reader comes to it.
+        let land = {
+            let (list, preset) = (self.list.clone(), self.preset.clone());
+            canvas(
+                move |_, window, _| {
+                    let Some(want) = preset.get() else { return };
+                    if list.item_count() == 0 {
+                        return;
+                    }
+                    preset.set(None);
+                    if px(want) < list.max_offset_for_scrollbar().y {
+                        list.set_follow_mode(FollowMode::Normal);
+                        list.scroll_to(ListOffset {
+                            item_ix: 0,
+                            offset_in_item: px(0.),
+                        });
+                        list.scroll_by(px(want));
+                    }
+                    window.refresh();
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full()
+        };
         div()
             .flex()
             .min_h_0()
@@ -1202,10 +1249,13 @@ impl Render for Feed {
             }))
             .child(
                 div()
+                    .relative()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(Scope::new(self.select.clone(), self.focus.clone(), items)),
+                    .child(measure)
+                    .child(Scope::new(self.select.clone(), self.focus.clone(), items))
+                    .child(land),
             )
             .when(overflow, |d| {
                 d.child(div().relative().flex_none().w(px(TRACK)).h_full().children(bar))
@@ -1735,6 +1785,132 @@ mod tests {
         mouse.simulate_mouse_up(point(x, y + px(2000.)), MouseButton::Left, Modifiers::none());
         rig.frame(cx);
         assert!(rig.gap(cx) < 1., "{}", rig.gap(cx));
+    }
+
+    /// `dense_state` with a worker's long reply (a Show all button under it) and a worker's reply with a code line too wide
+    /// for the column (a sideways bar under it) in each turn: rows that are taller painted than laid out alone.
+    fn learned_state(n: u64) -> WorkspaceState {
+        let mut state = dense_state(n, false);
+        let long = (0..40)
+            .map(|i| format!("Line {i} of a long reply from a worker."))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let wide = format!("```text\n{}\n```", "wide ".repeat(120));
+        for (k, e) in state
+            .log
+            .iter_mut()
+            .filter(|e| e.kind == LogKind::Reply && e.from == "tester")
+            .enumerate()
+        {
+            e.text = if k % 2 == 0 { long.clone() } else { wide.clone() };
+        }
+        state
+    }
+
+    /// Every row once, from the top, with a frame to paint it and another for what painting taught: the heights the page
+    /// has for the rows without having to estimate any.
+    fn walk(rig: &Rig, cx: &mut TestAppContext) {
+        let top = ListOffset {
+            item_ix: 0,
+            offset_in_item: px(0.),
+        };
+        rig.list(cx, |list| list.scroll_to(top));
+        rig.frame(cx);
+        for _ in 0..200 {
+            let before = rig.list(cx, |list| list.logical_scroll_top());
+            rig.list(cx, |list| list.scroll_by(px(300.)));
+            rig.frame(cx);
+            rig.frame(cx);
+            if rig.list(cx, |list| list.logical_scroll_top()) == before {
+                break;
+            }
+        }
+        rig.list(cx, |list| list.scroll_to(top));
+        rig.frame(cx);
+        rig.frame(cx);
+    }
+
+    #[gpui_kit::test]
+    fn a_row_is_as_tall_when_it_is_first_measured_as_once_it_is_painted(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, &learned_state(30));
+        let rows = rig.list(cx, ListState::item_count);
+        // A worker's reply, every third turn: rows that have never been in view, measured as the reader comes to them.
+        let mut checked = 0;
+        for ix in (6..rows - 6).step_by(12) {
+            rig.list(cx, |list| {
+                list.scroll_to(ListOffset {
+                    item_ix: ix,
+                    offset_in_item: px(0.),
+                })
+            });
+            rig.frame(cx);
+            let first = rig.list(cx, |list| list.bounds_for_item(ix)).map(|b| b.size.height);
+            // What painting teaches a row (a button, a bar) is in by the next frames.
+            rig.frame(cx);
+            rig.frame(cx);
+            let then = rig.list(cx, |list| list.bounds_for_item(ix)).map(|b| b.size.height);
+            assert_eq!(first, then, "row {ix} grew after it was painted");
+            checked += 1;
+        }
+        assert!(checked >= 8);
+    }
+
+    #[gpui_kit::test]
+    fn a_pixel_offset_lands_on_the_row_the_page_scrolled_to_whatever_is_above_it(cx: &mut TestAppContext) {
+        let state = learned_state(12);
+        // The page's own heights: every row has been painted, so nothing in them is a guess.
+        let reference = Rig::new(cx, &state);
+        walk(&reference, cx);
+        let total = reference.list(cx, |list| f32::from(list.max_offset_for_scrollbar().y));
+        for want in [700., 1400., 2100., 2800., 3500., total / 2.] {
+            reference.list(cx, |list| {
+                list.scroll_to(ListOffset {
+                    item_ix: 0,
+                    offset_in_item: px(0.),
+                });
+                list.scroll_by(px(want));
+            });
+            reference.frame(cx);
+            let wanted = reference.list(cx, |list| list.logical_scroll_top());
+
+            // A feed opened at that offset, which has painted nothing above it.
+            let landed = {
+                let rig = {
+                    cx.update(|cx| crate::scroll_to("feed", want, cx));
+                    Rig::new(cx, &state)
+                };
+                for _ in 0..4 {
+                    rig.frame(cx);
+                }
+                rig.list(cx, |list| list.logical_scroll_top())
+            };
+            assert_eq!(landed.item_ix, wanted.item_ix, "at {want}px");
+            assert!(
+                (landed.offset_in_item - wanted.offset_in_item).abs() < px(1.),
+                "at {want}px: {landed:?} for {wanted:?}"
+            );
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_change_of_the_text_size_keeps_the_row_at_the_top(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, &learned_state(12));
+        walk(&rig, cx);
+        rig.list(cx, |list| {
+            list.scroll_to(ListOffset {
+                item_ix: 30,
+                offset_in_item: px(0.),
+            })
+        });
+        rig.frame(cx);
+        let was = rig.list(cx, |list| list.logical_scroll_top());
+        cx.update_window(rig.window.into(), |_, window, _| window.set_rem_size(px(20.)))
+            .unwrap();
+        for _ in 0..3 {
+            rig.frame(cx);
+        }
+        let now = rig.list(cx, |list| list.logical_scroll_top());
+        assert_eq!(now.item_ix, was.item_ix, "{now:?} for {was:?}");
     }
 
     #[gpui_kit::test]
