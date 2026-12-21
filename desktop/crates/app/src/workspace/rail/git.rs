@@ -3,11 +3,13 @@
 
 use super::eid;
 use super::{Act, Loaded, Rail, Target, backend};
-use crate::ui::{BtnSize, Button, ScrollY, Size, TextArea, Tw, Ui, Variant, checkbox, icon};
+use crate::ui::{BtnSize, Button, ScrollY, Size, TextArea, Tip, Tw, Ui, Variant, checkbox, icon, ring_shadow};
 use fstack_core::{GitCommit, GitOp, GitOverview, Locale, Param, RepoState};
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::cell::Cell;
+use std::rc::Rc;
 
 pub struct Git {
     pub overview: Loaded<GitOverview>,
@@ -194,16 +196,19 @@ impl Rail {
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn sync_button(
         &self,
         ui: &Ui,
         id: &'static str,
         icon_name: &'static str,
+        label: SharedString,
         disabled: bool,
         op: GitOp,
         cx: &mut Context<Self>,
     ) -> Button {
         Button::new(id, ui)
+            .tip(label)
             .variant(Variant::Ghost)
             .size(BtnSize::Icon)
             .pill()
@@ -268,8 +273,27 @@ impl Rail {
         };
         let menu_open = matches!(&self.menu, Some((Target::Commit { sha: s, .. }, _)) if *s == c.sha);
         let refs = c.refs.strip_prefix("HEAD -> ").unwrap_or(&c.refs).to_owned();
+        // Where the row ends, for the menu that the menu key opens: its last line is the row less its padding.
+        let at = Rc::new(Cell::new(Point::default()));
+        let (seen, keyed) = (at.clone(), at);
+        let key_target = target.clone();
         div()
+            .on_children_prepainted(move |bounds, _, _| {
+                if let Some(last) = bounds.last() {
+                    seen.set(last.bottom_left());
+                }
+            })
             .id(eid("commit", c.sha.clone()))
+            // A button on the page: Tab reaches it, Enter and Space click it, the menu key opens its menu.
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|s| s.shadow(vec![ring_shadow(2., tk.ring)]))
+            .on_key_down(cx.listener(move |rail, e: &KeyDownEvent, _, cx| {
+                if Rail::is_menu_key(e) {
+                    cx.stop_propagation();
+                    rail.open_menu(key_target.clone(), keyed.get(), cx);
+                }
+            }))
             .flex()
             .flex_col()
             .gap(ui.r(0.125))
@@ -394,6 +418,7 @@ impl Rail {
             .child(
                 div().flex_1().min_w_0().child(
                     Button::new("git-branches", ui)
+                        .tip(ui.t("git.branches"))
                         .variant(Variant::Outline)
                         .size(BtnSize::Sm)
                         .pill()
@@ -420,12 +445,34 @@ impl Rail {
                         }),
                 ),
             )
-            .child(self.sync_button(ui, "git-fetch", "refresh-cw", o.remotes.is_empty(), GitOp::Fetch, cx))
-            .child(self.sync_button(ui, "git-pull", "arrow-down", o.upstream.is_none(), GitOp::Pull, cx))
+            .child(self.sync_button(
+                ui,
+                "git-fetch",
+                "refresh-cw",
+                ui.t("git.fetch"),
+                o.remotes.is_empty(),
+                GitOp::Fetch,
+                cx,
+            ))
+            .child(self.sync_button(
+                ui,
+                "git-pull",
+                "arrow-down",
+                ui.t("git.pull"),
+                o.upstream.is_none(),
+                GitOp::Pull,
+                cx,
+            ))
             .child(self.sync_button(
                 ui,
                 "git-push",
                 "arrow-up",
+                // A branch with no upstream yet is sent for the first time.
+                ui.t(if o.upstream.is_some() {
+                    "git.push"
+                } else {
+                    "git.publish"
+                }),
                 o.remotes.is_empty() || o.branch.is_none(),
                 GitOp::Push,
                 cx,
@@ -577,6 +624,7 @@ impl Rail {
                     .child(
                         div()
                             .id(eid("stash-view", s.r#ref.clone()))
+                            .tip(s.subject.clone())
                             .min_w_0()
                             .flex_1()
                             .truncate()
@@ -621,6 +669,7 @@ impl Rail {
                     )
                     .child(
                         Button::new(eid("stash-drop", s.r#ref.clone()), ui)
+                            .tip(ui.t("git.stashDrop"))
                             .variant(Variant::Ghost)
                             .size(BtnSize::Icon)
                             .dim(1.5)

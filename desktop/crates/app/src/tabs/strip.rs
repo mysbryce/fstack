@@ -4,7 +4,9 @@
 use super::file_icon::file_icon;
 use super::model::{Tab, Tabs};
 use crate::backend::{self, Env};
-use crate::ui::{Button, Dialog, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon};
+use crate::ui::{
+    Button, Dialog, Size, Tip, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
+};
 use fstack_core::Workspace;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -21,8 +23,14 @@ pub struct TabStrip {
     _subscriptions: [Subscription; 1],
 }
 
-// shortcut: no hover tooltip on a tab or its cross (the page's `title`), and no keyboard focus ring on them; add both with
-// the app's tooltip, when a window-wide one exists.
+/// `ring-2 ring-ring ring-inset`: the page draws a tab's ring inside it, where the strip's own scrolling cannot cut it.
+fn inset_ring(color: Hsla) -> BoxShadow {
+    BoxShadow {
+        inset: true,
+        ..ring_shadow(2., color)
+    }
+}
+
 /// The name a tab shows: a file's last part, the code graph's title, or the workspace's name.
 fn tab_name(tab: &Tab, workspace: Option<&Workspace>, graph_title: &str) -> String {
     match (&tab.file, tab.graph) {
@@ -159,6 +167,17 @@ impl Render for TabStrip {
                 (None, false, None) => div().into_any_element(),
             };
             let (go, aux, x) = (tab.clone(), tab.clone(), tab.clone());
+            // A file or the code graph says where it is from; the workspace's own tab says where it works.
+            let title = if tab.file.is_some() || tab.graph {
+                format!(
+                    "{} · {}",
+                    tab.file.as_deref().unwrap_or(&name),
+                    workspace.map_or("", |w| &w.config.name)
+                )
+            } else {
+                workspace.map(|w| w.config.cwd.clone()).unwrap_or_default()
+            };
+            let close_title = ui.tp("tabs.close", &[("name", name.as_str().into())]);
             div()
                 .id(SharedString::from(format!("tab-{i}-item")))
                 .group(group.clone())
@@ -183,6 +202,11 @@ impl Render for TabStrip {
                 .child(
                     div()
                         .id(SharedString::from(format!("tab-{i}-link")))
+                        .tip(title)
+                        // A link on the page: Tab reaches it, Enter follows it, and the ring shows while the keyboard is on it.
+                        .focusable()
+                        .tab_stop(true)
+                        .focus_visible(move |s| s.shadow(vec![inset_ring(tk.ring)]))
                         .flex()
                         .h_full()
                         .min_w_0()
@@ -211,6 +235,11 @@ impl Render for TabStrip {
                 .child(
                     div()
                         .id(SharedString::from(format!("tab-{i}-close")))
+                        .tip(close_title)
+                        // A button on the page: Tab reaches it, and it shows itself and a ring while the keyboard is on it.
+                        .focusable()
+                        .tab_stop(true)
+                        .focus_visible(move |s| s.opacity(1.).shadow(vec![ring_shadow(2., tk.ring)]))
                         .flex()
                         .flex_none()
                         .items_center()
@@ -268,8 +297,10 @@ mod tests {
     use super::TabStrip;
     use crate::tabs::model::{Draft, Tab, Tabs};
     use crate::testing::{self, Lab};
-    use gpui_kit::{AppContext as _, TestAppContext};
+    use gpui_kit::{AppContext as _, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, point, px};
     use serde_json::json;
+    use std::ops::Deref;
+    use std::time::Duration;
 
     #[gpui_kit::test]
     fn a_tab_with_edits_not_saved_asks_before_it_closes_and_a_clean_one_closes_at_once(cx: &mut TestAppContext) {
@@ -315,5 +346,54 @@ mod tests {
         strip.update(cx, |s, cx| s.close_now(&edited, cx));
         assert_eq!(shown(cx), [own]);
         assert!(strip.read_with(cx, |s, _| s.ask.is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn tab_reaches_each_tab_and_its_cross_and_enter_opens_or_closes_it(cx: &mut TestAppContext) {
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        testing::init(cx);
+        let tabs = cx.new(|_| Tabs::new(None));
+        let (own, file) = (Tab::workspace(&ws.id), Tab::file(&ws.id, "a.ts"));
+        for tab in [&own, &file] {
+            tabs.update(cx, |t, cx| t.go(tab.clone(), None, cx));
+        }
+        let env = lab.env.clone();
+        let strip_tabs = tabs.clone();
+        let window = cx.add_window(|_, cx| TabStrip::new(env, strip_tabs, cx));
+        cx.update_window(window.into(), |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        let mut vcx = VisualTestContext::from_window(*window.deref(), cx);
+        // A key press is down and up, and a click is made on the up, which the keystroke helper does not send.
+        let press = |vcx: &mut VisualTestContext, stops: usize| {
+            for _ in 0..stops {
+                vcx.update(|window, cx| window.focus_next(cx));
+            }
+            vcx.simulate_keystrokes("enter");
+            vcx.simulate_event(KeyUpEvent {
+                keystroke: Keystroke::parse("enter").unwrap(),
+            });
+        };
+        let active = |vcx: &mut VisualTestContext| tabs.read_with(vcx, |t, _| t.active().cloned());
+        assert_eq!(active(&mut vcx), Some(file.clone()));
+        // The pointer resting on a tab brings up its title, which the browser draws for a link's `title`.
+        vcx.simulate_mouse_move(point(px(30.), px(16.)), None, Modifiers::none());
+        vcx.executor().advance_clock(Duration::from_millis(600));
+        vcx.run_until_parked();
+        assert!(vcx.debug_bounds("tip").is_some(), "the tab shows its title");
+        // The stops are each tab's link and then its cross: the first link is the workspace's own tab.
+        press(&mut vcx, 1);
+        assert_eq!(active(&mut vcx), Some(own.clone()));
+        press(&mut vcx, 2);
+        assert_eq!(active(&mut vcx), Some(file.clone()));
+        press(&mut vcx, 1);
+        assert_eq!(
+            window.read_with(&vcx, |s, cx| s.shown(cx)).unwrap(),
+            [own],
+            "the cross closes a tab with nothing to lose"
+        );
     }
 }

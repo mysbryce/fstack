@@ -5,7 +5,7 @@ use super::file_icon::file_icon;
 use super::model::{Draft, Tab, Tabs, TabsEvent};
 use super::path_menu::{Lines, path_menu, prompt_path};
 use crate::backend::{self, Env, Failure};
-use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, icon};
+use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, icon};
 use fstack_core::FileView as Contents;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -289,6 +289,8 @@ impl FileView {
             .child(file_icon(&tk, &file, ui.r(1.)))
             .child(
                 div()
+                    .id("file-name")
+                    .tip(file.clone())
                     .min_w_0()
                     .overflow_hidden()
                     .text_ellipsis()
