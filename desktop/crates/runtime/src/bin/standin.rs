@@ -10,7 +10,8 @@
 //! and fewer than `times` earlier answers (any number when left out). Besides `reply` a rule may carry `error` (to
 //! stderr, exit code 1), `stderr`, `exit`, `delay_ms` (before the answer), `stdout` (plain text printed first), `child`
 //! (starts a process of its own that waits forever, and writes its id to `child.pid`) and `hang` (print, then wait to be
-//! killed). A prompt no rule fits is answered "ok".
+//! killed). `chunks` (strings) with `chunk_ms` make a claude or agy answer stream: one delta for each chunk, that many ms
+//! apart, and the reply is their sum unless `reply` is given. A prompt no rule fits is answered "ok".
 
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -105,9 +106,31 @@ fn main() {
         _ => after(&args, "--conversation"),
     }
     .map_or_else(|| format!("{me}-{}", std::process::id()), String::from);
-    let text = rule["reply"]
-        .as_str()
-        .unwrap_or(if rule["error"].is_null() { "ok" } else { "" });
+    let chunks: Vec<&str> = rule["chunks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let joined = chunks.concat();
+    let text = rule["reply"].as_str().unwrap_or(if !chunks.is_empty() {
+        &joined
+    } else if rule["error"].is_null() {
+        "ok"
+    } else {
+        ""
+    });
+    let pieces = if chunks.is_empty() { vec![text] } else { chunks };
+    let pause = Duration::from_millis(rule["chunk_ms"].as_u64().unwrap_or(0));
+    // One delta for each piece, `pause` apart.
+    let stream = |delta: &dyn Fn(&str) -> Value| {
+        for (i, piece) in pieces.iter().enumerate() {
+            if i > 0 {
+                std::thread::sleep(pause);
+            }
+            say(delta(piece));
+        }
+    };
     let [input, cached, output] = rule["usage"]
         .as_array()
         .map(|u| [0, 1, 2].map(|i| u.get(i).and_then(Value::as_u64).unwrap_or(0)))
@@ -150,8 +173,8 @@ fn main() {
     }
     match me.as_str() {
         "claude" => {
-            say(
-                json!({ "type": "stream_event", "event": { "type": "content_block_delta", "delta": { "type": "text_delta", "text": text } } }),
+            stream(
+                &|piece| json!({ "type": "stream_event", "event": { "type": "content_block_delta", "delta": { "type": "text_delta", "text": piece } } }),
             );
             say(json!({ "type": "assistant", "message": { "content": [{ "type": "text", "text": text }] } }));
             let usage = json!({ "input_tokens": input.saturating_sub(cached), "cache_read_input_tokens": cached, "output_tokens": output });
@@ -164,8 +187,8 @@ fn main() {
             );
         }
         _ => {
-            say(
-                json!({ "event": "step_update", "step_update": { "step_type": "agent_response", "text_delta": text } }),
+            stream(
+                &|piece| json!({ "event": "step_update", "step_update": { "step_type": "agent_response", "text_delta": piece } }),
             );
             let usage = json!({ "input_tokens": input, "cache_read_tokens": cached, "output_tokens": output });
             say(json!({ "event": "result", "result": { "status": "SUCCESS", "response": text, "usage": usage } }));
