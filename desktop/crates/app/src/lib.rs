@@ -44,7 +44,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 52] = [
+pub const SCREENS: [&str; 55] = [
     "home",
     "workspace",
     "ws-review",
@@ -92,6 +92,9 @@ pub const SCREENS: [&str; 52] = [
     "tabs-graph",
     "tabs-graph-node",
     "tabs-graph-stale",
+    "tabs-graph-many",
+    "tabs-graph-search",
+    "tabs-graph-long",
     "update-bar",
     "update-busy",
     "update-notes",

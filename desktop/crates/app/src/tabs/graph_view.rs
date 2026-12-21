@@ -166,6 +166,15 @@ impl GraphView {
         cx.notify();
     }
 
+    /// Clicks the search box and types `text` in it, as a person does.
+    pub fn search(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.query.update(cx, |q, cx| {
+            q.focus(window, cx);
+            q.set_value(text.to_owned(), window, cx);
+        });
+        cx.notify();
+    }
+
     fn fit(&mut self) {
         let size = self.area.get().size;
         self.camera = Camera::fit(&self.pos, size.width.into(), size.height.into());
