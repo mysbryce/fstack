@@ -18,21 +18,67 @@ const LOOK: Duration = Duration::from_millis(100);
 const STEPS: [Phase; 4] = [Phase::Download, Phase::Verify, Phase::Swap, Phase::Restart];
 
 /// An update that is in place on disk and waits for the program to end: `restart` starts the new one once the runtime
-/// is saved and stopped, which only the end of the last window does (`run`).
-struct Restart(Option<Applied>);
+/// is saved and stopped, which only the end of the last window does (`windows_gone`). What it holds is the start itself,
+/// which ends the program when it works and answers only when it does not.
+struct Restart(Option<Box<dyn FnOnce() -> UpdateError>>);
 
 impl Global for Restart {}
 
 /// Starts the new program when an update is waiting, and returns only when it could not start, with the old files back.
 /// Call it once the runtime is shut down.
-// shortcut: no window is left to say it failed, so the error goes to stderr and the user starts fstack again; show it in a
-// window of its own if a start ever fails in the field.
-pub fn restart(cx: &mut App) {
-    if cx.has_global::<Restart>()
-        && let Some(applied) = cx.remove_global::<Restart>().0
-        && let Err(err) = applied.restart(&std::env::args().skip(1).collect::<Vec<_>>())
-    {
-        eprintln!("fstack: {err}");
+pub fn restart(cx: &mut App) -> Option<UpdateError> {
+    cx.has_global::<Restart>()
+        .then(|| cx.remove_global::<Restart>().0)
+        .flatten()
+        .map(|start| start())
+}
+
+/// Opens a window that says why the new program did not start, for the user who closed the last one and sees nothing
+/// else: the old files are back, and closing it ends the program.
+pub fn report(err: &UpdateError, cx: &mut App) -> Task<Result<(AnyWindowHandle, Entity<RestartFailed>)>> {
+    let message = err.message(prefs::get(cx).locale);
+    let options = WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some("fstack".into()),
+            ..Default::default()
+        }),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(560.), px(320.)),
+            cx,
+        ))),
+        ..Default::default()
+    };
+    gpui_kit::open_window(options, cx, move |window, cx| {
+        let run = cx.new(|_| Run::at("", State::Failed(message)));
+        cx.new(|cx| {
+            cx.subscribe_in(&run, window, |_, _, _: &Closed, window, _| window.remove_window())
+                .detach();
+            RestartFailed { run }
+        })
+    })
+}
+
+/// The window of `report`: the failed update's own dialog, alone on the page's background.
+pub struct RestartFailed {
+    run: Entity<Run>,
+}
+
+impl Render for RestartFailed {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::theme::apply(prefs::get(cx).theme, window, cx);
+        window.set_rem_size(px(prefs::get(cx).text_size.px()));
+        let ui = Ui::new(window, cx);
+        div()
+            .relative()
+            .size_full()
+            .bg(ui.tk.background)
+            .text_color(ui.tk.foreground)
+            .font_family(crate::fonts::sans(ui.rem))
+            .font_features(crate::fonts::features())
+            .text_size(px(ui.rem))
+            .line_height(relative(1.6))
+            .child(self.run.clone())
     }
 }
 
@@ -388,7 +434,11 @@ impl Run {
         match result {
             Ok(applied) => {
                 self.state = State::Going(Phase::Restart);
-                cx.set_global(Restart(Some(applied)));
+                let args: Vec<String> = std::env::args().skip(1).collect();
+                cx.set_global(Restart(Some(Box::new(move || match applied.restart(&args) {
+                    Err(err) => err,
+                    Ok(never) => match never {},
+                }))));
                 window.remove_window();
             }
             Err(err) => self.state = State::Failed(err.message(prefs::get(cx).locale)),
@@ -519,7 +569,7 @@ mod tests {
     use crate::testing::{self, Lab, pump};
     use fstack_core::{Locale, translate};
     use fstack_updater::Updater;
-    use gpui_kit::{TestAppContext, WindowHandle};
+    use gpui_kit::{AppContext as _, TestAppContext, WindowHandle};
     use serde_json::json;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -706,6 +756,52 @@ mod tests {
                 .read_with(cx, |n, _| n.info.as_ref().unwrap().can_update)
                 .unwrap()
         });
+    }
+
+    /// A restart that fails after the last window closed: nothing is left to show it, so a window opens that does, and the
+    /// program ends only when that one closes. The start itself is a stand-in here, which answers as a failed one does.
+    #[gpui_kit::test]
+    fn a_restart_that_fails_is_shown_in_a_window_of_its_own(cx: &mut TestAppContext) {
+        testing::init(cx);
+        let refusal = fstack_updater::UpdateError {
+            key: "err.updateRolledBack",
+            params: Some(
+                [
+                    ("step".to_owned(), "restart".into()),
+                    ("message".to_owned(), "access denied".into()),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+        };
+        let text = refusal.message(Locale::En);
+        assert!(text.contains("access denied"), "{text}");
+        // What the failed update left: the last window is gone, and the runtime was stopped already.
+        let waiting = refusal.clone();
+        cx.update(|cx| cx.set_global(super::Restart(Some(Box::new(move || waiting)))));
+        assert_eq!(cx.update(super::restart), Some(refusal.clone()));
+        assert_eq!(cx.update(super::restart), None, "it is asked once");
+
+        // The window says what failed, in the dialog of a failed update.
+        let task = cx.update(|cx| super::report(&refusal, cx));
+        cx.run_until_parked();
+        let (_, view) = cx.foreground_executor().block_on(task).unwrap();
+        let run = view.read_with(cx, |v, _| v.run.clone());
+        assert_eq!(run.read_with(cx, |r, _| r.state.clone()), State::Failed(text));
+        cx.update_window(cx.windows()[0], |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        assert_eq!(cx.windows().len(), 1);
+        // Closing it is the end of the program: with no update waiting `windows_gone` opens nothing.
+        cx.update(|cx| cx.set_global(super::Restart(Some(Box::new(move || refusal)))));
+        cx.update(|cx| crate::windows_gone(None, cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 2, "a failed restart opens the window");
+        cx.update(|cx| crate::windows_gone(None, cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 2, "and nothing else once nothing waits");
     }
 
     #[gpui_kit::test]

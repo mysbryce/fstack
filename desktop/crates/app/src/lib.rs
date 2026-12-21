@@ -228,6 +228,18 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
     Some(shell.into())
 }
 
+/// What follows the last window: the runtime saves and stops, and an update that waited starts the new program. One that
+/// cannot start gets a window of its own to say so, and the program ends with that; otherwise it ends now.
+fn windows_gone(runtime: Option<std::sync::Arc<fstack_runtime::Runtime>>, cx: &mut App) {
+    if let Some(runtime) = runtime {
+        backend::shutdown(runtime);
+    }
+    match update::restart(cx) {
+        Some(err) => update::report(&err, cx).detach_and_log_err(cx),
+        None => cx.quit(),
+    }
+}
+
 pub fn run() {
     let data = data_dir();
     // What the last update left beside the program; it may wait for the old program to exit, so not on the UI thread.
@@ -247,14 +259,7 @@ pub fn run() {
             if cx.windows().is_empty() {
                 // After the window's views are dropped, so that nothing else still holds the runtime.
                 let runtime = runtime.take();
-                cx.defer(move |cx| {
-                    if let Some(runtime) = runtime {
-                        backend::shutdown(runtime);
-                    }
-                    // An update that waits for the program to end starts the new one now.
-                    update::restart(cx);
-                    cx.quit();
-                });
+                cx.defer(move |cx| windows_gone(runtime, cx));
             }
         })
         .detach();
