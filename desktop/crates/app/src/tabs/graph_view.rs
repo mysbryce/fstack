@@ -6,8 +6,8 @@ use super::graph_layout::{filter_nodes, layout};
 use super::model::{Tab, Tabs, TabsEvent};
 use crate::backend::{Env, Failure};
 use crate::fonts;
-use crate::ui::{BtnSize, Button, ScrollY, Size, TextField, Tw, Ui, Variant, icon};
-use fstack_core::GraphNode;
+use crate::ui::{BtnSize, Button, ScrollY, Size, TextField, Tip, Tw, Ui, Variant, icon};
+use fstack_core::{GraphNode, Param};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -191,9 +191,11 @@ impl GraphView {
         let tk = ui.tk;
         if !known.contains(name) {
             return div()
+                .id(SharedString::from(format!("no-node-{name}")))
                 .px(ui.r(0.25))
                 .mono(ui, Size::Xs)
                 .text_color(tk.muted_foreground)
+                .tip(ui.tp("graph.noNode", &[("name", Param::from(name))]))
                 .child(format!("{name}?"))
                 .into_any_element();
         }
@@ -235,6 +237,7 @@ impl GraphView {
                         Button::new("graph-all", ui)
                             .variant(Variant::Ghost)
                             .size(BtnSize::IconSm)
+                            .tip(ui.t("graph.all"))
                             .on_click(cx.listener(|this, _, _, cx| this.select(None, cx)))
                             .child(icon("arrow-left", ui.r(1.), tk.foreground)),
                     )
@@ -626,6 +629,7 @@ impl Render for GraphView {
                         Button::new("graph-fit", &ui)
                             .variant(Variant::Outline)
                             .size(BtnSize::Icon)
+                            .tip(ui.t("graph.fit"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.fit();
                                 cx.notify();
