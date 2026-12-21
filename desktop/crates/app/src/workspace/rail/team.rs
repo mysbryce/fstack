@@ -92,48 +92,49 @@ impl Rail {
             .filter(|r| !sessions.iter().any(|s| s.name == r.name))
             .collect();
         let (lead_count, worker_count) = (lead.len(), workers.len() + waiting.len());
-        let worker_cards: Vec<AnyElement> =
-            workers
-                .iter()
-                .map(|s| self.card(ui, s, board, health, focus, cx))
-                .chain(waiting.iter().map(|r| {
-                    div()
-                        .id(eid("rail-waiting", r.name.clone()))
-                        .flex()
-                        .flex_col()
-                        .gap(ui.r(0.625))
-                        .rounded(ui.radius(1.4))
-                        .border_1()
-                        .border_dashed()
-                        .border_color(tk.border)
-                        .p(ui.r(0.75))
-                        .text_color(tk.muted_foreground)
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(ui.r(0.625))
-                                .child(avatar(ui, r.agent, false).opacity(0.6))
-                                .child(div().min_w_0().child(name_line(ui, &r.name)).child(
-                                    div().text(ui, Size::Xs).child(
-                                        ui.tp("rail.notStarted", &[("agent", Param::from(agent_name(r.agent)))]),
-                                    ),
+        let worker_cards: Vec<AnyElement> = workers
+            .iter()
+            .map(|s| self.card(ui, s, board, health, focus, cx))
+            .chain(waiting.iter().map(|r| {
+                div()
+                    .id(eid("rail-waiting", r.name.clone()))
+                    .flex()
+                    .flex_col()
+                    .gap(ui.r(0.625))
+                    .rounded(ui.radius(1.4))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(tk.border)
+                    .p(ui.r(0.75))
+                    .text_color(tk.muted_foreground)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(ui.r(0.625))
+                            .child(avatar(ui, r.agent, false).opacity(0.6))
+                            .child(
+                                div().min_w_0().child(name_line(ui, &r.name)).child(sub_line(
+                                    ui,
+                                    ui.tp("rail.notStarted", &[("agent", Param::from(agent_name(r.agent)))])
+                                        .to_string(),
                                 )),
-                        )
-                        .child(chips(
-                            ui,
-                            &[
-                                if r.model.is_empty() {
-                                    ui.t("common.auto").to_string()
-                                } else {
-                                    r.model.clone()
-                                },
-                                r.effort.clone(),
-                            ],
-                        ))
-                        .into_any_element()
-                }))
-                .collect();
+                            ),
+                    )
+                    .child(chips(
+                        ui,
+                        &[
+                            if r.model.is_empty() {
+                                ui.t("common.auto").to_string()
+                            } else {
+                                r.model.clone()
+                            },
+                            r.effort.clone(),
+                        ],
+                    ))
+                    .into_any_element()
+            }))
+            .collect();
         let list = div()
             .flex()
             .flex_col()
@@ -233,34 +234,25 @@ impl Rail {
                     .gap(ui.r(0.625))
                     .pr(ui.r(2.))
                     .child(avatar(ui, s.agent, lead))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .child(name_line(ui, &s.name))
-                            // An inline span in a block of the page's own 1.6 line height: the line is as tall as that strut.
-                            .child(
-                                div()
-                                    .text(ui, Size::Xs)
-                                    .line_height(ui.r(1.6))
-                                    .text_color(tk.muted_foreground)
-                                    .child(format!(
-                                        "{}{}",
-                                        agent_name(s.agent),
-                                        if lead {
-                                            format!(
-                                                ", {}",
-                                                if s.fallback > 0 {
-                                                    ui.tp("rail.leadFallback", &[("n", Param::from(s.fallback as u64))])
-                                                } else {
-                                                    ui.t("rail.lead")
-                                                }
-                                            )
-                                        } else {
-                                            String::new()
-                                        }
-                                    )),
-                            ),
-                    ),
+                    .child(div().min_w_0().child(name_line(ui, &s.name)).child(sub_line(
+                        ui,
+                        format!(
+                            "{}{}",
+                            agent_name(s.agent),
+                            if lead {
+                                format!(
+                                    ", {}",
+                                    if s.fallback > 0 {
+                                        ui.tp("rail.leadFallback", &[("n", Param::from(s.fallback as u64))])
+                                    } else {
+                                        ui.t("rail.lead")
+                                    }
+                                )
+                            } else {
+                                String::new()
+                            }
+                        ),
+                    ))),
             )
             .child(
                 div()
@@ -404,7 +396,9 @@ impl Rail {
         });
         let primary = (lead && !running && (s.fallback > 0 || retry_at.is_some())).then(|| {
             let fallback = s.fallback > 0;
-            div().flex().mt(ui.r(0.25)).child(
+            // The button is inline-flex on a line, whose strut is taller than the button: 2.59px in the page, and 2 here,
+            // where the hint above is 19px and not 19.5, so the column already starts half a pixel high.
+            div().flex().mt(ui.r(0.25)).pb(ui.strut(2.)).child(
                 Button::new("rail-primary", ui)
                     .variant(Variant::Ghost)
                     .size(BtnSize::Xs)
@@ -448,14 +442,28 @@ impl Rail {
     }
 }
 
-/// The session's name: `block truncate text-[0.9375rem] leading-tight font-semibold`.
+/// The session's name: `block truncate text-[0.9375rem] leading-tight font-semibold`. Its line is 18.75px in the page and
+/// the line under it 25.6px, and GPUI snaps lengths to whole pixels before it lays out (19 and 26, 45 together, where the
+/// page has 44.34), so the name's box is 18 and the pair 44: every row below then keeps within a pixel of the page's.
 fn name_line(ui: &Ui, name: &str) -> Div {
+    div().h(ui.r(1.125)).child(
+        div()
+            .truncate()
+            .text(ui, Size::Rem(0.9375))
+            .line_height(relative(1.25))
+            .semibold()
+            .child(crate::thai::breakable(name).into_owned()),
+    )
+}
+
+/// The line under the name: an inline `text-xs` span in a block of the page's own 1.6 line height, so the line is as tall
+/// as that strut.
+fn sub_line(ui: &Ui, text: String) -> Div {
     div()
-        .truncate()
-        .text(ui, Size::Rem(0.9375))
-        .line_height(relative(1.25))
-        .semibold()
-        .child(crate::thai::breakable(name).into_owned())
+        .text(ui, Size::Xs)
+        .line_height(ui.r(1.6))
+        .text_color(ui.tk.muted_foreground)
+        .child(text)
 }
 
 /// `.run-line` along a card's lower edge: `absolute inset-x-3 bottom-0 h-px overflow-hidden`.
