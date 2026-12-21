@@ -1,13 +1,15 @@
 // Renders every screen on both sides, the page and the app, and writes a side-by-side PNG (page | app | difference) for
 // each look. Later phases add their screens to SCENARIOS.
 //
-//   bun desktop/tools/parity/main.ts [--out dir] [--only name,name] [--looks dark:th,light:en] [--size 1280x800] [--port 4400]
+//   bun desktop/tools/parity/main.ts [--out dir] [--only name,name] [--looks dark:th,light:en] [--size 1280x800]
+//                                    [--port 4400] [--cdp-port 4400+4933] [--page-only]
 //
-// The page is this worktree's Bun server on port 4400 (or `--port`), over the synthetic fixtures (`desktop/fixtures/data`), driven in
-// Playwright's headless Chrome. The app is the snapshot tool at the same size, data, theme and language. Nothing opens a
+// The page is this worktree's Bun server (port 4400, or `--port`), over the synthetic fixtures (`desktop/fixtures/data`),
+// driven in Playwright's headless Chrome (debugging port 4400 + 4933, or `--cdp-port`). The app is the snapshot tool at the
+// same size, data, theme and language. Nothing opens a
 // window, and the repository's own `data/` and port 4317 are never touched. Build the tool first:
 //   cargo build -p fstack-snapshot   (in desktop/, with CARGO_BUILD_JOBS=4)
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { en } from "../../../shared/locales/en.ts";
@@ -15,9 +17,6 @@ import { th } from "../../../shared/locales/th.ts";
 import { Browser } from "./cdp.ts";
 import { type Look, type PageSide, ROOT, type Step, shoot, startServer } from "./page.ts";
 
-// `--port` moves the page's server, for runs that must not meet another run's; the browser's debugging port follows it.
-const portAt = process.argv.indexOf("--port");
-const PORT = portAt < 0 ? 4400 : Number(process.argv[portAt + 1]);
 const SNAPSHOT = path.join(
   ROOT,
   "desktop",
@@ -26,6 +25,9 @@ const SNAPSHOT = path.join(
   process.platform === "win32" ? "snapshot.exe" : "snapshot",
 );
 const FIXTURES = path.join(ROOT, "desktop", "fixtures", "data");
+/** A small project (TypeScript, Rust and a code graph) that the "code" data set opens as a third workspace. */
+const CODE = path.join(ROOT, "desktop", "fixtures", "code");
+const CODE_ID = "33333333-0000-4000-8000-000000000003";
 /** The newest fixture workspace, which the app opens first. */
 const NEWEST = "22222222-0000-4000-8000-000000000002";
 
@@ -38,12 +40,14 @@ type Scenario = {
   name: string;
   /** The app's screen. */
   screen: string;
-  /** The data the two sides read: the fixtures or an empty folder. */
-  data?: "fixtures" | "empty";
+  /** The data the two sides read: the fixtures, an empty folder, or the fixtures with the code project as a workspace. */
+  data?: "fixtures" | "empty" | "code";
   /** The page's side: the route to open, and what to do there. */
   page: (t: Text) => PageSide;
   /** A window of its own size. The app's cannot be taller than the display. */
   size?: [number, number];
+  /** The page's viewport, when it is not the run's size; the app takes the size of the page's `clip`. */
+  viewport?: [number, number];
   /** The screen starts scrolled. */
   scroll?: Scroll;
   /** The page cannot be photographed (it asks with a browser dialog): only the app is rendered. */
@@ -193,13 +197,83 @@ export const SCENARIOS: Scenario[] = [
   { name: "provider-delete", screen: "provider-delete", appOnly: true, page: () => settings("providers") },
 ];
 
+/** The code project's workspace, in the tab-strip scenarios: the page's `main` is photographed, and the app is the same size. */
+const CODE_URL = (search: string) => `/w/${CODE_ID}${search}`;
+const OPEN_TABS = [
+  { ws: CODE_ID },
+  { ws: CODE_ID, file: "web/cart.ts" },
+  { ws: CODE_ID, file: "src/lib.rs" },
+  { ws: CODE_ID, graph: true as const },
+];
+const TAB_VIEW = [1536, 900] as [number, number];
+const tab = (
+  name: string,
+  search: string,
+  steps: Step[] | ((t: Text) => Step[]) = [],
+  viewport = TAB_VIEW,
+): Scenario => ({
+  name,
+  screen: name,
+  data: "code",
+  viewport,
+  page: (t) => ({
+    url: CODE_URL(search),
+    tabs: OPEN_TABS,
+    clip: "main:has(> nav)",
+    steps: typeof steps === "function" ? steps(t) : steps,
+  }),
+});
+/** The open file's editor: the workspace page's own message box is a textarea too, under the file's view. */
+const EDITOR = `section.absolute textarea`;
+/** Puts the caret at the end of the open file's text, as a click below its last line does. */
+const CARET_END: Step = {
+  eval: `(() => { const el = document.querySelector(${JSON.stringify(EDITOR)}); el.focus(); el.setSelectionRange(el.value.length, el.value.length); })()`,
+};
+/** Selects whole lines of the open file, counting from 1. */
+const lines = (from: number, to: number): Step => ({
+  eval: `(() => { const el = document.querySelector(${JSON.stringify(EDITOR)}); el.focus(); const l = el.value.split("\\n"); const a = l.slice(0, ${from - 1}).join("\\n").length + ${from > 1 ? 1 : 0}; el.setSelectionRange(a, a + l.slice(${from - 1}, ${to}).join("\\n").length); })()`,
+});
+const SAVE_OVER = (file: string) => ({
+  eval: `fetch("/api/workspaces/${CODE_ID}/file", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: ${JSON.stringify(file)}, text: "// changed by an agent\\n" }) })`,
+});
+
+export const TAB_SCENARIOS: Scenario[] = [
+  tab("tabs-file-ts", "?file=web%2Fcart.ts"),
+  tab("tabs-file-rs-edited", "?file=src%2Flib.rs", [CARET_END, { type: "//" }]),
+  // Taller than the file, so the page and the app need no scroll to show the caret and the menu under it.
+  tab(
+    "tabs-completion",
+    "?file=web%2Fcart.ts",
+    [CARET_END, { key: "Enter" }, { type: "cart." }, { wait: 3000 }],
+    [1536, 1040],
+  ),
+  // On a file of its own: the agent's write stays in the page's copy of the folder, and the code graph reads the others.
+  tab("tabs-conflict", "?file=tsconfig.json", (t) => [
+    CARET_END,
+    { type: "//" },
+    SAVE_OVER("tsconfig.json"),
+    { wait: 300 },
+    { clickText: t("file.save") },
+    { wait: 500 },
+  ]),
+  tab("tabs-line-menu", "?file=web%2Fcart.ts", [lines(33, 35), { rightClick: [500, 760] }, { wait: 300 }]),
+  tab("tabs-graph", "?graph=true"),
+  tab("tabs-graph-node", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(1) button" }]),
+];
+SCENARIOS.push(...TAB_SCENARIOS);
+
 function argument(name: string): string | undefined {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? undefined : process.argv[at + 1];
 }
 
+const PORT = Number(argument("port") ?? 4400);
+// A run on its own `--port` gets a debugging port of its own too.
+const CDP_PORT = Number(argument("cdp-port") ?? PORT + 4933);
 const out = path.resolve(argument("out") ?? path.join(os.tmpdir(), "fstack-parity"));
 const only = argument("only")?.split(",");
+/** Only the page's side, to look at it. */
+const pageOnly = process.argv.includes("--page-only");
 const looks: Look[] = (argument("looks") ?? "light:en,light:th,dark:en,dark:th").split(",").map((l) => {
   const [theme, locale] = l.split(":");
   return { theme, locale } as Look;
@@ -220,23 +294,44 @@ mkdirSync(empty);
 // The app's runtime writes to its data folder (the shims, a saved workspace it tidies), so it gets a copy.
 const appFixtures = path.join(scratch, "app-fixtures");
 cpSync(FIXTURES, appFixtures, { recursive: true });
+const appCode = path.join(scratch, "app-code");
+cpSync(FIXTURES, appCode, { recursive: true });
+addCodeWorkspace(appCode, path.join(scratch, "code-app"));
 const rows: string[] = [];
+
+/** The third workspace: the first one's file, with the code project as its folder. The folder is a copy per side. */
+function addCodeWorkspace(data: string, cwd: string) {
+  cpSync(CODE, cwd, { recursive: true });
+  const first = JSON.parse(
+    readFileSync(path.join(FIXTURES, "workspaces", "11111111-0000-4000-8000-000000000001.json"), "utf8"),
+  );
+  Object.assign(first.workspace, { id: CODE_ID, name: "shop", cwd, createdAt: 1700000200000 });
+  writeFileSync(path.join(data, "workspaces", `${CODE_ID}.json`), JSON.stringify(first));
+}
 
 try {
   // One server run per data set: the page reads its data folder when it starts.
-  for (const data of ["fixtures", "empty"] as const) {
+  for (const data of ["fixtures", "empty", "code"] as const) {
     const wanted = SCENARIOS.filter((s) => (s.data ?? "fixtures") === data && (!only || only.includes(s.name)));
     if (!wanted.length) continue;
-    const server = await startServer(PORT, scratch, data === "fixtures");
-    const browser = await Browser.launch(PORT + 4933);
+    const server = await startServer(PORT, scratch, data !== "empty", (dir) => {
+      if (data === "code") addCodeWorkspace(dir, path.join(scratch, "code-page"));
+    });
+    const browser = await Browser.launch(CDP_PORT);
     try {
       for (const look of looks) {
-        const text: Text = (key) => (look.locale === "th" ? th : en)[key] as string;
+        const text: Text = (key) => (look.locale === "th" ? th : en)[key];
         for (const s of wanted) {
           const stem = `${s.name}.${look.theme}.${look.locale}`;
           const page = path.join(out, "parts", `${stem}.page.png`);
           const app = path.join(out, "parts", `${stem}.app.png`);
-          if (!s.appOnly) await shoot(browser, PORT, s.page(text), look, s.size ?? size, page);
+          const seen = s.appOnly
+            ? undefined
+            : await shoot(browser, PORT, s.page(text), look, s.viewport ?? s.size ?? size, page);
+          if (pageOnly) {
+            rows.push(`${stem.padEnd(40)} ${seen?.join("x")}`);
+            continue;
+          }
           snapshot([
             s.screen,
             app,
@@ -245,9 +340,9 @@ try {
             "--locale",
             look.locale,
             "--size",
-            (s.size ?? size).join("x"),
+            (seen ?? s.size ?? size).join("x"),
             "--data",
-            data === "fixtures" ? appFixtures : empty,
+            data === "empty" ? empty : data === "code" ? appCode : appFixtures,
             "--home",
             path.join(scratch, "home"),
             ...(s.scroll ? ["--scroll", `${s.scroll.id}=${s.scroll.px}`] : []),
