@@ -1,0 +1,1 @@
+{"knowledge":["At most 50 lines: add refuses the 51st."],"spans":[{"file":"web/cart.ts","from":10,"to":10,"head":"const MAX_LINES = 50;","tail":"const MAX_LINES = 50;"},{"file":"src/lib.rs","from":22,"to":25,"head":"pub fn add(&mut self, line: Line) -> Result<(), String> {","tail":"}"}],"links":[]}

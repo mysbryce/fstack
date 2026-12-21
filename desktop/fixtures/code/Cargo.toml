@@ -1,0 +1,9 @@
+[package]
+name = "shop"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+# Its own workspace, so cargo never takes it for a member of the desktop app's.
+[workspace]

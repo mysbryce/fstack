@@ -1,0 +1,1 @@
+{"knowledge":["One percentage off the whole cart, set by a code.","The best code wins when there are several."],"spans":[{"file":"web/cart.ts","from":8,"to":8,"head":"export type Discount = { code: string; percent: number };","tail":"export type Discount = { code: string; percent: number };"}],"links":["cart-total"]}

@@ -33,7 +33,15 @@
       "ok": "#1a7f37",
       "warn": "#9a6700",
       "bad": "#cf222e",
-      "info": "#0969da"
+      "info": "#0969da",
+      "code-text": "#1f2328",
+      "code-keyword": "#cf222e",
+      "code-title": "#8250df",
+      "code-string": "#0a3069",
+      "code-number": "#0550ae",
+      "code-type": "#953800",
+      "code-tag": "#116329",
+      "code-comment": "#6e7781"
     },
     "dark": {
       "background": "#000000",
@@ -58,7 +66,15 @@
       "ok": "#3fb950",
       "warn": "#d29922",
       "bad": "#f85149",
-      "info": "#58a6ff"
+      "info": "#58a6ff",
+      "code-text": "#e6edf3",
+      "code-keyword": "#ff7b72",
+      "code-title": "#d2a8ff",
+      "code-string": "#a5d6ff",
+      "code-number": "#79c0ff",
+      "code-type": "#ffa657",
+      "code-tag": "#7ee787",
+      "code-comment": "#8b949e"
     }
   },
   "themes": [
@@ -214,6 +230,35 @@
         "warning.foreground": "#ffffff",
         "warning.hover.background": "#9a6700e6",
         "window.border": "#e8e8e8"
+      },
+      "highlight": {
+        "editor.foreground": "#1f2328",
+        "editor.background": "#ffffff",
+        "editor.gutter.background": "#ffffff",
+        "syntax": {
+          "variable": {
+            "color": "#1f2328"
+          },
+          "keyword": {
+            "color": "#cf222e"
+          },
+          "title": {
+            "color": "#8250df"
+          },
+          "string": {
+            "color": "#0a3069"
+          },
+          "number": {
+            "color": "#0550ae"
+          },
+          "type": {
+            "color": "#953800"
+          },
+          "comment": {
+            "color": "#6e7781",
+            "font_style": "italic"
+          }
+        }
       }
     },
     {
@@ -368,6 +413,35 @@
         "warning.foreground": "#000000",
         "warning.hover.background": "#d29922e6",
         "window.border": "#222222"
+      },
+      "highlight": {
+        "editor.foreground": "#e6edf3",
+        "editor.background": "#000000",
+        "editor.gutter.background": "#000000",
+        "syntax": {
+          "variable": {
+            "color": "#e6edf3"
+          },
+          "keyword": {
+            "color": "#ff7b72"
+          },
+          "title": {
+            "color": "#d2a8ff"
+          },
+          "string": {
+            "color": "#a5d6ff"
+          },
+          "number": {
+            "color": "#79c0ff"
+          },
+          "type": {
+            "color": "#ffa657"
+          },
+          "comment": {
+            "color": "#8b949e",
+            "font_style": "italic"
+          }
+        }
       }
     }
   ]

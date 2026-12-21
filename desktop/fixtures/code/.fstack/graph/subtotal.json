@@ -1,0 +1,1 @@
+{"knowledge":["The sum of price times quantity, before any discount."],"spans":[{"file":"web/cart.ts","from":13,"to":19,"head":"export function subtotal(lines: CartLine[]): number {","tail":"}"}],"links":["cart-total"]}
