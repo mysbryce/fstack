@@ -3,12 +3,14 @@
 use super::{Loaded, Rail, RailEvent, Target};
 use crate::backend;
 use crate::tabs::file_icon::{dir_icon, file_icon};
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon, ring_shadow};
 use fstack_core::{ChangeKind, FileChange, FileEntry};
 use fstack_folder::files::Listing;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 #[derive(Default)]
 pub struct Files {
@@ -235,8 +237,36 @@ impl Rail {
         let menu_open = matches!(&self.menu, Some((Target::Path { path: p, .. }, _)) if p == path);
         let (click_path, menu_path, dir) = (path.to_owned(), path.to_owned(), e.dir);
         let muted = e.ignored == Some(true);
+        // Where the row sits, for the menu that the menu key opens: the page's row is a button and the browser says where.
+        let at = Rc::new(Cell::new(Point::default()));
+        let (seen, keyed) = (at.clone(), at);
         div()
+            .on_children_prepainted(move |bounds, _, _| {
+                if let Some(first) = bounds.first() {
+                    seen.set(first.bottom_left());
+                }
+            })
             .id(SharedString::from(format!("row-{path}")))
+            // A button: Tab reaches it, Enter and Space click it, and it shows a ring while the keyboard is on it.
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|s| s.shadow(vec![ring_shadow(2., tk.ring)]))
+            .on_key_down(cx.listener({
+                let path = path.to_owned();
+                move |rail, e: &KeyDownEvent, _, cx| {
+                    let menu_key =
+                        e.keystroke.key == "menu" || (e.keystroke.key == "f10" && e.keystroke.modifiers.shift);
+                    if menu_key {
+                        cx.stop_propagation();
+                        let target = Target::Path {
+                            path: path.clone(),
+                            dir,
+                            tree: true,
+                        };
+                        rail.open_menu(target, keyed.get(), cx);
+                    }
+                }
+            }))
             .flex()
             .w_full()
             .items_center()

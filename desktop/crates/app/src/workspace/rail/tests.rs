@@ -8,8 +8,9 @@ use crate::testing::{self, Lab, meeting, pump};
 use crate::workspace::WorkspacePage;
 use fstack_core::{BoardEdit, GitOp, RepoState, TaskStatus};
 use gpui_kit::{
-    App, AppContext as _, AvailableSpace, Context, Entity, IntoElement, Modifiers, ParentElement as _, Render,
-    Styled as _, TestAppContext, VisualTestContext, WeakEntity, Window, WindowHandle, div, point, px, size,
+    App, AppContext as _, AvailableSpace, Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers,
+    ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, WeakEntity, Window, WindowHandle, div,
+    point, px, size,
 };
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -323,6 +324,38 @@ fn the_board_is_edited_from_the_rail(cx: &mut TestAppContext) {
     rig.rail(cx, |rail, _, cx| rail.edit_board(BoardEdit::Remove { id: second }, cx));
     assert!(rig.read(cx, |r| r.board.error.is_some()));
     rig.paint(cx);
+}
+
+/// The page's rows are buttons: Tab reaches one, Enter clicks it, and the menu key (Shift+F10 too) opens its menu.
+#[gpui_kit::test]
+fn the_keyboard_reaches_a_row_of_the_tree_and_opens_its_menu(cx: &mut TestAppContext) {
+    let rig = Rig::new(cx, json!([]), repo);
+    rig.tab(cx, Tab::Files);
+    rig.show(cx);
+    let mut vcx = VisualTestContext::from_window(*rig.window.deref(), cx);
+    // The first stop is the message box, which the menu key means nothing to: Tab on until a row answers.
+    let mut tabs = 0;
+    while rig.read(&mut vcx, |r| r.menu.is_none()) {
+        assert!(tabs < 12, "no row took the focus");
+        vcx.update(|window, cx| window.focus_next(cx));
+        vcx.simulate_keystrokes("shift-f10");
+        tabs += 1;
+    }
+    let menu = rig.read(&mut vcx, |r| r.menu.clone());
+    assert!(
+        matches!(&menu, Some((Target::Path { path, tree: true, .. }, _)) if path == "src"),
+        "the first row of the tree is the folder src"
+    );
+    // The menu takes the keys, and Escape gives the row its focus back; Enter then opens the folder.
+    vcx.simulate_keystrokes("escape");
+    assert!(rig.read(&mut vcx, |r| r.menu.is_none()));
+    // A key press is down and up: the click is made on the up, which the keystroke helper does not send.
+    vcx.simulate_keystrokes("enter");
+    vcx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("enter").unwrap(),
+    });
+    rig.idle(&mut vcx);
+    assert!(rig.read(&mut vcx, |r| r.files.open.contains("src")));
 }
 
 #[gpui_kit::test]
