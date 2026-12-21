@@ -15,7 +15,7 @@ import path from "node:path";
 import { en } from "../../../shared/locales/en.ts";
 import { th } from "../../../shared/locales/th.ts";
 import { Browser } from "./cdp.ts";
-import { type Look, type PageSide, ROOT, type Step, shoot, startServer } from "./page.ts";
+import { type Look, type PageSide, ROOT, type Release, type Step, shoot, startServer } from "./page.ts";
 
 const SNAPSHOT = path.join(
   ROOT,
@@ -85,6 +85,29 @@ const WITHOUT_OTHER_PHASES: Step = {
 };
 const workspace = (id: string, steps: Step[] = []) => ({ url: `/w/${id}`, steps: [WITHOUT_OTHER_PHASES, ...steps] });
 const settings = (tab: string, steps: Step[] = []) => ({ url: `/settings/${tab}`, steps });
+
+/** The home page with release 0.2.0 offered; the page's first answer takes a moment. */
+const update = (release: Release, steps: Step[] = []) => ({
+  url: "/",
+  release,
+  steps: [{ wait: 400 }, ...steps],
+});
+const READY: Release = { canUpdate: true, apply: "never" };
+
+/**
+ * The page walks five git steps and the app four file steps: the list is cut to four (done, done, current, later) and
+ * given the app's words, so what is compared is the dialog's layout. The note under them is the app's too.
+ */
+const appSteps = (t: Text): Step => ({
+  eval: `(() => {
+    const dialog = document.querySelector('[role=dialog]');
+    const rows = [...dialog.querySelectorAll('ol li')];
+    rows[2].remove();
+    const words = ${JSON.stringify(["update.phase.download", "update.phase.verify", "update.phase.swap", "update.phase.relaunch"].map((k) => t(k as keyof typeof en)))};
+    [rows[0], rows[1], rows[3], rows[4]].forEach((li, i) => (li.lastChild.textContent = words[i]));
+    dialog.querySelector('p').textContent = ${JSON.stringify(t("update.keepOpenApp"))};
+  })()`,
+});
 
 export const SCENARIOS: Scenario[] = [
   { name: "home", screen: "home", page: () => ({ url: "/" }) },
@@ -173,6 +196,28 @@ export const SCENARIOS: Scenario[] = [
       url: `/w/${NEWEST}`,
       steps: [{ clickText: t("ws.settings") }, pageScroll(DIALOG_END), { clickText: t("form.delete") }],
     }),
+  },
+  { name: "update-bar", screen: "update-bar", page: () => update(READY) },
+  {
+    name: "update-busy",
+    screen: "update-busy",
+    page: (t) => update({ canUpdate: false, reason: t("err.updateBusy"), apply: "never" }),
+  },
+  { name: "update-notes", screen: "update-notes", page: (t) => update(READY, [{ clickText: t("update.notes") }]) },
+  {
+    name: "update-run",
+    screen: "update-run",
+    // The poll answers every second: the second answer is the one that moves the step.
+    page: (t) => update(READY, [{ clickText: t("update.go") }, { wait: 1600 }, appSteps(t)]),
+  },
+  {
+    name: "update-failed",
+    screen: "update-failed",
+    page: (t) =>
+      update({ canUpdate: true, apply: { fails: t("err.updateChecksum") } }, [
+        { clickText: t("update.go") },
+        { wait: 400 },
+      ]),
   },
   { name: "settings-general", screen: "settings-general", page: () => settings("general") },
   { name: "settings-appearance", screen: "settings-appearance", page: () => settings("appearance") },
