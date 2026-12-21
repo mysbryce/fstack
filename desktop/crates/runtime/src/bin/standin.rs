@@ -11,7 +11,8 @@
 //! stderr, exit code 1), `stderr`, `exit`, `delay_ms` (before the answer), `stdout` (plain text printed first), `child`
 //! (starts a process of its own that waits forever, and writes its id to `child.pid`) and `hang` (print, then wait to be
 //! killed). `chunks` (strings) with `chunk_ms` make a claude or agy answer stream: one delta for each chunk, that many ms
-//! apart, and the reply is their sum unless `reply` is given. A prompt no rule fits is answered "ok".
+//! apart, and the reply is their sum unless `reply` is given. A prompt no rule fits is answered "ok". Each launch is also
+//! written, as one JSON line (`as`, `args`, `prompt`), to `standin-calls.jsonl` beside the script.
 
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -72,6 +73,15 @@ fn main() {
             text
         }
     };
+    // Every launch, for the tests to read what a CLI was given: one JSON line each.
+    if let Ok(mut log) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("standin-calls.jsonl"))
+    {
+        // One write, so that launches at the same time do not mix their lines.
+        let _ = log.write_all(format!("{}\n", json!({ "as": me, "args": args, "prompt": prompt })).as_bytes());
+    }
     let script: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("standin.json")).unwrap_or_default())
         .unwrap_or(json!({}));
     let rules = script["rules"].as_array().cloned().unwrap_or_default();

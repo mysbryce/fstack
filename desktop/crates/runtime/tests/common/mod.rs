@@ -17,6 +17,14 @@ pub fn block_on<T>(f: impl std::future::Future<Output = T>) -> T {
         .block_on(f)
 }
 
+/// One launch of a stand-in CLI: which it was, its arguments, and the prompt it was given.
+#[derive(Debug, Clone)]
+pub struct Call {
+    pub agent: String,
+    pub args: Vec<String>,
+    pub prompt: String,
+}
+
 pub struct Lab {
     pub dir: tempfile::TempDir,
     pub data: PathBuf,
@@ -102,6 +110,29 @@ impl Lab {
             Ok(StreamEvent::Snapshot { state }) => *state,
             other => panic!("a stream starts with a snapshot, not {other:?}"),
         }
+    }
+
+    /// Every launch of a stand-in so far, oldest first.
+    pub fn calls(&self) -> Vec<Call> {
+        std::fs::read_to_string(self.bin.join("standin-calls.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            // A line a launch is still writing is not a call yet.
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .map(|v| Call {
+                agent: v["as"].as_str().unwrap_or_default().into(),
+                args: v["args"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                    .unwrap_or_default(),
+                prompt: v["prompt"].as_str().unwrap_or_default().into(),
+            })
+            .collect()
+    }
+
+    /// The launches of one CLI.
+    pub fn calls_of(&self, agent: &str) -> Vec<Call> {
+        self.calls().into_iter().filter(|c| c.agent == agent).collect()
     }
 
     /// Waits for `until` to hold, and says what the workspace looked like when it did not within 30 s.
