@@ -84,7 +84,7 @@ pub struct Lab {
 
 impl Lab {
     /// Answers `rules` (the standin's own format: `for`, `match`, `reply`, `usage`, `times`, `delay_ms`, `hang`, `error`,
-    /// `stderr`, `exit`, `stdout`, `child`). A prompt no rule fits is answered "ok".
+    /// `stderr`, `exit`, `stdout`, `child`, `chunks` with `chunk_ms`). A prompt no rule fits is answered "ok".
     pub fn new(rules: Value) -> Lab {
         let dir = tempfile::tempdir().expect("a temp dir");
         let (data, work, bin, home) = (
