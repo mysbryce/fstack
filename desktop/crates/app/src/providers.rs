@@ -349,7 +349,8 @@ impl Render for ProviderForm {
                     .flex()
                     .flex_col()
                     .gap(ui.r(0.75))
-                    .child(legend(ui, ui.t("prov.models")).mb(ui.r(0.25)))
+                    // A fieldset's legend is not a grid item: its `mb-1` is all that separates it from the first row.
+                    .child(legend(ui, ui.t("prov.models")).mb(ui.r(0.25) - ui.r(0.75)))
                     .child(hint_relaxed(ui, ui.t("prov.modelsHint")))
                     .children(models)
                     .child(
