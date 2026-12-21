@@ -81,7 +81,8 @@ fn panel(ui: &Ui) -> Div {
         .p(ui.r(0.75))
 }
 
-/// `rounded-full border px-1.5 text-[0.6875rem]`.
+/// `rounded-full border px-1.5 text-[0.6875rem]`: its line is the parent's 4/3 of 11px (14.67, which GPUI rounds to 15),
+/// not the 16px of the line it sits in, so the chip is 17px tall where it would be 18.
 fn chip(ui: &Ui, text: SharedString, color: Hsla) -> Div {
     div()
         .rounded_full()
@@ -89,6 +90,7 @@ fn chip(ui: &Ui, text: SharedString, color: Hsla) -> Div {
         .border_color(ui.tk.border)
         .px(ui.r(0.375))
         .text_size(rems(0.6875))
+        .line_height(relative(4. / 3.))
         .text_color(color)
         .child(text)
 }
