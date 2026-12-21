@@ -462,6 +462,7 @@ impl Rail {
                             .pill()
                             .disabled(self.changes.busy)
                             .on_click(cx.listener(|rail, _, window, cx| rail.load_changes(window, cx)))
+                            .tip(ui.t("files.refresh"))
                             .text_color(tk.muted_foreground)
                             .child(icon("refresh-cw", ui.r(0.875), tk.muted_foreground)),
                     ),

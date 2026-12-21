@@ -21,7 +21,7 @@ mod usage;
 
 use crate::backend::{self, Env};
 use crate::shell::Shell;
-use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, icon};
+use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, icon};
 use attention::Attention;
 use feed::Feed;
 use fstack_core::{
@@ -534,6 +534,19 @@ impl Render for WorkspacePage {
         } else {
             tk.foreground
         };
+        // The button's `title`: what is left of the budget, or the cached tokens, then what a click does.
+        let usage_tip = format!(
+            "{}. {}",
+            if budget > 0 {
+                ui.tp(
+                    "ws.budgetTitle",
+                    &[("left", Param::from(count(budget.saturating_sub(used))))],
+                )
+            } else {
+                ui.tp("ws.tokensTitle", &[("cached", Param::from(count(usage.cached)))])
+            },
+            ui.t("usage.open")
+        );
         let usage_button = if budget > 0 {
             div()
                 .id("usage-open")
@@ -548,6 +561,7 @@ impl Render for WorkspacePage {
                 .cursor_pointer()
                 .hover(move |s| s.text_color(tk.foreground))
                 .on_click(cx.listener(|this, _, _, cx| this.open_usage(cx)))
+                .tip(usage_tip.clone())
                 .child(
                     div()
                         .flex_none()
@@ -585,6 +599,7 @@ impl Render for WorkspacePage {
                 .cursor_pointer()
                 .hover(move |s| s.text_color(tk.foreground))
                 .on_click(cx.listener(|this, _, _, cx| this.open_usage(cx)))
+                .tip(usage_tip)
                 .child(icon("gauge", ui.r(0.875), tk.muted_foreground))
                 .when(ui.width >= 1280., |d| {
                     d.child(ui.tp(

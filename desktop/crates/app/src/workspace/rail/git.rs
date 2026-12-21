@@ -522,6 +522,11 @@ impl Rail {
                                 .pill()
                                 .disabled(!can_commit)
                                 .on_click(cx.listener(|rail, _, window, cx| rail.commit(window, cx)))
+                                .tip(if staged || amend {
+                                    SharedString::default()
+                                } else {
+                                    ui.t("git.commitAllHint")
+                                })
                                 .child(ui.t(if staged || amend { "git.commit" } else { "git.commitAll" })),
                         ),
                     ),

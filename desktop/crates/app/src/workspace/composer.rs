@@ -948,6 +948,7 @@ impl Render for Composer {
                             .size(BtnSize::Icon)
                             .pill()
                             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx)))
+                            .tip(ui.t("composer.attach"))
                             .child(icon("paperclip", ui.r(1.), tk.foreground)),
                     )
                     .child(

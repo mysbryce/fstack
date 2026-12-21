@@ -200,6 +200,7 @@ impl Rail {
                                     .size(BtnSize::IconSm)
                                     .pill()
                                     .on_click(cx.listener(|rail, _, window, cx| rail.edit_goal(window, cx)))
+                                    .tip(ui.t("board.goalEdit"))
                                     .child(icon("pencil", ui.r(1.), tk.foreground)),
                             ),
                         )
@@ -431,6 +432,7 @@ impl Rail {
                             .size(BtnSize::IconSm)
                             .pill()
                             .on_click(cx.listener(move |rail, _, _, cx| rail.edit_board(BoardEdit::Remove { id }, cx)))
+                            .tip(ui.tp("board.remove", &[("title", Param::from(task.title.as_str()))]))
                             .child(icon("x", ui.r(1.), tk.foreground)),
                     ),
             )
