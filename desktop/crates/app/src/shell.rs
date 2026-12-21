@@ -5,9 +5,9 @@ use crate::fields::Models;
 use crate::settings::{Settings, Tab};
 use crate::tabs::{Mount, Tab as PageTab, Tabs, TabsEvent};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
-use crate::workspace::WorkspacePage;
+use crate::workspace::{WorkspaceEvent, WorkspacePage, window_title};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
-use fstack_core::{AgentKind, Catalog, Workspace};
+use fstack_core::{AgentKind, Catalog, Workspace, translate};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -31,6 +31,8 @@ pub struct Shell {
     tabs: Entity<Tabs>,
     /// The tab strip and the file or graph view that sit in `page`.
     mounted: Option<Entity<Mount>>,
+    /// The title and the unseen count the window was last given.
+    chrome: (String, usize),
 }
 
 /// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
@@ -87,6 +89,7 @@ impl Shell {
             page: None,
             tabs,
             mounted: None,
+            chrome: Default::default(),
         }
     }
 
@@ -413,11 +416,38 @@ impl Shell {
             }
             let (shell, env, id) = (cx.weak_entity(), self.env.clone(), id.clone());
             let page = cx.new(|cx| WorkspacePage::new(shell, env.clone(), id.clone(), window, cx));
+            // Its count and name are the window's title, also while the window is away and nothing is drawn.
+            cx.subscribe_in(&page, window, |this, _, _: &WorkspaceEvent, window, cx| {
+                this.chrome(window, cx)
+            })
+            .detach();
             let (tabs, mounting) = (self.tabs.clone(), page.clone());
             self.mounted = Some(cx.new(|cx| Mount::new(mounting, tabs, env, window, cx)));
             self.page = Some((id, page));
         }
         self.page.as_ref().map(|(_, page)| page.clone())
+    }
+}
+
+impl Shell {
+    /// `useTitle`: the window's title and its taskbar button count what the open workspace needs from the user.
+    fn chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (name, unseen) = match (&self.route, &self.page) {
+            (Route::Workspace(_), Some((_, page))) => {
+                let page = page.read(cx);
+                (page.state().map(|s| s.workspace.config.name.clone()), page.unseen())
+            }
+            (Route::Settings(_), _) => (Some(translate(crate::prefs::get(cx).locale, "prefs.title", None)), 0),
+            _ => (None, 0),
+        };
+        let title = window_title(name.as_deref(), unseen);
+        if self.chrome != (title.clone(), unseen) {
+            window.set_window_title(&title);
+            if self.chrome.1 != unseen {
+                crate::taskbar::set_unseen(window, unseen);
+            }
+            self.chrome = (title, unseen);
+        }
     }
 }
 
@@ -430,6 +460,7 @@ impl Render for Shell {
         let tk = ui.tk;
         let settings = matches!(self.route, Route::Settings(_));
         let workspace = self.page(window, cx);
+        self.chrome(window, cx);
         let page = match &self.route {
             Route::Home => self.home(&ui, cx).into_any_element(),
             Route::Workspace(_) => match &workspace {

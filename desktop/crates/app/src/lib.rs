@@ -10,6 +10,7 @@ mod providers;
 mod settings;
 mod shell;
 pub mod tabs;
+mod taskbar;
 #[cfg(test)]
 mod testing;
 pub mod thai;
@@ -32,6 +33,13 @@ pub fn init(cx: &mut App) {
     fonts::register(cx);
     theme::init(cx);
     tabs::init(cx);
+    // A notification needs the app's name to show under, and clicking one brings the window forward.
+    cx.set_app_identity("fstack", TITLE);
+    cx.on_system_notification_response(|_, cx| {
+        for window in cx.windows() {
+            window.update(cx, |_, window, _| window.activate_window()).ok();
+        }
+    });
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
