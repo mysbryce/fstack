@@ -250,7 +250,18 @@ impl GraphView {
                                 .flex()
                                 .text(ui, Size::Xs)
                                 .line_height(relative(1.625))
-                                .child(div().w(ui.r(1.)).flex_none().child("•"))
+                                .child(
+                                    // The browser's list-disc: a 4px circle by the text's first line, in the padding.
+                                    div().relative().w(ui.r(1.)).flex_none().child(
+                                        div()
+                                            .absolute()
+                                            .left(ui.r(0.0625))
+                                            .top(ui.r(0.5))
+                                            .size(ui.r(0.25))
+                                            .rounded_full()
+                                            .bg(tk.foreground),
+                                    ),
+                                )
                                 .child(div().min_w_0().child(k.clone()))
                         })),
                 ))

@@ -35,7 +35,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 31] = [
+pub const SCREENS: [&str; 32] = [
     "home",
     "workspace",
     "ws-review",
@@ -68,6 +68,7 @@ pub const SCREENS: [&str; 31] = [
     "tabs-line-menu",
     "tabs-graph",
     "tabs-graph-node",
+    "tabs-graph-stale",
 ];
 
 /// Starts the scroll area `id` (a dialog is `<name>-scroll`, the settings page `settings-main`) `px` down, for a snapshot

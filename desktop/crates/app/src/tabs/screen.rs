@@ -18,7 +18,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
     let on_show = match name {
         "tabs-file-rs-edited" => Tab::file(ws, "src/lib.rs"),
         "tabs-conflict" => Tab::file(ws, "tsconfig.json"),
-        "tabs-graph" | "tabs-graph-node" => Tab::graph(ws),
+        "tabs-graph" | "tabs-graph-node" | "tabs-graph-stale" => Tab::graph(ws),
         _ => Tab::file(ws, "web/cart.ts"),
     };
     let tabs = shell.read(cx).tabs();
@@ -115,14 +115,18 @@ fn act(name: &str, step: u32, env: &Env, cwd: &str, body: &Entity<TabBody>, wind
             file.update(cx, |f, cx| f.show_menu(point(px(500.), px(760.)), lines, cx));
             true
         }
-        ("tabs-graph" | "tabs-graph-node", _, _, Some(graph)) => {
+        ("tabs-graph" | "tabs-graph-node" | "tabs-graph-stale", _, _, Some(graph)) => {
             let nodes = cx.foreground_executor().block_on(backend::graph(env, CODE_WORKSPACE));
-            let first = nodes.as_ref().ok().and_then(|n| n.first().map(|n| n.name.clone()));
+            // As the list reads them: the first is a plain node, the third "checkout", stale and linked to a node that is gone.
+            let pick = match name {
+                "tabs-graph-node" => 0,
+                "tabs-graph-stale" => 2,
+                _ => usize::MAX,
+            };
+            let picked = nodes.as_ref().ok().and_then(|n| n.get(pick).map(|n| n.name.clone()));
             graph.update(cx, |g, cx| {
                 g.set_nodes(nodes, cx);
-                if name == "tabs-graph-node" {
-                    g.select(first.as_deref(), cx);
-                }
+                g.select(picked.as_deref(), cx);
             });
             true
         }
