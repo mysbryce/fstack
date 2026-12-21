@@ -4,11 +4,13 @@ use super::eid;
 use super::files::{letter, tone};
 use super::{Loaded, Rail, Target};
 use crate::backend;
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon, ring_shadow};
 use fstack_core::{DiffLayer, FileChange, FileDiff, GitOp, Param, RepoState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// A diff longer than this is cut when drawn: every line is an element, and the runtime already cuts at 300 KB.
 // shortcut: no virtual list, the rest of a very long diff is not drawn; draw only the lines in view when one needs it.
@@ -215,8 +217,16 @@ impl Rail {
                 .child(icon(icon_name, ui.r(0.875), tk.foreground))
         };
         let path = f.path.clone();
-        let menu_path = f.path.clone();
+        let (menu_path, key_path) = (f.path.clone(), f.path.clone());
+        // Where the header sits, for the menu that the menu key opens: below its lower left corner.
+        let at = Rc::new(Cell::new(Point::default()));
+        let (seen, keyed) = (at.clone(), at);
         div()
+            .on_children_prepainted(move |bounds, _, _| {
+                if let Some(first) = bounds.first() {
+                    seen.set(first.bottom_left());
+                }
+            })
             .id(eid("change", f.path.clone()))
             .overflow_hidden()
             .rounded(ui.radius(1.))
@@ -245,6 +255,21 @@ impl Rail {
                     .child(
                         div()
                             .id(eid("change-toggle", f.path.clone()))
+                            // A button: Tab reaches it, Enter and Space click it, and the menu key opens the card's menu.
+                            .focusable()
+                            .tab_stop(true)
+                            .focus_visible(|s| s.shadow(vec![ring_shadow(2., tk.ring.opacity(0.5))]))
+                            .on_key_down(cx.listener(move |rail, e: &KeyDownEvent, _, cx| {
+                                if Rail::is_menu_key(e) {
+                                    cx.stop_propagation();
+                                    let target = Target::Path {
+                                        path: key_path.clone(),
+                                        dir: false,
+                                        tree: false,
+                                    };
+                                    rail.open_menu(target, keyed.get(), cx);
+                                }
+                            }))
                             .flex()
                             .flex_1()
                             .min_w_0()

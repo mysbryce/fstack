@@ -349,13 +349,67 @@ fn the_keyboard_reaches_a_row_of_the_tree_and_opens_its_menu(cx: &mut TestAppCon
     // The menu takes the keys, and Escape gives the row its focus back; Enter then opens the folder.
     vcx.simulate_keystrokes("escape");
     assert!(rig.read(&mut vcx, |r| r.menu.is_none()));
-    // A key press is down and up: the click is made on the up, which the keystroke helper does not send.
-    vcx.simulate_keystrokes("enter");
-    vcx.simulate_event(KeyUpEvent {
-        keystroke: Keystroke::parse("enter").unwrap(),
-    });
+    press(&mut vcx, "enter");
     rig.idle(&mut vcx);
     assert!(rig.read(&mut vcx, |r| r.files.open.contains("src")));
+}
+
+/// A key press is down and up, and a button is clicked on the up, which the keystroke helper does not send.
+fn press(vcx: &mut VisualTestContext, key: &'static str) {
+    vcx.simulate_keystrokes(key);
+    vcx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse(key).unwrap(),
+    });
+}
+
+#[gpui_kit::test]
+fn the_tabs_of_the_rail_are_reached_with_tab_and_switch_with_enter_or_space(cx: &mut TestAppContext) {
+    let rig = Rig::new(cx, json!([]), repo);
+    rig.show(cx);
+    let mut vcx = VisualTestContext::from_window(*rig.window.deref(), cx);
+    // The page's tabs are buttons, in the order they are drawn. The stops before them are the message box and its buttons:
+    // Tab on, pressing Enter at each, until a press changes the tab. Team is on, so the first change is Tasks.
+    let mut stops = 0;
+    while rig.read(&mut vcx, |r| r.tab) == Tab::Team {
+        assert!(stops < 12, "no tab took the focus");
+        vcx.update(|window, cx| window.focus_next(cx));
+        press(&mut vcx, "enter");
+        stops += 1;
+    }
+    assert_eq!(rig.read(&mut vcx, |r| r.tab), Tab::Tasks);
+    vcx.update(|window, cx| window.focus_next(cx));
+    press(&mut vcx, "space");
+    assert_eq!(rig.read(&mut vcx, |r| r.tab), Tab::Files);
+}
+
+#[gpui_kit::test]
+fn the_keyboard_reaches_a_changed_file_card_opens_its_menu_and_its_diff(cx: &mut TestAppContext) {
+    let rig = Rig::new(cx, json!([]), repo);
+    std::fs::write(rig.lab.work.join("a.txt"), "one\ntwo\n").unwrap();
+    rig.tab(cx, Tab::Git);
+    rig.rail(cx, |rail, window, cx| rail.reload(window, cx));
+    rig.idle(cx);
+    rig.show(cx);
+    let mut vcx = VisualTestContext::from_window(*rig.window.deref(), cx);
+    // The menu key means nothing to the stops before the card: Tab on until the card answers.
+    let mut stops = 0;
+    while rig.read(&mut vcx, |r| r.menu.is_none()) {
+        assert!(stops < 16, "no card took the focus");
+        vcx.update(|window, cx| window.focus_next(cx));
+        vcx.simulate_keystrokes("shift-f10");
+        stops += 1;
+    }
+    let menu = rig.read(&mut vcx, |r| r.menu.clone());
+    assert!(
+        matches!(&menu, Some((Target::Path { path, tree: false, .. }, _)) if path == "a.txt"),
+        "the menu of the card of a.txt"
+    );
+    // Escape gives the card its focus back; Enter then opens its diff.
+    vcx.simulate_keystrokes("escape");
+    assert!(rig.read(&mut vcx, |r| r.menu.is_none()));
+    press(&mut vcx, "enter");
+    rig.idle(&mut vcx);
+    assert!(rig.read(&mut vcx, |r| r.diffs.open.contains("a.txt")));
 }
 
 #[gpui_kit::test]

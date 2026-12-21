@@ -256,9 +256,7 @@ impl Rail {
             .on_key_down(cx.listener({
                 let path = path.to_owned();
                 move |rail, e: &KeyDownEvent, _, cx| {
-                    let menu_key =
-                        e.keystroke.key == "menu" || (e.keystroke.key == "f10" && e.keystroke.modifiers.shift);
-                    if menu_key {
+                    if Rail::is_menu_key(e) {
                         cx.stop_propagation();
                         let target = Target::Path {
                             path: path.clone(),
