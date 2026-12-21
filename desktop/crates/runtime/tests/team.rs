@@ -482,3 +482,18 @@ fn a_retry_due_when_the_app_stopped_carries_on_after_its_member_is_reset() {
     );
     lab.stop();
 }
+
+#[test]
+fn a_turn_that_has_just_started_is_not_flagged_until_it_has_been_silent_for_45_seconds() {
+    let mut lab = Lab::new(hanging_worker(json!([])));
+    let ws = start_hanging(&mut lab);
+    let now = fstack_runtime::state::now_ms();
+    // The silence is counted from the launch, and 45 s is the first reading: nothing shows before it.
+    block_on(lab.rt().check_health(now));
+    block_on(lab.rt().check_health(now + 44_000));
+    assert!(lab.state(&ws.id).health.is_empty(), "{:?}", lab.state(&ws.id).health);
+    block_on(lab.rt().check_health(now + 46_000));
+    let health = lab.state(&ws.id).health;
+    assert_eq!(health["alpha"].state, fstack_core::HealthState::Waiting, "{health:?}");
+    lab.stop();
+}
