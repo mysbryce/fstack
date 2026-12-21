@@ -564,6 +564,17 @@ export function Feed({
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [entries.length, drafts, thinking, health, live.length]);
 
+  // The feed shrinking (the composer grew a line, the window got shorter) must not leave its end behind the composer.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   return (
     <div
       ref={scroller}
