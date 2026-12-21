@@ -260,10 +260,13 @@ impl Shell {
         cx.notify();
     }
 
-    fn logo(&self, ui: &Ui, cx: &Context<Self>) -> impl IntoElement {
+    fn logo(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
+        let (focus, keyed) = crate::ui::key_focus("logo", true, window, cx);
         div()
             .id("logo")
+            .track_focus(&focus)
+            .relative()
             .flex()
             .flex_none()
             .h(ui.r(4.))
@@ -272,6 +275,7 @@ impl Shell {
             .px(ui.r(1.25))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| this.go(Route::Home, cx)))
+            .children(keyed.then(|| crate::ui::ring_2(ui, px(0.), 0.)))
             .child(
                 div()
                     .flex()
@@ -283,55 +287,64 @@ impl Shell {
             .child(div().text_tight(ui, Size::Rem(0.9375)).child("fstack"))
     }
 
-    fn sidebar(&self, ui: &Ui, cx: &mut Context<Self>) -> impl IntoElement {
+    fn sidebar(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
-        let items = self.workspaces.iter().map(|w| {
-            let active = self.route == Route::Workspace(w.id.clone());
-            let id = w.id.clone();
-            div()
-                .id(SharedString::from(format!("ws-{}", w.id)))
-                .flex()
-                .items_center()
-                .gap(ui.r(0.625))
-                .rounded(ui.radius(1.4))
-                .px(ui.r(0.75))
-                .py(ui.r(0.5))
-                .text(ui, Size::Sm)
-                .cursor_pointer()
-                .text_color(if active { tk.foreground } else { tk.muted_foreground })
-                .when(active, |d| {
-                    d.bg(tk.background).medium().shadow(vec![
-                        BoxShadow {
-                            color: hsla(0., 0., 0., 0.1),
-                            offset: point(px(0.), px(1.)),
-                            blur_radius: px(3.),
-                            spread_radius: px(0.),
-                            inset: false,
-                        },
-                        BoxShadow {
-                            color: hsla(0., 0., 0., 0.1),
-                            offset: point(px(0.), px(1.)),
-                            blur_radius: px(2.),
-                            spread_radius: px(-1.),
-                            inset: false,
-                        },
-                        ring_shadow(1., tk.border),
-                    ])
-                })
-                .when(!active, |d| d.hover(move |s| s.bg(tk.accent).text_color(tk.foreground)))
-                .on_click(cx.listener(move |this, _, _, cx| this.open(&id, cx)))
-                .child(agent_mark(
-                    w.config.orchestrator.agent,
-                    ui.r(1.),
-                    if active { tk.foreground } else { tk.muted_foreground },
-                ))
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .child(crate::thai::breakable(&w.config.name).into_owned()),
-                )
-        });
+        let items = self
+            .workspaces
+            .iter()
+            .map(|w| {
+                let active = self.route == Route::Workspace(w.id.clone());
+                let id = w.id.clone();
+                let item_id = SharedString::from(format!("ws-{}", w.id));
+                let (focus, keyed) = crate::ui::key_focus(item_id.clone(), true, window, cx);
+                div()
+                    .id(item_id)
+                    .track_focus(&focus)
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap(ui.r(0.625))
+                    .rounded(ui.radius(1.4))
+                    .px(ui.r(0.75))
+                    .py(ui.r(0.5))
+                    .text(ui, Size::Sm)
+                    .cursor_pointer()
+                    .text_color(if active { tk.foreground } else { tk.muted_foreground })
+                    .when(active, |d| {
+                        d.bg(tk.background).medium().shadow(vec![
+                            BoxShadow {
+                                color: hsla(0., 0., 0., 0.1),
+                                offset: point(px(0.), px(1.)),
+                                blur_radius: px(3.),
+                                spread_radius: px(0.),
+                                inset: false,
+                            },
+                            BoxShadow {
+                                color: hsla(0., 0., 0., 0.1),
+                                offset: point(px(0.), px(1.)),
+                                blur_radius: px(2.),
+                                spread_radius: px(-1.),
+                                inset: false,
+                            },
+                            ring_shadow(1., tk.border),
+                        ])
+                    })
+                    .when(!active, |d| d.hover(move |s| s.bg(tk.accent).text_color(tk.foreground)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open(&id, cx)))
+                    .children(keyed.then(|| crate::ui::ring_2(ui, ui.radius(1.4), 0.)))
+                    .child(agent_mark(
+                        w.config.orchestrator.agent,
+                        ui.r(1.),
+                        if active { tk.foreground } else { tk.muted_foreground },
+                    ))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(crate::thai::breakable(&w.config.name).into_owned()),
+                    )
+            })
+            .collect::<Vec<_>>();
         let settings_active = matches!(self.route, Route::Settings(_));
         div()
             .flex()
@@ -343,7 +356,7 @@ impl Shell {
             .border_r_1()
             .border_color(tk.border)
             .bg(tk.surface)
-            .child(self.logo(ui, &*cx))
+            .child(self.logo(ui, window, cx))
             .child(
                 div().px(ui.r(0.75)).pb(ui.r(0.75) + ui.strut(0.6)).child(
                     Button::new("new-workspace", ui)
@@ -608,7 +621,7 @@ impl Render for Shell {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .when(!settings, |d| d.child(self.sidebar(&ui, cx)))
+                    .when(!settings, |d| d.child(self.sidebar(&ui, window, cx)))
                     .child(page),
             )
             .children(workspace.iter().flat_map(|page| page.read(cx).overlays()))

@@ -344,7 +344,7 @@ The Settings button at the bottom of the sidebar opens a page of its own (`/sett
 
 The other tabs are stored in the browser.
 
-The desktop app has the same four tabs. It keeps their choices, which the page keeps in the browser, in `prefs.json` in its data folder (see Data), and its own words say "saved on this computer" where the page says "in this browser" or "on the server". A control's `title`, the note the page's browser shows when the pointer rests on it, is a small popover in the app.
+The desktop app has the same four tabs. It keeps their choices, which the page keeps in the browser, in `prefs.json` in its data folder (see Data), and its own words say "saved on this computer" where the page says "in this browser" or "on the server". A control's `title`, the note the page's browser shows when the pointer rests on it, is a small popover in the app. Tab reaches the buttons, selects, pills, form cards and the sidebar and settings links, with a ring on the one that has focus; the arrow keys move within a group of pills and down a select's list, Enter takes the item the list is on, and Escape closes the list or a dialog.
 
 All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.ts` picks one. To add a language, copy `locales/en.ts` and translate it, then in `i18n.ts` add its code to `LOCALES`, a name to `LOCALE_NAMES`, a tag to `LOCALE_TAGS`, and the dictionary to `messages`. Each dictionary is typed by the keys of `th.ts`: the type check fails until every key is translated. The server stores system notices as keys, so old history shows in whatever language is selected.
 

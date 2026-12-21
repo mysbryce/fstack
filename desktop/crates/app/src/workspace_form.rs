@@ -834,8 +834,21 @@ impl Render for WorkspaceForm {
                     Some(ui.t("form.instructionsHint")),
                     TextArea::new(ui, "ws-instructions", &self.instructions),
                 ))
-                .child(limit_fields(ui, &self.limits, self.config.review, on_change.clone()))
-                .child(permission_choice(ui, self.config.permission, on_change.clone()))
+                .child(limit_fields(
+                    ui,
+                    &self.limits,
+                    self.config.review,
+                    on_change.clone(),
+                    window,
+                    cx,
+                ))
+                .child(permission_choice(
+                    ui,
+                    self.config.permission,
+                    on_change.clone(),
+                    window,
+                    cx,
+                ))
                 .children((self.config.permission == Permission::Edit).then(|| {
                     field(
                         ui,
@@ -852,7 +865,7 @@ impl Render for WorkspaceForm {
             .gap(ui.r(1.25))
             .child(identity)
             .child(div().mt(-ui.r(0.75)).child(hint(ui, ui.t("form.folderHint"))))
-            .child(ai_choice(ui, &defaults, on_change))
+            .child(ai_choice(ui, &defaults, on_change, window, cx))
             .child(
                 div().flex().child(
                     div()
