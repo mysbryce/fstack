@@ -14,6 +14,7 @@ mod measure;
 mod menu;
 mod rail;
 mod review;
+mod select;
 mod shared;
 mod state;
 mod usage;
@@ -33,6 +34,11 @@ use shared::{EditEvent, SharedEdit, SharedEvent, SharedPanel};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc::UnboundedReceiver;
 use usage::{UsageDialog, UsageEvent};
+
+/// The feed's key bindings.
+pub fn init(cx: &mut App) {
+    select::init(cx);
+}
 
 pub use attention::title as window_title;
 pub use composer::{Composer, ComposerEvent};

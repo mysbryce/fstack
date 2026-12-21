@@ -34,6 +34,7 @@ pub fn init(cx: &mut App) {
     fonts::register(cx);
     theme::init(cx);
     tabs::init(cx);
+    workspace::init(cx);
     // A notification needs the app's name to show under, and clicking one brings the window forward.
     cx.set_app_identity("fstack", TITLE);
     cx.on_system_notification_response(|_, cx| {
