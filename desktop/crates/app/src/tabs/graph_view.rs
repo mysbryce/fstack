@@ -3,7 +3,7 @@
 
 use super::file_icon::file_icon;
 use super::graph_layout::{filter_nodes, layout};
-use super::model::{Tab, Tabs};
+use super::model::{Tab, Tabs, TabsEvent};
 use crate::backend::{Env, Failure};
 use crate::fonts;
 use crate::ui::{BtnSize, Button, ScrollY, Size, TextField, Tw, Ui, Variant, icon};
@@ -102,6 +102,12 @@ impl GraphView {
             InputEvent::Change => cx.notify(),
             _ => {}
         });
+        // The page invalidates the graph after a save: lines moved, and a node may have gone stale.
+        let saved = cx.subscribe(&tabs, |this, _, event: &TabsEvent, cx| {
+            if matches!(event, TabsEvent::Saved(ws) if *ws == this.ws) {
+                this.reload(cx);
+            }
+        });
         let mut view = GraphView {
             env,
             ws: ws.to_owned(),
@@ -116,7 +122,7 @@ impl GraphView {
             area: Rc::new(Cell::new(Bounds::default())),
             fit_pending: true,
             drag: None,
-            _subscriptions: vec![subscription],
+            _subscriptions: vec![subscription, saved],
         };
         view.reload(cx);
         view
