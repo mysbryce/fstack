@@ -4,7 +4,7 @@ use super::super::live::looping;
 use super::board::{task_icon, tone};
 use super::eid;
 use super::{Rail, format};
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, ring_shadow};
 use fstack_core::{Board, Health, HealthState, Param, Role, RosterEntry, Session, SessionStatus, TaskStatus};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -220,6 +220,10 @@ impl Rail {
             .bg(tk.background)
             .p(ui.r(0.75))
             .cursor_pointer()
+            // A button on the page: Tab reaches it, Enter and Space click it, and it shows a ring while the keyboard is on it.
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|s| s.shadow(vec![ring_shadow(2., tk.ring)]))
             .when(!selected, |d| {
                 d.hover(move |s| s.border_color(tk.foreground.opacity(0.25)))
             })

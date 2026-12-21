@@ -383,6 +383,29 @@ fn the_tabs_of_the_rail_are_reached_with_tab_and_switch_with_enter_or_space(cx: 
 }
 
 #[gpui_kit::test]
+fn a_session_card_is_reached_with_tab_and_focused_with_enter_and_let_go_with_space(cx: &mut TestAppContext) {
+    let rig = Rig::new(cx, json!([]), repo);
+    rig.show(cx);
+    let mut vcx = VisualTestContext::from_window(*rig.window.deref(), cx);
+    let focus = |rig: &Rig, vcx: &mut VisualTestContext| rig.page.read_with(vcx, |p, _| p.focus().map(str::to_owned));
+    // Tab on, pressing Enter at each stop: the message box and the rail's tabs come first, and a tab that took the press
+    // is put back, so the card is still there to be reached.
+    let mut stops = 0;
+    while focus(&rig, &mut vcx).is_none() {
+        assert!(stops < 16, "no card took the focus");
+        vcx.update(|window, cx| window.focus_next(cx));
+        press(&mut vcx, "enter");
+        if rig.read(&mut vcx, |r| r.tab) != Tab::Team {
+            rig.tab(&mut vcx, Tab::Team);
+        }
+        stops += 1;
+    }
+    assert_eq!(focus(&rig, &mut vcx).as_deref(), Some("orchestrator"));
+    press(&mut vcx, "space");
+    assert_eq!(focus(&rig, &mut vcx), None, "the card is a toggle");
+}
+
+#[gpui_kit::test]
 fn the_keyboard_reaches_a_changed_file_card_opens_its_menu_and_its_diff(cx: &mut TestAppContext) {
     let rig = Rig::new(cx, json!([]), repo);
     std::fs::write(rig.lab.work.join("a.txt"), "one\ntwo\n").unwrap();
