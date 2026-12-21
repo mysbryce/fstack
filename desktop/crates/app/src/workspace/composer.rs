@@ -1638,6 +1638,38 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn an_agy_slash_command_over_the_inline_limit_is_refused_and_the_same_text_without_the_slash_goes(
+        cx: &mut TestAppContext,
+    ) {
+        let rig = Rig::team(cx, json!([]), json!({}));
+        // beta runs on agy, which takes a slash command only inline, on its command line.
+        rig.context(cx, "beta");
+        let long = "x".repeat(24_000);
+        let write = |cx: &mut TestAppContext, text: String| {
+            rig.window
+                .update(cx, |c, window, cx| {
+                    c.input.update(cx, |i, cx| i.set_value(text, window, cx))
+                })
+                .unwrap();
+            cx.run_until_parked();
+        };
+        write(cx, format!("/{long}"));
+        rig.keys(cx, "enter");
+        rig.sent(cx);
+        assert_eq!(rig.error_key(cx).as_deref(), Some("err.slashTooLong"));
+        assert_eq!(rig.text(cx).len(), 24_001, "the text stays to be shortened");
+        let s = rig.lab.settle(&rig.id);
+        assert!(rig.said(&s, "user", LogKind::Message).is_empty(), "{}", show(&s));
+
+        write(cx, long.clone());
+        rig.keys(cx, "enter");
+        rig.sent(cx);
+        assert!(rig.error_key(cx).is_none());
+        let s = rig.lab.settle(&rig.id);
+        assert_eq!(rig.said(&s, "user", LogKind::Message)[0].text, long);
+    }
+
+    #[gpui_kit::test]
     fn a_claude_skill_picked_mid_text_moves_to_the_start_or_goes_in_by_name(cx: &mut TestAppContext) {
         let rig = Rig::new(
             cx,
