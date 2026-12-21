@@ -44,7 +44,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 37] = [
+pub const SCREENS: [&str; 38] = [
     "home",
     "workspace",
     "ws-review",
@@ -83,6 +83,8 @@ pub const SCREENS: [&str; 37] = [
     "update-notes",
     "update-run",
     "update-failed",
+    // The bar over a workspace page that has its tabs open.
+    "update-tabs",
 ];
 
 /// Starts the scroll area `id` (a dialog is `<name>-scroll`, the settings page `settings-main`) `px` down, for a snapshot
@@ -121,6 +123,17 @@ fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
 
 /// A screen by name, in the state a person would see it: with `env` for what it reads.
 pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    if name == "update-tabs" {
+        let shell = tabs::screen("tabs-file-ts", env, window, cx)?
+            .downcast::<Shell>()
+            .ok()?;
+        shell.update(cx, |shell, cx| {
+            shell
+                .update_notice()
+                .update(cx, |notice, cx| notice.script("update-bar", window, cx));
+        });
+        return Some(shell.into());
+    }
     if name.starts_with("tabs-") {
         return tabs::screen(name, env, window, cx);
     }
