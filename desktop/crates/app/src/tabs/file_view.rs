@@ -434,6 +434,18 @@ impl Render for FileView {
                 .into_any_element(),
             _ => div().into_any_element(),
         };
+        // The page's menu opens over the whole scroller. The editor asks for it itself, with the lines it has selected.
+        let in_editor =
+            matches!((&self.data, &self.editor), (Ok(d), Some(_)) if d.binary != Some(true) && d.image != Some(true));
+        let body = div()
+            .size_full()
+            .when(!in_editor, |d| {
+                d.on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, event: &MouseDownEvent, _, cx| this.show_menu(event.position, None, cx)),
+                )
+            })
+            .child(body);
         let menu = self.menu.map(|(at, lines)| {
             let this = cx.entity().downgrade();
             let on_insert = this.clone();
@@ -472,7 +484,34 @@ impl Render for FileView {
 
 #[cfg(test)]
 mod tests {
-    use super::compact;
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{FileView, compact};
+    use crate::tabs::Tabs;
+    use crate::testing::{self, Lab, pump};
+    use gpui_kit::{AppContext as _, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
+    use serde_json::json;
+    use std::ops::Deref;
+
+    /// The page's menu opens over the whole scroller, also where there is no editor: a note about the file, or an image.
+    #[gpui_kit::test]
+    fn a_right_click_on_the_note_of_a_binary_file_opens_the_path_menu(cx: &mut TestAppContext) {
+        let lab = Lab::new(json!([]));
+        std::fs::write(lab.work.join("blob.bin"), [0u8, 1, 2, 0]).unwrap();
+        let ws = lab.create(json!({}));
+        testing::init(cx);
+        let tabs = cx.new(|_| Tabs::new(None));
+        let (env, id) = (lab.env.clone(), ws.id.clone());
+        let window = cx.add_window(|window, cx| FileView::new(env, &id, "blob.bin", None, tabs, window, cx));
+        pump(cx, "the file", |cx| {
+            window.read_with(cx, |v, _| v.data.is_ok()).unwrap()
+        });
+        let mut vcx = VisualTestContext::from_window(*window.deref(), cx);
+        vcx.run_until_parked();
+        assert!(window.read_with(&vcx, |v, _| v.menu.is_none()).unwrap());
+        vcx.simulate_mouse_down(point(px(40.), px(80.)), MouseButton::Right, Modifiers::none());
+        let at = window.read_with(&vcx, |v, _| v.menu).unwrap();
+        assert_eq!(at, Some((point(px(40.), px(80.)), None)));
+    }
 
     /// What `Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })` answers.
     #[test]
