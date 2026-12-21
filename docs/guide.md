@@ -344,6 +344,8 @@ The Settings button at the bottom of the sidebar opens a page of its own (`/sett
 
 The other tabs are stored in the browser.
 
+The desktop app has the same four tabs. It keeps their choices, which the page keeps in the browser, in `prefs.json` in its data folder (see Data), and its own words say "saved on this computer" where the page says "in this browser" or "on the server". A control's `title`, the note the page's browser shows when the pointer rests on it, is a small popover in the app.
+
 All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.ts` picks one. To add a language, copy `locales/en.ts` and translate it, then in `i18n.ts` add its code to `LOCALES`, a name to `LOCALE_NAMES`, a tag to `LOCALE_TAGS`, and the dictionary to `messages`. Each dictionary is typed by the keys of `th.ts`: the type check fails until every key is translated. The server stores system notices as keys, so old history shows in whatever language is selected.
 
 ## Updates
@@ -440,3 +442,5 @@ Each line is a plain command and its arguments: brackets, `*`, `;`, `&`, `|`, `<
 ## Data
 
 Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`, which `.fstack/.gitignore` keeps out of git; the code graph in `.fstack/graph/` goes in. `data/bin/` holds the `fgraph` command that sessions run. `data/providers.json` holds the providers with their API keys, and `data/api-sessions/` the api agent's conversations.
+
+The desktop app keeps the same files, field for field, in its data folder: `%APPDATA%\fstack` on Windows, or the folder that `FSTACK_DATA` names (a clone's `data/`, to carry its workspaces over). Its preferences, which the page keeps in the browser, are `prefs.json` there. Do not run both apps on one data folder at once: neither locks it.

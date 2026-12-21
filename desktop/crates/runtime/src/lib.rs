@@ -627,7 +627,7 @@ fn load(shared: &Arc<Shared>, saved: fstack_core::SavedWorkspace) -> Arc<Ws> {
         if s.status == fstack_core::SessionStatus::Running {
             s.status = fstack_core::SessionStatus::Idle;
             s.started_at = None;
-            rt.note("note.serverStopped", Some(params!("name" => name.as_str())), None);
+            rt.note("note.appStopped", Some(params!("name" => name.as_str())), None);
         }
         // A retry that was running when it stopped has nothing left to retry.
         if let Some(s) = rt.session_mut(&name).filter(|s| s.inbox.is_empty()) {

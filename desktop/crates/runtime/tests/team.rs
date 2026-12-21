@@ -353,7 +353,7 @@ fn a_restart_keeps_what_was_queued_and_ends_what_was_running() {
         "{}",
         common::show(&s)
     );
-    assert_eq!(notes(&s, "note.serverStopped").len(), 1);
+    assert_eq!(notes(&s, "note.appStopped").len(), 1);
     assert_eq!(s.workspace.id, ws.id);
     // The queue is taken up with the next message, and both go in one turn.
     lab.rt().send(&ws.id, "orchestrator", "third", None, false).unwrap();
