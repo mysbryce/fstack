@@ -275,6 +275,7 @@ pub fn run() {
             window.observe_window_appearance(|_, cx| cx.refresh_windows()).detach();
             let shell = cx.new(|cx| Shell::new(env, Route::Home, window, cx));
             shell.update(cx, |shell, cx| shell.watch_updates(window, cx));
+            Shell::ask_before_closing(&shell, window, cx);
             shell
         })
         .detach_and_log_err(cx);

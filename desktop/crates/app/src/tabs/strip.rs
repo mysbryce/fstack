@@ -95,7 +95,7 @@ impl TabStrip {
                     Dialog::new(ui, "tab-confirm", dismiss)
                         .child(dialog_header(
                             ui,
-                            ui.t("tabs.close"),
+                            ui.tp("tabs.close", &[("name", name.as_str().into())]),
                             ui.tp("tabs.unsavedClose", &[("name", name.as_str().into())]),
                             None,
                         ))
@@ -116,7 +116,7 @@ impl TabStrip {
                                     Button::new("tab-confirm-close", ui)
                                         .pill()
                                         .on_click(cx.listener(move |this, _, _, cx| this.close_now(&tab, cx)))
-                                        .child(ui.t("tabs.close")),
+                                        .child(ui.t("tabs.closeAnyway")),
                                 ),
                         ),
                 ),

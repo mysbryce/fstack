@@ -4,7 +4,9 @@ use crate::backend::{self, Env};
 use crate::fields::Models;
 use crate::settings::{Settings, Tab};
 use crate::tabs::{Mount, Tab as PageTab, Tabs, TabsEvent};
-use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
+use crate::ui::{
+    BtnSize, Button, Dialog, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
+};
 use crate::update::UpdateNotice;
 use crate::workspace::{Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
@@ -36,6 +38,8 @@ pub struct Shell {
     chrome: (String, usize),
     /// The bar that says a newer release is out, over every page.
     update: Entity<UpdateNotice>,
+    /// While the window is asked to close with edits not saved: what holds the focus of the question that stops it.
+    leaving: Option<FocusHandle>,
 }
 
 /// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
@@ -95,7 +99,74 @@ impl Shell {
             mounted: None,
             chrome: Default::default(),
             update,
+            leaving: None,
         }
+    }
+
+    /// `beforeunload` of tabs.ts: closing the window with edits not saved asks first. True when the window may close now.
+    pub fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.tabs.read(cx).has_drafts() {
+            return true;
+        }
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.leaving = Some(focus);
+        cx.notify();
+        false
+    }
+
+    /// Has the window ask `shell` before it closes, as the browser does for a page with edits not saved.
+    pub fn ask_before_closing(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
+        let shell = shell.downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            shell
+                .update(cx, |shell, cx| shell.may_close(window, cx))
+                .unwrap_or(true)
+        });
+    }
+
+    /// The question over the page: lose the edits and close, or go back to them. Escape goes back.
+    fn leave_dialog(&self, ui: &Ui, focus: &FocusHandle, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.entity();
+        let stay = move |_: &mut Window, cx: &mut App| {
+            this.update(cx, |this, cx| {
+                this.leaving = None;
+                cx.notify();
+            })
+        };
+        div()
+            .track_focus(focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    this.leaving = None;
+                    cx.notify();
+                }
+            }))
+            .child(
+                Dialog::new(ui, "leave", stay)
+                    .child(dialog_header(ui, ui.t("tabs.quit"), ui.t("tabs.unsavedQuit"), None))
+                    .child(
+                        dialog_footer(ui)
+                            .justify_end()
+                            .child(
+                                Button::new("leave-stay", ui)
+                                    .variant(Variant::Outline)
+                                    .pill()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.leaving = None;
+                                        cx.notify();
+                                    }))
+                                    .child(ui.t("common.cancel")),
+                            )
+                            .child(
+                                Button::new("leave-go", ui)
+                                    .pill()
+                                    // Closing the window asks again; removing it does not.
+                                    .on_click(|_, window, _| window.remove_window())
+                                    .child(ui.t("tabs.closeAnyway")),
+                            ),
+                    ),
+            )
     }
 
     pub fn tabs(&self) -> Entity<Tabs> {
@@ -530,6 +601,7 @@ impl Render for Shell {
             .children(workspace.iter().flat_map(|page| page.read(cx).overlays()))
             .children(self.update.read(cx).overlays())
             .children(self.form.clone())
+            .children(self.leaving.as_ref().map(|focus| self.leave_dialog(&ui, focus, cx)))
     }
 }
 
@@ -538,10 +610,11 @@ mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
     use super::{AgentKind, Env, PageTab, Route, Shell, Tab, Ui, backend};
     use crate::prefs::{self, Prefs};
-    use crate::tabs::BodyEvent;
+    use crate::tabs::{BodyEvent, Draft};
     use crate::workspace::RailEvent;
     use fstack_core::Locale;
-    use gpui_kit::{AppContext as _, TestAppContext, WindowHandle};
+    use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext, WindowHandle};
+    use std::ops::Deref;
 
     /// A shell over an empty data folder, with a real folder to make workspaces in.
     struct Rig {
@@ -762,6 +835,46 @@ mod tests {
         rig.window
             .read_with(cx, |shell, _| assert_eq!(shell.route, Route::Home))
             .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn closing_the_window_with_edits_not_saved_asks_first(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Home);
+        let shell = rig.window.root(cx).unwrap();
+        rig.window
+            .update(cx, |_, window, cx| Shell::ask_before_closing(&shell, window, cx))
+            .unwrap();
+        let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
+        assert!(window.simulate_close(), "with nothing to lose the window closes");
+
+        let file = PageTab::file("w", "a.ts");
+        let draft = Draft {
+            text: "x".into(),
+            mtime: 1.,
+        };
+        let tabs = shell.read_with(cx, |shell, _| shell.tabs());
+        tabs.update(cx, |t, cx| t.set_draft(&file, Some(draft), cx));
+        let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
+        assert!(!window.simulate_close(), "edits not saved stop the close");
+        assert!(
+            shell.read_with(cx, |shell, _| shell.leaving.is_some()),
+            "and the question is up"
+        );
+        // The question draws, and Escape goes back to the edits.
+        cx.update_window(rig.window.into(), |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
+        window.simulate_keystrokes("escape");
+        assert!(shell.read_with(cx, |shell, _| shell.leaving.is_none()));
+        assert!(tabs.read_with(cx, |t, _| t.has_drafts()), "going back loses nothing");
+
+        // Saved or dropped, the edits no longer stop it.
+        tabs.update(cx, |t, cx| t.set_draft(&file, None, cx));
+        let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
+        assert!(window.simulate_close());
     }
 
     #[gpui_kit::test]
