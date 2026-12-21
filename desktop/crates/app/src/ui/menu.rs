@@ -278,12 +278,13 @@ mod tests {
     use crate::testing;
     use crate::ui::{ContextMenu, MenuRow, Ui};
     use gpui_kit::{
-        App, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
-        Styled as _, TestAppContext, VisualTestContext, Window, WindowHandle, div, point, px,
+        App, Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers, ParentElement as _, Render,
+        SharedString, Styled as _, TestAppContext, VisualTestContext, Window, WindowHandle, div, point, px,
     };
     use std::cell::RefCell;
     use std::ops::Deref;
     use std::rc::Rc;
+    use std::time::Duration;
 
     #[test]
     fn the_light_walks_over_rows_and_stops_at_the_ends() {
@@ -304,6 +305,8 @@ mod tests {
     #[derive(Clone, Copy, PartialEq)]
     enum Kind {
         Context,
+        /// A context menu with a label, which has a note of the whole text.
+        Labelled,
         Dropdown,
     }
 
@@ -345,6 +348,12 @@ mod tests {
                     .separator()
                     .item(MenuRow::new("check", "B", said(2)))
                     .item(MenuRow::new("check", "C", said(3))),
+                ),
+                Kind::Labelled => root.child(
+                    ContextMenu::new(&ui, "t", point(px(20.), px(20.)), move |window, cx| close(window, cx))
+                        .label("src/long/path.ts")
+                        .label_tip("src/long/path.ts")
+                        .item(MenuRow::new("check", "A", said(0))),
                 ),
                 Kind::Dropdown => {
                     let items = (0..3)
@@ -432,6 +441,17 @@ mod tests {
         let mut vcx = open(cx, window);
         vcx.simulate_keystrokes("down down down down home enter");
         assert_eq!(*chosen.borrow(), [2, 3, 0]);
+    }
+
+    #[gpui_kit::test]
+    fn the_label_of_a_context_menu_shows_its_whole_text_in_a_note(cx: &mut TestAppContext) {
+        let (window, _) = rig(cx, Kind::Labelled, 0.);
+        let mut vcx = open(cx, window);
+        let label = vcx.debug_bounds("t-label").expect("the label is drawn");
+        vcx.simulate_mouse_move(label.center(), None, Modifiers::none());
+        vcx.executor().advance_clock(Duration::from_millis(600));
+        vcx.run_until_parked();
+        assert!(vcx.debug_bounds("tip:src/long/path.ts").is_some());
     }
 
     #[gpui_kit::test]

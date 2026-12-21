@@ -46,6 +46,7 @@ pub fn path_menu(
         } else {
             path.to_owned()
         })
+        .label_tip(path.to_owned())
         .item(MenuRow::new("message-square-plus", ui.t("path.insert"), {
             let (insert, text) = (insert.clone(), prompt_path(path, dir));
             move |window, cx| insert(text.clone(), window, cx)

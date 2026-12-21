@@ -1,7 +1,7 @@
 //! `components/ui/context-menu.tsx`: the menu a right-click opens, at the pointer.
 
 use super::menu::{Choose, Nav, on_keys};
-use super::{Size, Tw, Ui, icon};
+use super::{Size, Tip, Tw, Ui, icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
@@ -58,6 +58,7 @@ pub struct ContextMenu {
     id: SharedString,
     at: Point<Pixels>,
     label: Option<SharedString>,
+    label_tip: Option<SharedString>,
     items: Vec<MenuRow>,
     on_close: Action,
 }
@@ -74,6 +75,7 @@ impl ContextMenu {
             id: id.into(),
             at,
             label: None,
+            label_tip: None,
             items: Vec::new(),
             on_close: Rc::new(on_close),
         }
@@ -82,6 +84,12 @@ impl ContextMenu {
     /// `ContextMenuLabel`: `truncate px-2 py-1 font-mono text-[0.6875rem] text-muted-foreground`.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// The `title` of the label: the whole text, where the label is cut short.
+    pub fn label_tip(mut self, tip: impl Into<SharedString>) -> Self {
+        self.label_tip = Some(tip.into());
         self
     }
 
@@ -116,6 +124,7 @@ impl RenderOnce for ContextMenu {
         let close = self.on_close.clone();
         let close_right = self.on_close.clone();
         let id = self.id;
+        let label_tip = self.label_tip;
         let nav = window.use_keyed_state(SharedString::from(format!("{id}-nav")), cx, |window, cx| {
             Nav::new(None, window, cx)
         });
@@ -198,6 +207,12 @@ impl RenderOnce for ContextMenu {
             .when_some(self.label, |m, label| {
                 m.child(
                     div()
+                        .id(SharedString::from(format!("{id}-label")))
+                        .debug_selector({
+                            let id = id.clone();
+                            move || format!("{id}-label")
+                        })
+                        .when_some(label_tip, |d, tip| d.tip(tip))
                         .px(ui.r(0.5))
                         .py(ui.r(0.25))
                         .mono(ui, Size::Rem(0.6875))
