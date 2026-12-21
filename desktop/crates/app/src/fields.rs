@@ -326,6 +326,8 @@ pub fn limit_fields(
                     div()
                         .flex()
                         .flex_col()
+                        .flex_1()
+                        .min_w_0()
                         .gap(ui.r(0.125))
                         .child(div().text(ui, Size::Sm).medium().child(ui.t("form.review")))
                         .child(
