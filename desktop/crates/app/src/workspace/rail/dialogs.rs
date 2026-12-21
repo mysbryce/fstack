@@ -9,7 +9,6 @@ use crate::ui::{
     BtnSize, Button, Dialog, ScrollY, Size, TextField, Tw, Ui, Variant, autofocus, dialog_footer, dialog_header, icon,
     on_answer,
 };
-use crate::workspace::markdown::code::HScroll;
 use fstack_core::{GitBranch, GitOverview, Param};
 use fstack_folder::git::Shown;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -633,16 +632,11 @@ impl Render for ShowDialog {
                     });
                 div()
                     .child(
-                        HScroll::new(
-                            &ui,
-                            "rail-show-x",
-                            div()
-                                .py(ui.r(0.5))
-                                .mono(&ui, Size::Rem(0.6875))
-                                .line_height(relative(1.625))
-                                .children(rows),
-                        )
-                        .min_full(),
+                        div()
+                            .py(ui.r(0.5))
+                            .mono(&ui, Size::Rem(0.6875))
+                            .line_height(relative(1.625))
+                            .children(rows),
                     )
                     .when(shown.truncated, |d| {
                         d.child(
@@ -701,7 +695,7 @@ impl Render for ShowDialog {
                     .border_1()
                     .border_color(tk.border)
                     .bg(tk.background)
-                    .child(ScrollY::new(&ui, "rail-show-patch", body)),
+                    .child(ScrollY::new(&ui, "rail-show-patch", body).both()),
             )
     }
 }
