@@ -377,7 +377,7 @@ impl Composer {
         self.input.update(cx, |input, cx| input.focus(window, cx));
     }
 
-    fn text(&self, cx: &App) -> String {
+    pub(super) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().to_string()
     }
 
