@@ -1,52 +1,29 @@
-//! The tab strip and the view of the tab on show, as one column: what the snapshot tool photographs against the page's
-//! `main`, and the arrangement the workspace page puts its own content in.
+//! The screens of the tabs: the workspace page of the code project with its tab strip, and a file or the code graph on show,
+//! in the state a person leaves it after typing, a save that was refused or a right-click.
 
-use super::model::{Tab, Tabs};
-use super::{TabBody, TabStrip};
+use super::TabBody;
+use super::model::Tab;
 use crate::backend::{self, Env};
-use crate::theme::Tokens;
+use crate::shell::{Route, Shell};
 use gpui_kit::*;
 
 /// The workspace the screens open: the code project of `fixtures/code`, which the parity tool adds as a third workspace.
 pub const CODE_WORKSPACE: &str = "33333333-0000-4000-8000-000000000003";
 
-struct Column {
-    strip: Entity<TabStrip>,
-    body: Entity<TabBody>,
-}
-
-impl Render for Column {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // What the shell does for the pages it holds; this column stands in for one.
-        let prefs = crate::prefs::get(cx).clone();
-        crate::theme::apply(prefs.theme, window, cx);
-        window.set_rem_size(px(prefs.text_size.px()));
-        let tk = *cx.global::<Tokens>();
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(tk.background)
-            .text_color(tk.foreground)
-            .child(self.strip.clone())
-            .child(div().relative().flex_1().min_h_0().child(self.body.clone()))
-    }
-}
-
 /// A screen of the tabs by name; none when the data has no code workspace.
 pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let workspace = backend::workspaces(&env).into_iter().find(|w| w.id == CODE_WORKSPACE)?;
     let ws = workspace.id.as_str();
-    let tabs = cx.new(|_| Tabs::new(None));
+    let shell = cx.new(|cx| Shell::new(env.clone(), Route::Workspace(ws.to_owned()), window, cx));
     let on_show = match name {
         "tabs-file-rs-edited" => Tab::file(ws, "src/lib.rs"),
         "tabs-conflict" => Tab::file(ws, "tsconfig.json"),
         "tabs-graph" | "tabs-graph-node" => Tab::graph(ws),
         _ => Tab::file(ws, "web/cart.ts"),
     };
+    let tabs = shell.read(cx).tabs();
     tabs.update(cx, |tabs, cx| {
         for tab in [
-            Tab::workspace(ws),
             Tab::file(ws, "web/cart.ts"),
             Tab::file(ws, "src/lib.rs"),
             Tab::graph(ws),
@@ -55,18 +32,17 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         }
         tabs.go(on_show, None, cx);
     });
-    let strip = cx.new(|cx| TabStrip::new(env.clone(), tabs.clone(), cx));
-    let body = cx.new(|cx| TabBody::new(env.clone(), tabs, cx));
     let name = name.to_owned();
-    // The views the body builds exist after its first frame, and what a person does on them comes in steps, each after the
+    // The views of the tab on show exist after the first frame, and what a person does on them comes in steps, each after the
     // events of the last have been handled.
-    let (acting, cwd, handle) = (body.clone(), workspace.config.cwd.clone(), window.window_handle());
+    let (watched, cwd, handle) = (shell.clone(), workspace.config.cwd.clone(), window.window_handle());
     cx.spawn(async move |cx| {
         let mut step = 0;
         for _ in 0..200 {
             let acted = cx.update_window(handle, |_, window, cx| {
-                let ready = acting.read(cx).file_view().is_some() || acting.read(cx).graph_view().is_some();
-                ready.then(|| act(&name, step, &env, &cwd, &acting, window, cx))
+                let body = watched.read(cx).body(cx)?;
+                let ready = body.read(cx).file_view().is_some() || body.read(cx).graph_view().is_some();
+                ready.then(|| act(&name, step, &env, &cwd, &body, window, cx))
             });
             match acted {
                 Ok(Some(false)) => step += 1,
@@ -79,7 +55,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         }
     })
     .detach();
-    Some(cx.new(|_| Column { strip, body }).into())
+    Some(shell.into())
 }
 
 /// What a person did on the screen after it came up: typed, selected, pressed Save or opened a menu. Each call is one step;
@@ -136,8 +112,7 @@ fn act(name: &str, step: u32, env: &Env, cwd: &str, body: &Entity<TabBody>, wind
                 e.scroll_to_line(1, window, cx);
             });
             let lines = editor.read(cx).selected_lines(cx);
-            // [500, 760] of the page's window, less the 240px sidebar at the left of its middle column.
-            file.update(cx, |f, cx| f.show_menu(point(px(260.), px(760.)), lines, cx));
+            file.update(cx, |f, cx| f.show_menu(point(px(500.), px(760.)), lines, cx));
             true
         }
         ("tabs-graph" | "tabs-graph-node", _, _, Some(graph)) => {

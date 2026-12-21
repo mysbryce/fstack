@@ -9,9 +9,9 @@ pub mod prefs;
 mod providers;
 mod settings;
 mod shell;
+pub mod tabs;
 #[cfg(test)]
 mod testing;
-pub mod tabs;
 pub mod thai;
 pub mod theme;
 mod ui;

@@ -71,12 +71,11 @@ const typed = (text: string, steps: Step[] = []): Step[] => [
   ...steps,
 ];
 /**
- * The tab strip is Phase 10's and the rail Phase 9's: until the app mounts them, the page side hides them (the rail but
- * for the shared context at its foot), so that what is compared is the feed, the composer and the header.
+ * The rail is Phase 9's: until the app mounts it, the page side hides it (but for the shared context at its foot), so that
+ * what is compared is the strip, the feed, the composer and the header.
  */
 const WITHOUT_OTHER_PHASES: Step = {
-  eval: `document.querySelector('main > nav')?.remove();
-    const rail = document.querySelector('aside');
+  eval: `const rail = document.querySelector('aside');
     rail?.querySelectorAll(':scope > :not(section[aria-labelledby="shared-title"])').forEach((e) => (e.style.display = 'none'));
     if (rail) rail.style.justifyContent = 'flex-end';
     // The reply's grid has no min-w-0, so a Thai paragraph (headless Chrome has no Thai dictionary and breaks it only at
@@ -197,7 +196,7 @@ export const SCENARIOS: Scenario[] = [
   { name: "provider-delete", screen: "provider-delete", appOnly: true, page: () => settings("providers") },
 ];
 
-/** The code project's workspace, in the tab-strip scenarios: the page's `main` is photographed, and the app is the same size. */
+/** The code project's workspace, in the tab scenarios: the whole page, with the tabs open as the app opens them. */
 const CODE_URL = (search: string) => `/w/${CODE_ID}${search}`;
 const OPEN_TABS = [
   { ws: CODE_ID },
@@ -219,8 +218,7 @@ const tab = (
   page: (t) => ({
     url: CODE_URL(search),
     tabs: OPEN_TABS,
-    clip: "main:has(> nav)",
-    steps: typeof steps === "function" ? steps(t) : steps,
+    steps: [WITHOUT_OTHER_PHASES, ...(typeof steps === "function" ? steps(t) : steps)],
   }),
 });
 /** The open file's editor: the workspace page's own message box is a textarea too, under the file's view. */
