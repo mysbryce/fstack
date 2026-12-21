@@ -678,6 +678,27 @@ mod tests {
     }
 
     #[test]
+    fn claudes_heartbeats_are_no_events_so_they_do_not_count_as_output_for_the_hang_watch() {
+        let out = collect(
+            AgentKind::Claude,
+            &[
+                json!({ "type": "tool_progress", "tool_use_id": "t1", "tool_name": "Bash", "elapsed_time_seconds": 3 }),
+                json!({ "type": "system", "subtype": "status", "status": "requesting" }),
+            ],
+        );
+        assert_eq!(
+            (
+                out.text.as_str(),
+                out.thinking.as_str(),
+                out.activity.len(),
+                out.usage.len()
+            ),
+            ("", "", 0, 0)
+        );
+        assert_eq!(out.done, None);
+    }
+
+    #[test]
     fn codex_reasoning_items_become_thinking_and_usage_is_read_from_turn_completed() {
         let out = collect(
             AgentKind::Codex,
