@@ -14,6 +14,7 @@ export type Step =
   | { clickText: string }
   | { fill: [selector: string, value: string] }
   | { hover: string }
+  | { hoverText: string }
   | { key: "Tab" | "Enter" | "Escape"; shift?: boolean }
   | { type: string }
   | { rightClick: [x: number, y: number] }
@@ -121,19 +122,25 @@ const HELPERS = `
   window.__center = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 `;
 
-async function mouse(browser: Browser, expression: string, click: boolean) {
+async function mouse(browser: Browser, expression: string, click: boolean): Promise<[number, number]> {
   await browser.eval(`${expression}.scrollIntoView({ block: 'nearest' })`);
   const [x, y] = await browser.eval<[number, number]>(`__center(${expression})`);
   await browser.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-  if (!click) return;
-  await browser.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-  await browser.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+  if (click) {
+    await browser.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+    await browser.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+  }
+  return [x, y];
 }
+
+/** Where a `hover` step put the pointer: the app is told the same point. */
+let pointer: [number, number] | undefined;
 
 async function run(browser: Browser, step: Step) {
   if ("click" in step) await mouse(browser, `__find(${JSON.stringify(step.click)})`, true);
   else if ("clickText" in step) await mouse(browser, `__text(${JSON.stringify(step.clickText)})`, true);
-  else if ("hover" in step) await mouse(browser, `__find(${JSON.stringify(step.hover)})`, false);
+  else if ("hover" in step) pointer = await mouse(browser, `__find(${JSON.stringify(step.hover)})`, false);
+  else if ("hoverText" in step) pointer = await mouse(browser, `__text(${JSON.stringify(step.hoverText)})`, false);
   else if ("fill" in step)
     await browser.eval(`__set(__find(${JSON.stringify(step.fill[0])}), ${JSON.stringify(step.fill[1])})`);
   else if ("key" in step) {
@@ -203,7 +210,7 @@ export async function shoot(
   look: Look,
   size: [number, number],
   out: string,
-): Promise<[width: number, height: number]> {
+): Promise<{ size: [width: number, height: number]; pointer?: [x: number, y: number] }> {
   await browser.send("Emulation.setDeviceMetricsOverride", {
     width: size[0],
     height: size[1],
@@ -219,6 +226,7 @@ export async function shoot(
       Object.defineProperty(Notification, 'permission', { get: () => 'default' });
       ${side.release ? release(side.release) : ""}`,
   });
+  pointer = undefined;
   await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}${side.url}` });
   await browser.eval(`new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r)))`);
   await browser.eval(HELPERS);
@@ -238,5 +246,5 @@ export async function shoot(
   });
   writeFileSync(out, Buffer.from(shot.data, "base64"));
   await browser.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
-  return box ? [Math.round(box.width), Math.round(box.height)] : size;
+  return { size: box ? [Math.round(box.width), Math.round(box.height)] : size, pointer };
 }

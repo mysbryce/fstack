@@ -2,7 +2,9 @@
 // each look. Later phases add their screens to SCENARIOS.
 //
 //   bun desktop/tools/parity/main.ts [--out dir] [--only name,name] [--looks dark:th,light:en] [--size 1280x800]
-//                                    [--port 4400] [--cdp-port 4400+4933] [--page-only]
+//                                    [--port 4400] [--cdp-port 4400+4933] [--page-only] [--snapshot exe]
+//
+// A look is `theme:locale`, or `theme:locale:size` with the text size (s, m, l or xl) the page and the app are set to.
 //
 // The page is this worktree's Bun server (port 4400, or `--port`), over the synthetic fixtures (`desktop/fixtures/data`),
 // driven in Playwright's headless Chrome (debugging port 4400 + 4933, or `--cdp-port`). The app is the snapshot tool at the
@@ -19,13 +21,15 @@ import { type Look, type PageSide, ROOT, type Release, type Step, shoot, startSe
 import { fillGraph } from "./graph.ts";
 import { makeRepo, patchWorkspace } from "./rail.ts";
 
-const SNAPSHOT = path.join(
-  ROOT,
-  "desktop",
-  "target",
-  "debug",
-  process.platform === "win32" ? "snapshot.exe" : "snapshot",
-);
+/** `--snapshot <exe>` runs another build of the tool, so a rebuild does not wait for a long run to end. */
+const SNAPSHOT =
+  argument("snapshot") ??
+  path.join(ROOT, "desktop", "target", "debug", process.platform === "win32" ? "snapshot.exe" : "snapshot");
+function argument(name: string): string | undefined {
+  const at = process.argv.indexOf(`--${name}`);
+  return at < 0 ? undefined : process.argv[at + 1];
+}
+
 const FIXTURES = path.join(ROOT, "desktop", "fixtures", "data");
 /** A small project (TypeScript, Rust and a code graph) that the "code" data set opens as a third workspace. */
 const CODE = path.join(ROOT, "desktop", "fixtures", "code");
@@ -57,6 +61,10 @@ type Scenario = {
   scroll?: Scroll;
   /** The page cannot be photographed (it asks with a browser dialog): only the app is rendered. */
   appOnly?: boolean;
+  /** Selects the app starts open, by id: the page's steps open its own. */
+  open?: string[];
+  /** Keys the app presses after it draws: the page's steps press its own. A `hover` step's point goes to the app too. */
+  keys?: string[];
 };
 
 /** Where a scroll area is, on the page (a selector) and in the app (an id), and how far down it starts. */
@@ -312,6 +320,77 @@ export const SCENARIOS: Scenario[] = [
     page: (t) => settings("providers", [{ click: `button[title="${t("prov.edit")}"]` }]),
   },
   { name: "provider-delete", screen: "provider-delete", appOnly: true, page: () => settings("providers") },
+  // A select's list: the page's Radix list is set over the chosen item, the app's must be too. Radix opens on a press of the
+  // mouse, so these click for real. The form's first select is the main AI's model, its second the effort.
+  {
+    name: "select-model",
+    screen: "form-edit",
+    open: ["orch-model"],
+    page: (t) => ({
+      url: `/w/${NEWEST}`,
+      steps: [{ clickText: t("ws.settings") }, { click: "[role=dialog] [role=combobox]" }, { wait: 200 }],
+    }),
+  },
+  {
+    name: "select-effort",
+    screen: "form-edit",
+    open: ["orch-effort"],
+    page: (t) => ({
+      url: `/w/${NEWEST}`,
+      steps: [
+        { clickText: t("ws.settings") },
+        { eval: `document.querySelectorAll('[role=dialog] [role=combobox]')[1].setAttribute('data-pick', '1')` },
+        { click: "[data-pick]" },
+        { wait: 200 },
+      ],
+    }),
+  },
+  // Hover and focus states: the pointer rests on one control, or Tab has reached it. The app is told the same point.
+  { name: "hover-sidebar", screen: "home", page: () => ({ url: "/", steps: [{ hover: "nav ul li:nth-child(3) a" }] }) },
+  { name: "hover-new", screen: "home", page: () => ({ url: "/", steps: [{ hover: "nav button" }] }) },
+  {
+    name: "hover-pill",
+    screen: "settings-general",
+    page: () => settings("general", [{ hover: "label:has(input[value=th])" }]),
+  },
+  {
+    name: "hover-create",
+    screen: "form-new",
+    page: (t) => ({ url: "/", steps: [{ clickText: t("nav.new") }, { hoverText: t("form.create") }] }),
+  },
+  {
+    name: "hover-close",
+    screen: "form-new",
+    page: (t) => ({ url: "/", steps: [{ clickText: t("nav.new") }, { hover: "[data-slot=dialog-close]" }] }),
+  },
+  {
+    name: "hover-select",
+    screen: "form-edit",
+    page: (t) => ({
+      url: `/w/${NEWEST}`,
+      steps: [{ clickText: t("ws.settings") }, { hover: "[role=dialog] [role=combobox]" }],
+    }),
+  },
+  {
+    name: "focus-back",
+    screen: "settings-general",
+    keys: ["tab"],
+    page: () => settings("general", [{ key: "Tab" }]),
+  },
+  {
+    name: "focus-pill",
+    screen: "settings-appearance",
+    keys: ["tab", "tab", "tab", "tab", "tab", "tab"],
+    page: () =>
+      settings("appearance", [
+        { key: "Tab" },
+        { key: "Tab" },
+        { key: "Tab" },
+        { key: "Tab" },
+        { key: "Tab" },
+        { key: "Tab" },
+      ]),
+  },
 ];
 
 /** The code project's workspace, in the tab scenarios: the whole page, with the tabs open as the app opens them. */
@@ -409,11 +488,6 @@ export const TAB_SCENARIOS: Scenario[] = [
 ];
 SCENARIOS.push(...TAB_SCENARIOS);
 
-function argument(name: string): string | undefined {
-  const at = process.argv.indexOf(`--${name}`);
-  return at < 0 ? undefined : process.argv[at + 1];
-}
-
 const PORT = Number(argument("port") ?? 4400);
 // A run on its own `--port` gets a debugging port of its own too.
 const CDP_PORT = Number(argument("cdp-port") ?? PORT + 4933);
@@ -422,8 +496,8 @@ const only = argument("only")?.split(",");
 /** Only the page's side, to look at it. */
 const pageOnly = process.argv.includes("--page-only");
 const looks: Look[] = (argument("looks") ?? "light:en,light:th,dark:en,dark:th").split(",").map((l) => {
-  const [theme, locale] = l.split(":");
-  return { theme, locale } as Look;
+  const [theme, locale, textSize] = l.split(":");
+  return { theme, locale, textSize } as Look;
 });
 const size = (argument("size") ?? "1280x800").split("x").map(Number) as [number, number];
 
@@ -480,12 +554,13 @@ try {
       for (const look of looks) {
         const text: Text = (key) => (look.locale === "th" ? th : en)[key];
         for (const s of wanted) {
-          const stem = `${s.name}.${look.theme}.${look.locale}`;
+          const stem = `${s.name}.${look.theme}.${look.locale}${look.textSize ? `.${look.textSize}` : ""}`;
           const page = path.join(out, "parts", `${stem}.page.png`);
           const app = path.join(out, "parts", `${stem}.app.png`);
-          const seen = s.appOnly
+          const shot = s.appOnly
             ? undefined
             : await shoot(browser, PORT, s.page(text), look, s.viewport ?? s.size ?? size, page);
+          const seen = shot?.size;
           if (pageOnly) {
             rows.push(`${stem.padEnd(40)} ${seen?.join("x")}`);
             continue;
@@ -497,6 +572,7 @@ try {
             look.theme,
             "--locale",
             look.locale,
+            ...(look.textSize ? ["--text-size", look.textSize] : []),
             "--size",
             (seen ?? s.size ?? size).join("x"),
             "--data",
@@ -504,6 +580,9 @@ try {
             "--home",
             path.join(scratch, "home"),
             ...(s.scroll ? ["--scroll", `${s.scroll.id}=${s.scroll.px}`] : []),
+            ...(s.open ?? []).flatMap((id) => ["--open", id]),
+            ...(s.keys ? ["--keys", s.keys.join(",")] : []),
+            ...(shot?.pointer ? ["--hover", shot.pointer.join(",")] : []),
           ]);
           const result = s.appOnly ? "app only" : snapshot(["compare", page, app, path.join(out, `${stem}.png`)]);
           rows.push(`${stem.padEnd(40)} ${result}`);
