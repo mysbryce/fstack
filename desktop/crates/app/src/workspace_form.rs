@@ -184,6 +184,13 @@ impl WorkspaceForm {
             SharedString::from(fstack_core::translate(prefs::get(cx).locale, "form.modelPh", None)),
             &config.model,
         );
+        // A model typed by hand is the row's model, as the page's `onChange` makes it.
+        cx.subscribe(&model, |this, state, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.model_typed(&state, cx);
+            }
+        })
+        .detach();
         AgentRow {
             config,
             typing: false,
@@ -220,6 +227,20 @@ impl WorkspaceForm {
                 cx,
             ),
             shared: entry.shared,
+        }
+    }
+
+    /// Takes what was typed in a row's model box as that row's model.
+    fn model_typed(&mut self, state: &Entity<InputState>, cx: &mut Context<Self>) {
+        let text = state.read(cx).value().to_string();
+        let rows = std::iter::once(&mut self.orchestrator)
+            .chain(self.fallbacks.iter_mut())
+            .chain(self.members.iter_mut().map(|m| &mut m.agent));
+        if let Some(row) = rows.into_iter().find(|r| &r.model == state)
+            && row.config.model != text
+        {
+            row.config.model = text;
+            cx.notify();
         }
     }
 
@@ -929,5 +950,41 @@ impl Render for WorkspaceForm {
             }))
             .child(footer);
         div().absolute().inset_0().child(dialog).children(self.picker.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{Env, WorkspaceForm, prefs};
+    use gpui_kit::TestAppContext;
+
+    #[gpui_kit::test]
+    fn a_model_typed_by_hand_is_the_rows_model(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(prefs::Prefs::default(), None, cx);
+            cx.set_global(crate::fields::Models(fstack_core::Catalog::default()));
+        });
+        let window = cx.add_window(|window, cx| WorkspaceForm::new(env, None, window, cx));
+        // The box is drawn only on the advanced part, once "type my own" is chosen; it must be on screen to take typing.
+        window
+            .update(cx, |form, window, cx| {
+                form.advanced = true;
+                form.orchestrator.typing = true;
+                crate::ui::autofocus(&form.orchestrator.model, window, cx);
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        cx.simulate_input(window.into(), "my-model");
+        cx.run_until_parked();
+        window
+            .read_with(cx, |form, cx| {
+                assert_eq!(form.collect(cx).orchestrator.model, "my-model");
+            })
+            .unwrap();
     }
 }
