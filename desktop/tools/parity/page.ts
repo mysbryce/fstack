@@ -20,6 +20,15 @@ export type Step =
   | { wait: number }
   | { eval: string };
 
+/** What the page is told the newest release is, in place of GitHub's answer: the same release the app's snapshots show. */
+export type Release = {
+  /** The page can update itself, or the reason it cannot. */
+  canUpdate: boolean;
+  reason?: string;
+  /** What a click on Update does: never finish (the steps show), or fail with this message. */
+  apply: "never" | { fails: string };
+};
+
 export type PageSide = {
   /** The route to open, e.g. `/settings/general`. */
   url: string;
@@ -28,6 +37,8 @@ export type PageSide = {
   tabs?: { ws: string; file?: string; graph?: true }[];
   /** Only the box of the first element this selector finds is photographed, in its own size. */
   clip?: string;
+  /** Answers `/api/update` with a release 0.2.0 over this copy's 0.1.0; the real server is never asked to update. */
+  release?: Release;
 };
 
 export type Look = { theme: "light" | "dark"; locale: "en" | "th"; textSize?: "s" | "m" | "l" | "xl" };
@@ -141,6 +152,37 @@ async function run(browser: Browser, step: Step) {
   await Bun.sleep(60);
 }
 
+/**
+ * A `fetch` that answers `/api/update` itself, so the notice shows on a server that points at no releases, and a click on
+ * Update never reaches the server: that one would run git. After the click the poll reports the install step.
+ */
+function release(r: Release) {
+  const info = {
+    current: "0.1.0",
+    latest: "0.2.0",
+    available: true,
+    notes:
+      "## What's new\n\n- The window title and the taskbar count what needs you.\n- Notifications name the workspace and the reason, never a message.\n- `fstack update --check` prints what the notice shows.\n\nSee the [guide](https://github.com/mysbryce/fstack) for the rest.",
+    url: "https://github.com/mysbryce/fstack/releases/tag/v0.2.0",
+    canUpdate: r.canUpdate,
+    reason: r.reason ?? "",
+    phase: null,
+  };
+  return `{
+    const real = window.fetch.bind(window);
+    let posted = false;
+    const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+    window.fetch = (url, init) => {
+      if (String(url) !== '/api/update') return real(url, init);
+      if (init && init.method === 'POST') {
+        posted = true;
+        return ${r.apply === "never" ? "new Promise(() => {})" : `Promise.resolve(json({ error: ${JSON.stringify(r.apply.fails)} }, 400))`};
+      }
+      return Promise.resolve(json({ ...${JSON.stringify(info)}, phase: posted ? 'install' : null }));
+    };
+  }`;
+}
+
 /** Opens `side.url` in the given look, runs its steps and saves the viewport as a PNG. */
 export async function shoot(
   browser: Browser,
@@ -162,7 +204,8 @@ export async function shoot(
   const { identifier } = await browser.send("Page.addScriptToEvaluateOnNewDocument", {
     // Headless Chrome denies notifications, so the page would show its "blocked" note, which a desktop app has no use for.
     source: `localStorage.setItem('fstack-prefs', ${JSON.stringify(JSON.stringify(prefs))}); localStorage.${side.tabs ? `setItem('fstack-tabs', ${JSON.stringify(JSON.stringify(side.tabs))})` : `removeItem('fstack-tabs')`};
-      Object.defineProperty(Notification, 'permission', { get: () => 'default' });`,
+      Object.defineProperty(Notification, 'permission', { get: () => 'default' });
+      ${side.release ? release(side.release) : ""}`,
   });
   await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}${side.url}` });
   await browser.eval(`new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r)))`);
