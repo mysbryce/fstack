@@ -377,7 +377,7 @@ impl Rail {
                     }))
                     .child(icon(task_icon(task.status), ui.r(1.), tone(&tk, task.status))),
             )
-            .children(entries.map(|entries| menu::dropdown(ui, format!("task-status-{id}"), entries, close)));
+            .child(menu::Dropdown::new(ui, format!("task-status-{id}"), entries, close));
         let meta = (!task.owner.is_empty() || task.status != TaskStatus::Todo).then(|| {
             div()
                 .flex()

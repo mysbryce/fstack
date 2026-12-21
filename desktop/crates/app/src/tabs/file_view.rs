@@ -459,11 +459,6 @@ impl Render for FileView {
             .flex()
             .flex_col()
             .bg(tk.background)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" && this.menu.take().is_some() {
-                    cx.notify();
-                }
-            }))
             .child(self.header(&ui, draft.as_ref(), cx))
             .children(self.banner(&ui, cx))
             .child(div().flex_1().min_h_0().child(body))
