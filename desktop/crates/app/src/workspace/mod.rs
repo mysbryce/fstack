@@ -464,6 +464,9 @@ impl WorkspacePage {
             composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
         });
         self.shared.update(cx, |panel, cx| panel.set_shared(&state.shared, cx));
+        if let Some(edit) = &self.shared_edit {
+            edit.update(cx, |edit, cx| edit.set_live(&state.shared.text, cx));
+        }
         self.feed
             .update(cx, |feed, cx| feed.set(state, self.focus(), self.now, cx));
         if let Some(dialog) = &self.usage {
@@ -1087,6 +1090,25 @@ mod tests {
             .unwrap();
         cx.run_until_parked();
         assert!(rig.read(cx, |p| p.overlays().is_empty()));
+    }
+
+    #[gpui_kit::test]
+    fn an_open_shared_editor_follows_a_change_another_writer_makes(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, json!([]), json!({}));
+        rig.window
+            .update(cx, |page, window, cx| page.script("shared", window, cx))
+            .unwrap();
+        let edit = rig.read(cx, |p| p.shared_edit.clone()).unwrap();
+        assert!(
+            edit.read_with(cx, |edit, cx| edit.unchanged(cx)),
+            "the box says what the context says"
+        );
+
+        // As when the orchestrator writes a shared block while the dialog is open.
+        backend::set_shared(&rig.lab.env, &rig.id, "by the orchestrator").unwrap();
+        pump(cx, "the editor to see it", |cx| {
+            edit.read_with(cx, |edit, cx| !edit.unchanged(cx))
+        });
     }
 
     #[gpui_kit::test]

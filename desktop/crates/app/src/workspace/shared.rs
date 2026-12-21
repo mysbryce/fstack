@@ -111,8 +111,9 @@ pub enum EditEvent {
 pub struct SharedEdit {
     env: Env,
     workspace: String,
-    /// What the context said when the editor opened: Save stays off until the text differs from it.
-    original: String,
+    /// What the context says now, as the page's Save compares with `shared.text`: it follows a change another writer
+    /// makes while the editor is open, and the box keeps what was typed.
+    live: String,
     text: Entity<TextareaState>,
     error: Option<String>,
 }
@@ -146,10 +147,22 @@ impl SharedEdit {
         SharedEdit {
             env,
             workspace,
-            original: text,
+            live: text,
             text: state,
             error: None,
         }
+    }
+
+    pub fn set_live(&mut self, live: &str, cx: &mut Context<Self>) {
+        if self.live != live {
+            self.live = live.to_owned();
+            cx.notify();
+        }
+    }
+
+    /// Save stays off while the box says what the context says.
+    pub(super) fn unchanged(&self, cx: &App) -> bool {
+        self.text.read(cx).value() == self.live.as_str()
     }
 
     pub fn save(&mut self, cx: &mut Context<Self>) {
@@ -168,7 +181,7 @@ impl Render for SharedEdit {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
-        let unchanged = self.text.read(cx).value() == self.original.as_str();
+        let unchanged = self.unchanged(cx);
         let this = cx.entity();
         let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(EditEvent::Closed));
         Dialog::new(&ui, "shared", close)
@@ -242,5 +255,34 @@ mod tests {
             (shared.text.as_str(), shared.by.as_str(), shared.rev),
             ("Goal: ship", "user", 1)
         );
+    }
+
+    #[gpui_kit::test]
+    fn save_compares_with_the_text_the_context_has_now_not_the_text_at_open(cx: &mut TestAppContext) {
+        testing::init(cx);
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        let (env, id) = (lab.env.clone(), ws.id.clone());
+        let window = cx.add_window(|window, cx| SharedEdit::new(env, id, "old".into(), window, cx));
+        let off = |cx: &mut TestAppContext| window.update(cx, |edit, _, cx| edit.unchanged(cx)).unwrap();
+        assert!(off(cx), "nothing typed yet");
+
+        // The orchestrator writes a shared block while the editor is open: the box still holds "old", which now differs.
+        window
+            .update(cx, |edit, _, cx| edit.set_live("by the orchestrator", cx))
+            .unwrap();
+        assert!(
+            !off(cx),
+            "saving the old text would overwrite the newer one, and the page lets it"
+        );
+
+        // Typing what the context now says leaves nothing to save.
+        window
+            .update(cx, |edit, window, cx| {
+                edit.text
+                    .update(cx, |text, cx| text.set_value("by the orchestrator", window, cx))
+            })
+            .unwrap();
+        assert!(off(cx));
     }
 }
