@@ -623,6 +623,7 @@ impl WorkspaceForm {
                 .gap(ui.r(0.25))
                 .rounded_full()
                 .border_1()
+                .when(!on, |d| d.border_dashed())
                 .border_color(if on { tk.foreground.opacity(0.4) } else { tk.border })
                 .px(ui.r(0.5))
                 .py(ui.r(0.125))
