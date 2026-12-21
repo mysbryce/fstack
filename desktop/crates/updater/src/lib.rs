@@ -177,7 +177,8 @@ impl Updater {
         Self::with(url.as_deref().unwrap_or(RELEASES_URL), VERSION)
     }
 
-    fn with(url: &str, current: &str) -> Self {
+    /// An updater that asks `url` and takes itself for version `current`, for a check that must not reach GitHub.
+    pub fn with(url: &str, current: &str) -> Self {
         // Whatever the answer says, a download comes from GitHub's release files, or from the test server's own address.
         let allowed = match url == RELEASES_URL {
             true => Some(DOWNLOADS_URL.to_owned()),

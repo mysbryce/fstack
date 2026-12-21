@@ -34,6 +34,7 @@ use usage::{UsageDialog, UsageEvent};
 
 pub use attention::title as window_title;
 pub use composer::{Composer, ComposerEvent};
+pub use markdown::md;
 
 /// What other views of the workspace should react to.
 pub enum WorkspaceEvent {

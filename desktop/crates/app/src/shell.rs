@@ -5,6 +5,7 @@ use crate::fields::Models;
 use crate::settings::{Settings, Tab};
 use crate::tabs::{Mount, Tab as PageTab, Tabs, TabsEvent};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
+use crate::update::UpdateNotice;
 use crate::workspace::{WorkspaceEvent, WorkspacePage, window_title};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
 use fstack_core::{AgentKind, Catalog, Workspace, translate};
@@ -33,6 +34,8 @@ pub struct Shell {
     mounted: Option<Entity<Mount>>,
     /// The title and the unseen count the window was last given.
     chrome: (String, usize),
+    /// The bar that says a newer release is out, over every page.
+    update: Entity<UpdateNotice>,
 }
 
 /// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
@@ -65,6 +68,7 @@ impl Shell {
             _ => Tab::General,
         };
         reload_catalog(&env, cx);
+        let update = cx.new(|_| UpdateNotice::new(env.clone()));
         let settings = cx.new(|cx| Settings::new(shell, env.clone(), tab, window, cx));
         let tabs = cx.new(|cx| {
             let mut tabs = Tabs::new(crate::prefs::data(cx));
@@ -90,6 +94,7 @@ impl Shell {
             tabs,
             mounted: None,
             chrome: Default::default(),
+            update,
         }
     }
 
@@ -107,6 +112,15 @@ impl Shell {
         self.tabs
             .update(cx, |tabs, cx| tabs.go(PageTab::workspace(id), None, cx));
         self.go(Route::Workspace(id.to_owned()), cx);
+    }
+
+    /// Begins asking for newer releases: when the window opens, and once a day after that.
+    pub fn watch_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.update.update(cx, |notice, cx| notice.watch(window, cx));
+    }
+
+    pub fn update_notice(&self) -> Entity<UpdateNotice> {
+        self.update.clone()
     }
 
     pub fn settings(&self) -> Entity<Settings> {
@@ -481,6 +495,8 @@ impl Render for Shell {
             .font_features(crate::fonts::features())
             .text_size(px(ui.rem))
             .line_height(relative(1.6))
+            // Above the sidebar and the page, and above Settings too.
+            .child(self.update.clone())
             .child(
                 div()
                     .flex()
@@ -490,6 +506,7 @@ impl Render for Shell {
                     .child(page),
             )
             .children(workspace.iter().flat_map(|page| page.read(cx).overlays()))
+            .children(self.update.read(cx).overlays())
             .children(self.form.clone())
     }
 }

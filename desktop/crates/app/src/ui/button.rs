@@ -33,6 +33,7 @@ pub struct Button {
     full: bool,
     start: bool,
     disabled: bool,
+    px: Option<f32>,
     on_click: Option<Click>,
     children: Vec<AnyElement>,
 }
@@ -48,6 +49,7 @@ impl Button {
             full: false,
             start: false,
             disabled: false,
+            px: None,
             on_click: None,
             children: Vec::new(),
         }
@@ -73,6 +75,12 @@ impl Button {
     pub fn block_start(mut self) -> Self {
         self.full = true;
         self.start = true;
+        self
+    }
+
+    /// `px-*` over the size's own, in rem.
+    pub fn px(mut self, rem: f32) -> Self {
+        self.px = Some(rem);
         self
     }
 
@@ -147,7 +155,7 @@ impl RenderOnce for Button {
             .h(ui.r(h))
             .when(square, |d| d.w(ui.r(h)))
             .gap(ui.r(gap))
-            .px(ui.r(px_))
+            .px(ui.r(self.px.unwrap_or(px_)))
             .rounded(radius)
             .border_1()
             .border_color(if focused { ring } else { border })

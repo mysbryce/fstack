@@ -16,6 +16,8 @@ pub struct Dialog {
     max_w: f32,
     /// `max-h-[90dvh] overflow-y-auto`: the box never grows past this share of the window, and scrolls past it.
     max_h: Option<f32>,
+    /// The `X` in the corner: `showCloseButton`.
+    close_button: bool,
     on_close: Close,
     children: Vec<AnyElement>,
 }
@@ -27,6 +29,7 @@ impl Dialog {
             id: id.into(),
             max_w: 24.,
             max_h: None,
+            close_button: true,
             on_close: Rc::new(on_close),
             children: Vec::new(),
         }
@@ -40,6 +43,12 @@ impl Dialog {
 
     pub fn max_h(mut self, share: f32) -> Self {
         self.max_h = Some(share);
+        self
+    }
+
+    /// `showCloseButton={false}`: the dialog is left by its own buttons.
+    pub fn no_close_button(mut self) -> Self {
+        self.close_button = false;
         self
     }
 }
@@ -73,15 +82,15 @@ impl RenderOnce for Dialog {
             .gap(ui.r(1.))
             .p(ui.r(1.))
             .children(self.children)
-            .child(
+            .children(self.close_button.then(|| {
                 div().absolute().top(ui.r(0.5)).right(ui.r(0.5)).child(
                     Button::new(SharedString::from(format!("{}-close", self.id)), ui)
                         .variant(Variant::Ghost)
                         .size(BtnSize::IconSm)
                         .on_click(move |_, window, cx| close_button(window, cx))
                         .child(icon("x", ui.r(1.), tk.foreground)),
-                ),
-            );
+                )
+            }));
         let panel = div()
             .id(SharedString::from(format!("{}-box", self.id)))
             .flex()

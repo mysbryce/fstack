@@ -202,7 +202,7 @@ impl Settings {
             language.into_any_element(),
             group(
                 "prefs.notify",
-                "prefs.notifyHint",
+                "prefs.notifyHintApp",
                 toggle("notify", p.notify, "prefs.notifyOn", "prefs.notifyOff", |p, v| {
                     p.notify = v
                 }),
@@ -210,7 +210,7 @@ impl Settings {
             .into_any_element(),
             group(
                 "prefs.updates",
-                "prefs.updatesHint",
+                "prefs.updatesHintApp",
                 toggle("updates", p.updates, "prefs.updatesOn", "prefs.updatesOff", |p, v| {
                     p.updates = v
                 }),

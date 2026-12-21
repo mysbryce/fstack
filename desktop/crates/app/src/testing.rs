@@ -100,15 +100,20 @@ impl Lab {
         for name in ["claude", "codex", "agy"] {
             std::fs::copy(&standin, bin.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))).expect("a stand-in");
         }
+        let mut env = Env::with(
+            data,
+            Options {
+                path: vec![bin.clone()],
+                home: Some(home),
+            },
+        )
+        .expect("the runtime starts");
+        env.updater = std::sync::Arc::new(fstack_updater::Updater::with(
+            crate::backend::NOWHERE,
+            fstack_updater::VERSION,
+        ));
         let lab = Lab {
-            env: Env::with(
-                data,
-                Options {
-                    path: vec![bin.clone()],
-                    home: Some(home),
-                },
-            )
-            .expect("the runtime starts"),
+            env,
             _dir: dir,
             work,
             bin,
