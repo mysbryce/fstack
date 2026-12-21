@@ -44,7 +44,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 38] = [
+pub const SCREENS: [&str; 52] = [
     "home",
     "workspace",
     "ws-review",
@@ -57,6 +57,20 @@ pub const SCREENS: [&str; 38] = [
     "ws-files",
     "ws-error",
     "ws-live",
+    "ws-rail-team",
+    "ws-rail-focus",
+    "ws-rail-tasks",
+    "ws-rail-tasks-edit",
+    "ws-rail-files",
+    "ws-rail-git",
+    "ws-rail-git-diff",
+    "ws-rail-git-end",
+    "ws-rail-branches",
+    "ws-rail-show",
+    "ws-rail-menu",
+    "ws-rail-menu-git",
+    "ws-rail-remove",
+    "ws-rail-prompt",
     "form-new",
     "form-new-error",
     "form-edit",
@@ -106,6 +120,8 @@ fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
     // One workspace waits on a review; the other has one of every kind of entry in its feed.
     const HELD: &str = "55555555-0000-4000-8000-000000000005";
     const FEED: &str = "44444444-0000-4000-8000-000000000004";
+    // The one whose folder is a git repository, and whose team is in every state a card has.
+    const RAIL: &str = "66666666-0000-4000-8000-000000000006";
     Some(match name {
         "ws-review" => (HELD, ""),
         "ws-feed" => (FEED, ""),
@@ -117,6 +133,23 @@ fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
         "ws-files" => (FEED, "files"),
         "ws-error" => (FEED, "error"),
         "ws-live" => (FEED, "live"),
+        "ws-rail-team" => (RAIL, ""),
+        "ws-rail-focus" => (RAIL, "focus:tester"),
+        "ws-rail-tasks" => (RAIL, "rail:tasks"),
+        "ws-rail-tasks-edit" => (RAIL, "rail:tasks;edit"),
+        "ws-rail-files" => (RAIL, "rail:files;open:src"),
+        "ws-rail-git" => (RAIL, "rail:git"),
+        "ws-rail-git-diff" => (RAIL, "rail:git;diff:src/ProductCard.tsx"),
+        "ws-rail-git-end" => (RAIL, "rail:git;stashes"),
+        "ws-rail-branches" => (RAIL, "rail:git;branches"),
+        "ws-rail-show" => (
+            RAIL,
+            "rail:git;show:19117254fa93a1071d8cb2fd20314a4d93f3a6c0|Round the total to cents",
+        ),
+        "ws-rail-menu" => (RAIL, "rail:files;open:src;menu:src/cart.ts"),
+        "ws-rail-menu-git" => (RAIL, "rail:git;menu:src/heart.ts"),
+        "ws-rail-remove" => (RAIL, "rail:remove:tester"),
+        "ws-rail-prompt" => (RAIL, "rail:git;prompt"),
         _ => return None,
     })
 }
@@ -272,6 +305,13 @@ mod tests {
             include_str!("workspace/menu.rs"),
             include_str!("workspace/markdown/code.rs"),
             include_str!("workspace/mod.rs"),
+            include_str!("workspace/rail/board.rs"),
+            include_str!("workspace/rail/changes.rs"),
+            include_str!("workspace/rail/dialogs.rs"),
+            include_str!("workspace/rail/files.rs"),
+            include_str!("workspace/rail/git.rs"),
+            include_str!("workspace/rail/mod.rs"),
+            include_str!("workspace/rail/team.rs"),
             include_str!("workspace/review.rs"),
             include_str!("workspace/shared.rs"),
             include_str!("workspace/usage.rs"),

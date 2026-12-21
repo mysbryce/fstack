@@ -32,6 +32,9 @@ pub struct Button {
     pill: bool,
     full: bool,
     start: bool,
+    /// `size-N` on an icon button, in rem.
+    dim: Option<f32>,
+    fg: Option<Hsla>,
     disabled: bool,
     px: Option<f32>,
     on_click: Option<Click>,
@@ -48,6 +51,8 @@ impl Button {
             pill: false,
             full: false,
             start: false,
+            dim: None,
+            fg: None,
             disabled: false,
             px: None,
             on_click: None,
@@ -84,6 +89,18 @@ impl Button {
         self
     }
 
+    /// `size-6` and the like on an icon button.
+    pub fn dim(mut self, rem: f32) -> Self {
+        self.dim = Some(rem);
+        self
+    }
+
+    /// The text color of a button in a muted row: the page's ghost button takes its parent's.
+    pub fn text_color(mut self, color: Hsla) -> Self {
+        self.fg = Some(color);
+        self
+    }
+
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -113,6 +130,7 @@ impl RenderOnce for Button {
             BtnSize::IconSm => (1.75, 0., 0., Size::Sm, ui.radius(0.8).min(px(12.))),
         };
         let square = matches!(self.size, BtnSize::Icon | BtnSize::IconSm);
+        let h = self.dim.unwrap_or(h);
         let (bg, fg, border, hover_bg) = match self.variant {
             Variant::Default => (
                 tk.primary,
@@ -138,6 +156,14 @@ impl RenderOnce for Button {
         let focus = focus.read(cx).clone();
         let on_click = self.on_click;
         let disabled = self.disabled;
+        // The page fades a disabled button as a whole. GPUI fades each part on its own, which would wash out the white text
+        // of a dark button: its fill is blended into the page's instead.
+        let solid = matches!(self.variant, Variant::Default);
+        let bg = if disabled && solid {
+            tk.background.blend(bg.opacity(0.5))
+        } else {
+            bg
+        };
         let ring = tk.ring;
         let radius = if self.pill { px(9999.) } else { rounded };
         // `focus-visible`: the ring of a button shows for the keyboard, not for a click.
@@ -160,11 +186,11 @@ impl RenderOnce for Button {
             .border_1()
             .border_color(if focused { ring } else { border })
             .bg(bg)
-            .text_color(fg)
+            .text_color(self.fg.unwrap_or(fg))
             .text(ui, text)
             .medium()
             .whitespace_nowrap()
-            .when(disabled, |d| d.opacity(0.5))
+            .when(disabled && !solid, |d| d.opacity(0.5))
             .when(!disabled, |d| {
                 d.cursor_pointer()
                     .hover(move |s| s.bg(hover_bg))

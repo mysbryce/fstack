@@ -29,7 +29,7 @@ fn tail(s: &str, n: usize) -> String {
 
 /// A looping CSS animation: `f` draws the element at a point `0..1` of the cycle. The test scheduler would never go
 /// idle with a frame always requested, so a test sees the first point.
-fn looping<E: IntoElement + 'static>(
+pub(super) fn looping<E: IntoElement + 'static>(
     el: E,
     id: &'static str,
     ms: u64,

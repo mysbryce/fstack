@@ -46,6 +46,7 @@ const DOCS = "22222222-0000-4000-8000-000000000002";
 const LEGACY = "33333333-0000-4000-8000-000000000003";
 const FEED = "44444444-0000-4000-8000-000000000004";
 const HELD = "55555555-0000-4000-8000-000000000005";
+const RAIL = "66666666-0000-4000-8000-000000000006";
 const T0 = 1_700_000_000_000;
 const usage = (input: number, cached: number, output: number): Usage => ({ input, cached, output });
 const turn = (n: number, session: string, agent: AgentKind, outcome: TurnStat["outcome"]): TurnStat => ({
@@ -723,6 +724,75 @@ const held: Saved = {
   retired: usage(0, 0, 0),
 };
 
+/** A team in every state a card of the right rail has, over a folder the parity tool makes a git repository of. */
+const rail: Saved = {
+  workspace: {
+    ...feed.workspace,
+    name: "Sample rail",
+    // The parity tool and the tests put a real folder here: the Files and Git tabs read it.
+    cwd: "/work/sample-rail",
+    orchestrator: { agent: "claude", model: "sonnet", effort: "high" },
+    fallbacks: [{ agent: "codex", model: "gpt-5", effort: "medium" }],
+    roster: [
+      { name: "tester", agent: "codex", model: "gpt-5", effort: "medium", shared: "" },
+      { name: "designer", agent: "agy", model: "", effort: "", shared: "" },
+      { name: "scribe", agent: "api", model: "local-llm/tiny", effort: "", shared: "" },
+      { name: "writer", agent: "codex", model: "", effort: "", shared: "" },
+    ],
+    budget: 0,
+    id: RAIL,
+    createdAt: T0 - 300_000,
+  },
+  sessions: [
+    {
+      ...feedSession("orchestrator", "claude", "orchestrator", "sonnet", "high", usage(210_000, 150_000, 18_000)),
+      fallback: 1,
+    },
+    {
+      ...feedSession("tester", "codex", "worker", "gpt-5", "medium", usage(60_000, 20_000, 4000)),
+      status: "error",
+      error: "codex exited with code 1: the usage limit was reached, try again at 9:30 AM.",
+    },
+    {
+      ...feedSession("designer", "agy", "worker", "", "", usage(15_000, 0, 2500)),
+      // The parity tool moves this to tomorrow morning: a timer past 24 days would fire at once.
+      retry: { at: T0 + 3600_000 * 24 * 365 * 5, attempt: 2, kind: "transient" },
+    },
+    { ...feedSession("scribe", "api", "worker", "local-llm/tiny", "", usage(9000, 0, 1200)), shared: false },
+  ],
+  log: [
+    { id: 1, at: T0 + 1000, kind: "message", from: "user", to: "orchestrator", text: "Ship the wishlist." },
+    {
+      id: 2,
+      at: T0 + 2000,
+      kind: "reply",
+      from: "orchestrator",
+      agent: "claude",
+      text: "I split the work between the testers and the designer.",
+      stat: turn(1, "orchestrator", "claude", "ok"),
+    },
+  ],
+  paused: false,
+  autoTurns: 0,
+  shared: { text: "", rev: 0, by: "", at: 0 },
+  board: {
+    goal: "Ship the wishlist",
+    tasks: [
+      { id: 1, title: "Add the heart button", owner: "orchestrator", status: "done", at: T0 + 2000 },
+      { id: 2, title: "Draw the three heart states", owner: "designer", status: "partial", at: T0 + 6000 },
+      { id: 3, title: "Fix the cart price helper", owner: "tester", status: "doing", at: T0 + 61_000 },
+      { id: 4, title: "Write the empty state", owner: "", status: "todo", at: T0 + 7000 },
+      { id: 5, title: "Pick the brand red", owner: "scribe", status: "blocked", at: T0 + 8000 },
+      { id: 6, title: "Run the checkout tests", owner: "tester", status: "failed", at: T0 + 9000 },
+    ],
+    rev: 6,
+  },
+  turns: [turn(1, "orchestrator", "claude", "ok")],
+  grace: 0,
+  budgetWarned: false,
+  retired: usage(0, 0, 0),
+};
+
 /** A file from before the shared context, the board, fallbacks, the budget and the rest existed. */
 const legacy = {
   workspace: {
@@ -1177,6 +1247,7 @@ export function generate(): Record<string, string> {
     [`data/workspaces/${DOCS}.json`]: serialize(docs),
     [`data/workspaces/${FEED}.json`]: serialize(feed),
     [`data/workspaces/${HELD}.json`]: serialize(held),
+    [`data/workspaces/${RAIL}.json`]: serialize(rail),
     "data/workspaces/notes.txt": "not a workspace\n",
     "data/providers.json": JSON.stringify(providerList, null, 2),
     "data/cli-commands.json": JSON.stringify(commandNames),
