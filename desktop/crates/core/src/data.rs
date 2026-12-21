@@ -9,9 +9,13 @@ use std::path::{Path, PathBuf};
 
 /// The data folder: `FSTACK_DATA` when set, else `fstack` in the OS data dir (`%APPDATA%` on Windows).
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("FSTACK_DATA")
-        .map(PathBuf::from)
-        .or_else(|| dirs::data_dir().map(|dir| dir.join("fstack")))
+    resolve_data_dir(std::env::var_os("FSTACK_DATA"), dirs::data_dir())
+}
+
+/// `data_dir` with its two sources given: what `FSTACK_DATA` holds and the OS data dir.
+fn resolve_data_dir(var: Option<std::ffi::OsString>, os_dir: Option<PathBuf>) -> PathBuf {
+    var.map(PathBuf::from)
+        .or_else(|| os_dir.map(|dir| dir.join("fstack")))
         .unwrap_or_else(|| PathBuf::from("data"))
 }
 
@@ -154,6 +158,20 @@ mod tests {
     use super::*;
     use crate::testing::{first_difference, fixtures};
     use serde_json::Value;
+
+    #[test]
+    fn fstack_data_names_the_data_folder_else_it_is_fstack_in_the_os_data_dir() {
+        let os = Some(PathBuf::from("C:/Users/me/AppData/Roaming"));
+        assert_eq!(
+            resolve_data_dir(Some("D:/clone/data".into()), os.clone()),
+            PathBuf::from("D:/clone/data")
+        );
+        assert_eq!(
+            resolve_data_dir(None, os),
+            PathBuf::from("C:/Users/me/AppData/Roaming").join("fstack")
+        );
+        assert_eq!(resolve_data_dir(None, None), PathBuf::from("data"));
+    }
 
     fn json_files(dir: &Path) -> Vec<PathBuf> {
         let Ok(entries) = std::fs::read_dir(dir) else {
