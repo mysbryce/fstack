@@ -4,7 +4,7 @@
 use super::super::highlight::{Class, Palette, Spans, highlight};
 use crate::fonts;
 use crate::theme::Tokens;
-use crate::ui::{Ui, icon};
+use crate::ui::{Bar, Ui, icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::cell::Cell;
@@ -399,8 +399,7 @@ fn plain_run(len: usize, color: Hsla) -> TextRun {
 }
 
 /// `overflow-x: auto` with the page's scrollbar: a 10px track under the content that takes room only while there is
-/// something to scroll, holding a thumb in `--input` (4px high, rounded, from index.css).
-// shortcut: the thumb is drawn but not dragged (a horizontal wheel or trackpad scrolls); drag it when a screen needs it.
+/// something to scroll (`Bar`, which also drags).
 #[derive(IntoElement)]
 pub struct HScroll {
     ui: Ui,
@@ -438,7 +437,6 @@ const TRACK: f32 = 10.;
 
 impl RenderOnce for HScroll {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tk = self.ui.tk;
         let handle = window.use_keyed_state(SharedString::from(format!("{}-hscroll", self.id)), cx, |_, _| {
             ScrollHandle::new()
         });
@@ -454,19 +452,6 @@ impl RenderOnce for HScroll {
             seen.update(cx, |s, _| *s = (max, viewport));
             window.on_next_frame(|window, _| window.refresh());
         }
-        let thumb = overflow.then(|| {
-            let content = viewport + max;
-            let width = (viewport * (viewport / content)).max(px(24.));
-            let left = (-handle.offset().x / max) * (viewport - width);
-            div()
-                .absolute()
-                .left(left)
-                .top(px(3.))
-                .h(px(4.))
-                .w(width)
-                .rounded_full()
-                .bg(tk.input)
-        });
         div()
             .flex()
             .flex_col()
@@ -489,7 +474,12 @@ impl RenderOnce for HScroll {
                     ),
             )
             .when(overflow, |d| {
-                d.child(div().relative().flex_none().w_full().h(px(TRACK)).children(thumb))
+                d.child(div().relative().flex_none().w_full().h(px(TRACK)).child(Bar::new(
+                    &self.ui,
+                    format!("{}-hbar", self.id),
+                    Rc::new(handle.clone()),
+                    Axis::Horizontal,
+                )))
             })
     }
 }

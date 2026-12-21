@@ -5,10 +5,8 @@
 use super::edit::{self, Word};
 use super::highlight::CodeHighlighter;
 use crate::fonts;
-use crate::theme::Tokens;
-use crate::ui::{Size, Tw, Ui, icon, shadow_md};
+use crate::ui::{Bar, Size, Tw, Ui, icon, shadow_md};
 use fstack_core::{Suggestion, Suggestions};
-use gpui_kit::base::ScrollbarHandle as _;
 use gpui_kit::base::input::EditorScrollbarContext;
 use gpui_kit::component::input::{
     Editor, EditorState, Enter, Escape, GutterStyle, IndentInline, InputEditsEvent, InputEvent, MoveDown, MoveUp,
@@ -86,33 +84,16 @@ pub struct CodeEditor {
     _subscriptions: Vec<Subscription>,
 }
 
-/// The page's scrollbar (`index.css`): a 10px track at the right with a 4px thumb in `--input`, which the wheel and the
-/// keys move; as in `ScrollY`, it is drawn but not dragged.
-// shortcut: the thumb is not dragged; drag it when a screen needs it.
-fn scrollbar(bar: EditorScrollbarContext, _: &mut Window, cx: &mut App) -> AnyElement {
-    let (viewport, content) = (bar.viewport_bounds().size.height, bar.content_size().height);
-    let max = content - viewport;
-    if max <= px(1.) {
-        return div().into_any_element();
-    }
-    let height = (viewport * (viewport / content)).max(px(24.));
-    let top = (-bar.offset().y / max).clamp(0., 1.) * (viewport - height);
+/// The page's scrollbar (`index.css`): a 10px track at the right of the editor, with the thumb of `Bar`.
+fn scrollbar(bar: EditorScrollbarContext, window: &mut Window, cx: &mut App) -> AnyElement {
+    let ui = Ui::new(window, cx);
     div()
         .absolute()
         .top_0()
         .right_0()
         .bottom_0()
         .w(px(10.))
-        .child(
-            div()
-                .absolute()
-                .top(top)
-                .right(px(3.))
-                .w(px(4.))
-                .h(height)
-                .rounded_full()
-                .bg(cx.global::<Tokens>().input),
-        )
+        .child(Bar::new(&ui, "editor-bar", Rc::new(bar), Axis::Vertical))
         .into_any_element()
 }
 
