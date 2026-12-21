@@ -3,7 +3,7 @@
 use super::{Loaded, Rail, RailEvent, Target};
 use crate::backend;
 use crate::tabs::file_icon::{dir_icon, file_icon};
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon, ring_shadow};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, icon, ring_shadow};
 use fstack_core::{ChangeKind, FileChange, FileEntry};
 use fstack_folder::files::Listing;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -25,6 +25,17 @@ struct Marks<'a> {
     changed: HashMap<&'a str, &'a FileChange>,
     /// Folders holding a change, at any depth.
     dirty: HashSet<String>,
+}
+
+/// The words of a change's letter, which the page gives it as its title.
+fn kind_key(kind: ChangeKind) -> &'static str {
+    match kind {
+        ChangeKind::Modified => "files.kind.modified",
+        ChangeKind::Added => "files.kind.added",
+        ChangeKind::Deleted => "files.kind.deleted",
+        ChangeKind::Renamed => "files.kind.renamed",
+        ChangeKind::Untracked => "files.kind.untracked",
+    }
 }
 
 pub fn letter(kind: ChangeKind) -> &'static str {
@@ -249,6 +260,7 @@ impl Rail {
                 }
             })
             .id(SharedString::from(format!("row-{path}")))
+            .tip(path.to_owned())
             // A button: Tab reaches it, Enter and Space click it, and it shows a ring while the keyboard is on it.
             .focusable()
             .tab_stop(true)
@@ -324,13 +336,22 @@ impl Rail {
             .children(match change {
                 Some(f) => Some(
                     div()
+                        .id(SharedString::from(format!("kind-{path}")))
+                        .tip(ui.t(kind_key(f.kind)))
                         .flex_none()
                         .semibold()
                         .text_color(super::files::tone(&tk, f.kind))
-                        .child(letter(f.kind)),
+                        .child(letter(f.kind))
+                        .into_any_element(),
                 ),
-                None => (e.dir && marks.dirty.contains(path))
-                    .then(|| div().flex_none().size(ui.r(0.375)).rounded_full().bg(tk.warn)),
+                None => (e.dir && marks.dirty.contains(path)).then(|| {
+                    div()
+                        .flex_none()
+                        .size(ui.r(0.375))
+                        .rounded_full()
+                        .bg(tk.warn)
+                        .into_any_element()
+                }),
             })
             .into_any_element()
     }

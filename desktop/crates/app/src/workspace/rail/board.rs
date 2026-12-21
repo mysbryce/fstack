@@ -4,7 +4,7 @@ use super::Rail;
 use crate::backend;
 use crate::theme::Tokens;
 use crate::ui::menu::{self, Item, Pick};
-use crate::ui::{BtnSize, Button, ScrollY, Size, TextField, Tw, Ui, Variant, agent_mark, icon};
+use crate::ui::{BtnSize, Button, ScrollY, Size, TextField, Tip, Tw, Ui, Variant, agent_mark, icon};
 use fstack_agents::protocol::parse_task_line;
 use fstack_core::{Board as Tasks, BoardEdit, Param, Session, TaskStatus};
 use gpui_kit::component::input::{Escape, InputEvent, InputState};
@@ -361,6 +361,7 @@ impl Rail {
             .child(
                 div()
                     .id(("task-status", id))
+                    .tip(ui.t(status_key(task.status)))
                     .flex()
                     .items_center()
                     .justify_center()

@@ -4,7 +4,7 @@ use super::eid;
 use super::files::{letter, tone};
 use super::{Loaded, Rail, Target};
 use crate::backend;
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon, ring_shadow};
+use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, icon, ring_shadow};
 use fstack_core::{DiffLayer, FileChange, FileDiff, GitOp, Param, RepoState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -209,6 +209,7 @@ impl Rail {
         .join(" · ");
         let act = |id: &'static str, icon_name: &'static str, op: GitOp| {
             Button::new(eid(id, f.path.clone()), ui)
+                .tip(ui.t(&format!("git.{id}")))
                 .variant(Variant::Ghost)
                 .size(BtnSize::Icon)
                 .dim(1.5)
@@ -267,6 +268,10 @@ impl Rail {
                     .child(
                         div()
                             .id(eid("change-toggle", f.path.clone()))
+                            .tip(match &f.from {
+                                Some(from) => format!("{from} → {}", f.path),
+                                None => f.path.clone(),
+                            })
                             // A button: Tab reaches it, Enter and Space click it.
                             .focusable()
                             .tab_stop(true)
@@ -356,6 +361,7 @@ impl Rail {
                             })
                             .child(
                                 Button::new(eid("discard", f.path.clone()), ui)
+                                    .tip(ui.t("git.discard"))
                                     .variant(Variant::Ghost)
                                     .size(BtnSize::Icon)
                                     .dim(1.5)

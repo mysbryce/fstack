@@ -276,6 +276,8 @@ impl Rail {
                     .when(used > 0, |d| {
                         d.child(
                             div()
+                                .id(eid("rail-usage", s.name.clone()))
+                                .tip(format!("{} / {}", s.usage.input, s.usage.output))
                                 .ml_auto()
                                 .text_color(tk.muted_foreground)
                                 .font_features(crate::fonts::tabular())
@@ -361,6 +363,8 @@ impl Rail {
                     .filter(|_| s.status == SessionStatus::Error)
                     .map(|error| {
                         div()
+                            .id(eid("rail-error", s.name.clone()))
+                            .tip(error.clone())
                             .line_clamp(2)
                             .rounded(ui.radius(1.))
                             .bg(tk.bad.opacity(0.1))
