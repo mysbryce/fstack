@@ -4,6 +4,7 @@ use crate::backend::{self, Env};
 use crate::fields::Models;
 use crate::settings::{Settings, Tab};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
+use crate::workspace::WorkspacePage;
 use crate::workspace_form::{FormEvent, WorkspaceForm};
 use fstack_core::{AgentKind, Catalog, Workspace};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -23,6 +24,8 @@ pub struct Shell {
     /// The workspace form, while it is open over the page.
     form: Option<Entity<WorkspaceForm>>,
     settings: Entity<Settings>,
+    /// The open workspace's page, with the id it was made for.
+    page: Option<(String, Entity<WorkspacePage>)>,
 }
 
 /// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
@@ -62,6 +65,7 @@ impl Shell {
             route,
             form: None,
             settings,
+            page: None,
         }
     }
 
@@ -92,6 +96,13 @@ impl Shell {
         }
         self.route = route;
         cx.notify();
+    }
+
+    /// Puts the open workspace's page in a state the snapshot tool photographs: see `WorkspacePage::script`.
+    pub fn script(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(page) = self.page(window, cx) {
+            page.update(cx, |page, cx| page.script(step, window, cx));
+        }
     }
 
     /// Opens the create form, or with `existing` the edit form.
@@ -346,121 +357,23 @@ impl Shell {
             )
     }
 
-    /// The middle of a workspace. Phase 8 fills it: the feed and the composer, and the right rail.
-    // shortcut: an empty page in the workspace's layout until Phase 8 (feed), 9 (rail) and 10 (tabs).
-    fn workspace(&self, ui: &Ui, id: &str, cx: &mut Context<Self>) -> impl IntoElement {
-        let tk = ui.tk;
-        let Some(w) = self.workspaces.iter().find(|w| w.id == id) else {
-            return div().flex_1().into_any_element();
+    /// The page of the workspace the route shows, made when the route first reaches it and dropped when it leaves, so each
+    /// visit starts from a fresh stream and an empty message box, as the page's route does.
+    fn page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<WorkspacePage>> {
+        let Route::Workspace(id) = &self.route else {
+            self.page = None;
+            return None;
         };
-        let rail = if ui.width >= 1536. {
-            28.
-        } else if ui.width >= 1280. {
-            24.
-        } else {
-            20.
-        };
-        let rail_shown = ui.width >= 1024.;
-        let perm = match w.config.permission {
-            fstack_core::Permission::Read => "perm.read",
-            fstack_core::Permission::Edit => "perm.edit",
-            fstack_core::Permission::Full => "perm.full",
-        };
-        let workspace = w.clone();
-        div()
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_none()
-                            .h(ui.r(4.))
-                            .items_center()
-                            .gap(ui.r(0.75))
-                            .border_b_1()
-                            .border_color(tk.border)
-                            .px(ui.r(1.5))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text(ui, Size::Base)
-                                            .line_height(relative(1.25))
-                                            .semibold()
-                                            .child(crate::thai::breakable(&w.config.name).into_owned()),
-                                    )
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .mono(ui, Size::Rem(0.6875))
-                                            .text_color(tk.muted_foreground)
-                                            .child(w.config.cwd.clone()),
-                                    ),
-                            )
-                            .when(ui.md(), |d| {
-                                d.child(
-                                    div()
-                                        .flex_none()
-                                        .rounded_full()
-                                        .bg(tk.muted)
-                                        .px(ui.r(0.625))
-                                        .py(ui.r(0.125))
-                                        .text(ui, Size::Xs)
-                                        .text_color(tk.muted_foreground)
-                                        .child(ui.t(perm)),
-                                )
-                            })
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_none()
-                                    .items_center()
-                                    .gap(ui.r(0.375))
-                                    .text(ui, Size::Xs)
-                                    .text_color(tk.muted_foreground)
-                                    .child(icon("gauge", ui.r(0.875), tk.muted_foreground)),
-                            )
-                            .child(
-                                div().ml_auto().flex().flex_none().gap(ui.r(0.375)).child(
-                                    Button::new("workspace-settings", ui)
-                                        .variant(Variant::Ghost)
-                                        .size(BtnSize::Sm)
-                                        .pill()
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.open_workspace_form(Some(workspace.clone()), window, cx)
-                                        }))
-                                        .child(icon("settings-2", ui.r(0.875), tk.foreground))
-                                        .child(ui.t("ws.settings")),
-                                ),
-                            ),
-                    )
-                    .child(div().flex_1()),
-            )
-            .when(rail_shown, |d| {
-                d.child(
-                    div()
-                        .flex_none()
-                        .w(ui.r(rail))
-                        .h_full()
-                        .border_l_1()
-                        .border_color(tk.border)
-                        .bg(tk.surface),
-                )
-            })
-            .into_any_element()
+        if self.page.as_ref().is_none_or(|(open, _)| open != id) {
+            if !self.workspaces.iter().any(|w| &w.id == id) {
+                self.page = None;
+                return None;
+            }
+            let (shell, env, id) = (cx.weak_entity(), self.env.clone(), id.clone());
+            let page = cx.new(|cx| WorkspacePage::new(shell, env, id.clone(), window, cx));
+            self.page = Some((id, page));
+        }
+        self.page.as_ref().map(|(_, page)| page.clone())
     }
 }
 
@@ -472,9 +385,13 @@ impl Render for Shell {
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
         let settings = matches!(self.route, Route::Settings(_));
+        let workspace = self.page(window, cx);
         let page = match &self.route {
             Route::Home => self.home(&ui, cx).into_any_element(),
-            Route::Workspace(id) => self.workspace(&ui, &id.clone(), cx).into_any_element(),
+            Route::Workspace(_) => match &workspace {
+                Some(page) => div().flex().flex_1().min_w_0().child(page.clone()).into_any_element(),
+                None => div().flex_1().into_any_element(),
+            },
             Route::Settings(_) => div().flex_1().min_w_0().child(self.settings.clone()).into_any_element(),
         };
         div()
@@ -497,6 +414,7 @@ impl Render for Shell {
                     .when(!settings, |d| d.child(self.sidebar(&ui, cx)))
                     .child(page),
             )
+            .children(workspace.iter().flat_map(|page| page.read(cx).overlays()))
             .children(self.form.clone())
     }
 }

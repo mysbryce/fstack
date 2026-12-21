@@ -21,6 +21,7 @@ import type {
   GitOverview,
   GraphNode,
   Health,
+  LogEntry,
   Provider,
   ProviderInput,
   Review,
@@ -35,6 +36,7 @@ import type {
   WorkspaceDefaults,
   WorkspaceState,
 } from "../../shared/types.ts";
+import { reportText } from "../../shared/types.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 export const DIR = path.join(ROOT, "desktop", "fixtures");
@@ -42,6 +44,8 @@ export const DIR = path.join(ROOT, "desktop", "fixtures");
 const STORE = "11111111-0000-4000-8000-000000000001";
 const DOCS = "22222222-0000-4000-8000-000000000002";
 const LEGACY = "33333333-0000-4000-8000-000000000003";
+const FEED = "44444444-0000-4000-8000-000000000004";
+const HELD = "55555555-0000-4000-8000-000000000005";
 const T0 = 1_700_000_000_000;
 const usage = (input: number, cached: number, output: number): Usage => ({ input, cached, output });
 const turn = (n: number, session: string, agent: AgentKind, outcome: TurnStat["outcome"]): TurnStat => ({
@@ -367,6 +371,353 @@ const docs: Saved = {
   shared: { text: "", rev: 0, by: "", at: 0 },
   board: { goal: "", tasks: [], rev: 0 },
   turns: [],
+  grace: 0,
+  budgetWarned: false,
+  retired: usage(0, 0, 0),
+};
+
+/** Fences and other backticks inside the replies below. */
+const FENCE = "`".repeat(3);
+
+const feedSession = (
+  name: string,
+  agent: AgentKind,
+  role: "orchestrator" | "worker",
+  model: string,
+  effort: string,
+  used: Usage,
+): Saved["sessions"][number] => ({
+  name,
+  role,
+  agent,
+  model,
+  effort,
+  cliSessionId: null,
+  status: "idle",
+  inbox: [],
+  shared: true,
+  fallback: 0,
+  sharedRev: 0,
+  protocolStrikes: 0,
+  boardRev: 0,
+  usage: used,
+});
+
+const lines = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i + 1)).join("\n");
+
+const forward = (
+  id: number,
+  at: number,
+  from: string,
+  to: string,
+  report: NonNullable<LogEntry["report"]>,
+): LogEntry => ({
+  id,
+  at,
+  kind: "message",
+  from,
+  to,
+  text: reportText(report),
+  handoff: true,
+});
+
+const testerReport = {
+  status: "done",
+  body: "changed: src/wishlist.ts, tests/wishlist.test.ts\ncheck: npm test passes (42 tests)\nnote: the cart tests were left alone",
+} as const;
+const designerReport = {
+  status: "partial",
+  body: "changed: assets/heart.svg\nleft: the pressed state\nneed: the brand red\nPlease tell me which red.",
+} as const;
+const scribeReport = {
+  status: "blocked",
+  body: "need: a decision on the wording\nwhy: the brief has two versions of the empty state",
+} as const;
+const failedReport = {
+  status: "failed",
+  body: "check: npm test fails in tests/cart.test.ts\nwhy: the price helper returns a string",
+} as const;
+
+const note = (id: number, at: number, key: MessageKey, params?: Params, stat?: TurnStat): LogEntry => ({
+  id,
+  at,
+  kind: "notice",
+  from: "app",
+  text: translate("en", key, params),
+  key,
+  ...(params ? { params } : {}),
+  ...(stat ? { stat } : {}),
+});
+
+/** A workspace with one of every kind of feed entry, for the side-by-side check of the feed. */
+const feed: Saved = {
+  workspace: {
+    name: "Sample feed",
+    cwd: "/work/sample-feed",
+    permission: "full",
+    allow: [],
+    instructions: "",
+    orchestrator: { agent: "claude", model: "sonnet", effort: "high" },
+    fallbacks: [],
+    roster: [
+      { name: "tester", agent: "codex", model: "gpt-5", effort: "medium", shared: "" },
+      { name: "designer", agent: "agy", model: "", effort: "", shared: "" },
+      { name: "scribe", agent: "api", model: "local-llm/tiny", effort: "", shared: "" },
+    ],
+    agents: ["claude", "codex", "agy", "api"],
+    budget: 400_000,
+    maxWorkers: 0,
+    review: false,
+    id: FEED,
+    createdAt: T0 - 100_000,
+  },
+  sessions: [
+    feedSession("orchestrator", "claude", "orchestrator", "sonnet", "high", usage(210_000, 150_000, 18_000)),
+    feedSession("tester", "codex", "worker", "gpt-5", "medium", usage(60_000, 20_000, 4000)),
+    feedSession("designer", "agy", "worker", "", "", usage(15_000, 0, 2500)),
+    feedSession("scribe", "api", "worker", "local-llm/tiny", "", usage(9000, 0, 1200)),
+  ],
+  log: [
+    // Turn 1: a question to the orchestrator, its markdown answer, and what it handed to the workers.
+    {
+      id: 1,
+      at: T0 + 1000,
+      kind: "message",
+      from: "user",
+      to: "orchestrator",
+      text: "Add a wishlist page with a heart button on each product card.",
+      meta: "sonnet high",
+    },
+    {
+      id: 2,
+      at: T0 + 2000,
+      kind: "reply",
+      from: "orchestrator",
+      agent: "claude",
+      text: [
+        "## Wishlist plan",
+        "",
+        "I added a **heart button** to every product card and a `/wishlist` page. The *list view* is done and the ~~old banner~~ is gone. See the [design notes](https://example.com/notes) for the details.",
+        "",
+        "1. Store the ids in `localStorage` under `wishlist`.",
+        "2. Draw the heart in `ProductCard`:",
+        "   - filled when the id is saved",
+        "   - an outline otherwise",
+        "3. Add the page at `/wishlist`.",
+        "",
+        "> The cart count must not change when a heart is pressed.",
+        "",
+        `${FENCE}ts`,
+        "// src/wishlist.ts",
+        "export function toggle(ids: string[], id: string): string[] {",
+        "  return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]; // add or remove",
+        "}",
+        FENCE,
+        "",
+        "| File | Change | Lines |",
+        "| --- | --- | ---: |",
+        "| `src/wishlist.ts` | new | 42 |",
+        "| `src/ProductCard.tsx` | heart button | 18 |",
+        "| `README.md` | usage note | 6 |",
+        "",
+        "---",
+        "",
+        "สรุปเป็นภาษาไทย: เพิ่มปุ่มหัวใจในการ์ดสินค้าทุกใบ และหน้ารายการโปรดใหม่ใช้งานได้แล้ว ลองกดดูได้เลย",
+      ].join("\n"),
+      stat: turn(1, "orchestrator", "claude", "ok"),
+    },
+    {
+      id: 3,
+      at: T0 + 3000,
+      kind: "message",
+      from: "orchestrator",
+      to: "tester",
+      text: "Run the checkout tests and add tests for the wishlist.",
+      meta: "gpt-5 medium",
+      handoff: true,
+    },
+    {
+      id: 4,
+      at: T0 + 3100,
+      kind: "message",
+      from: "orchestrator",
+      to: "designer",
+      text: "Draw the heart in three states: empty, filled and pressed.\nKeep it 24px.",
+      handoff: true,
+    },
+    { id: 5, at: T0 + 4000, kind: "activity", from: "tester", text: "read src/wishlist.ts" },
+    { id: 6, at: T0 + 4100, kind: "activity", from: "tester", text: "edited tests/wishlist.test.ts" },
+    { id: 7, at: T0 + 4200, kind: "activity", from: "tester", text: "ran npm test" },
+    { id: 8, at: T0 + 4300, kind: "activity", from: "designer", text: "wrote assets/heart.svg" },
+    {
+      id: 9,
+      at: T0 + 5000,
+      kind: "reply",
+      from: "tester",
+      agent: "codex",
+      text: "All green. I added three tests for the wishlist and ran the whole suite once more.",
+      stat: turn(2, "tester", "codex", "done"),
+      report: testerReport,
+    },
+    forward(10, T0 + 5100, "tester", "orchestrator", testerReport),
+    forward(11, T0 + 5200, "tester", "designer", testerReport),
+    {
+      id: 12,
+      at: T0 + 6000,
+      kind: "reply",
+      from: "designer",
+      agent: "agy",
+      text: "",
+      stat: turn(3, "designer", "agy", "partial"),
+      report: designerReport,
+    },
+    forward(13, T0 + 6100, "designer", "orchestrator", designerReport),
+    {
+      id: 14,
+      at: T0 + 7000,
+      kind: "reply",
+      from: "scribe",
+      agent: "api",
+      text: "I could not pick between the two empty states.",
+      stat: turn(4, "scribe", "api", "blocked"),
+      report: scribeReport,
+    },
+    forward(15, T0 + 7100, "scribe", "orchestrator", scribeReport),
+    // Turn 2: a message to one worker that is long enough to be folded, and its long reply.
+    {
+      id: 16,
+      at: T0 + 60_000,
+      kind: "message",
+      from: "user",
+      to: "tester",
+      text: `Please also check the cart. Things to look at:\n${lines(24, (i) => `${i}. The cart total after ${i} heart presses stays the same.`)}`,
+    },
+    { id: 17, at: T0 + 60_500, kind: "activity", from: "tester", text: "ran npm test -- cart" },
+    {
+      id: 18,
+      at: T0 + 61_000,
+      kind: "reply",
+      from: "tester",
+      agent: "codex",
+      text: `Findings:\n\n${lines(26, (i) => `- case ${i}: the total is **${i * 10}** and matches the price list`)}`,
+      stat: turn(5, "tester", "codex", "failed"),
+      report: failedReport,
+    },
+    forward(19, T0 + 61_100, "tester", "orchestrator", failedReport),
+    // Notices of every tone.
+    note(20, T0 + 62_000, "note.failed", { name: "scribe", error: "the provider answered 502" }),
+    note(
+      21,
+      T0 + 62_100,
+      "note.retry",
+      { name: "scribe", n: 2, time: "17:30", error: "rate limited" },
+      turn(6, "scribe", "api", "retry"),
+    ),
+    note(22, T0 + 62_200, "note.budgetWarn", { used: "340K", budget: "400K" }),
+    note(23, T0 + 62_300, "note.reviewWaiting", { n: 2 }),
+    note(24, T0 + 62_400, "note.reviewApproved", { n: 2 }),
+    note(25, T0 + 62_500, "note.primary", { agent: "claude" }),
+    note(26, T0 + 62_600, "note.sharedByUser", { rev: 2 }),
+    note(27, T0 + 62_700, "note.serverStopped", { name: "tester" }),
+    // A message the app held back.
+    {
+      id: 28,
+      at: T0 + 62_800,
+      kind: "message",
+      from: "app",
+      to: "designer",
+      text: "Resend the mock-ups.",
+      unsent: true,
+    },
+    // Turn 3: Thai, to the orchestrator.
+    {
+      id: 29,
+      at: T0 + 120_000,
+      kind: "message",
+      from: "user",
+      to: "orchestrator",
+      text: "ช่วยสรุปผลการทดสอบทั้งหมดให้หน่อย แล้วบอกด้วยว่าอะไรที่ยังเหลือ",
+    },
+    {
+      id: 30,
+      at: T0 + 121_000,
+      kind: "reply",
+      from: "orchestrator",
+      agent: "claude",
+      text: "ผลการทดสอบมีดังนี้:\n\n- การทดสอบรายการโปรดผ่านทั้งหมด **42 รายการ**\n- การทดสอบตะกร้าสินค้าล้มเหลว 1 รายการ เพราะฟังก์ชันราคาคืนค่าเป็นข้อความ\n- ภาพหัวใจยังเหลือสถานะ `pressed`\n\nถ้าเห็นด้วย ฉันจะให้ผู้ทดสอบแก้ฟังก์ชันราคาก่อน",
+      stat: turn(7, "orchestrator", "claude", "ok"),
+    },
+  ],
+  paused: false,
+  autoTurns: 3,
+  shared: {
+    text: "Goal: ship the wishlist.\nDecided: ids live in localStorage.\ntester owns tests/, designer owns assets/.\nOpen: the brand red and the empty state wording.",
+    rev: 2,
+    by: "user",
+    at: T0 + 62_600,
+  },
+  board: {
+    goal: "Ship the wishlist",
+    tasks: [
+      { id: 1, title: "Add the heart button", owner: "orchestrator", status: "done", at: T0 + 2000 },
+      { id: 2, title: "Draw the three heart states", owner: "designer", status: "partial", at: T0 + 6000 },
+      { id: 3, title: "Fix the cart price helper", owner: "tester", status: "doing", at: T0 + 61_000 },
+      { id: 4, title: "Write the empty state", owner: "", status: "todo", at: T0 + 7000 },
+    ],
+    rev: 3,
+  },
+  turns: (
+    ["ok", "done", "partial", "blocked", "failed", "retry", "ok", "stopped", "error", "done", "ok", "done"] as const
+  ).map((outcome, i) =>
+    turn(
+      i + 1,
+      ["orchestrator", "tester", "designer", "scribe"][i % 4],
+      (["claude", "codex", "agy", "api"] as const)[i % 4],
+      outcome,
+    ),
+  ),
+  grace: 0,
+  budgetWarned: true,
+  retired: usage(4000, 0, 300),
+};
+
+/** A workspace waiting on the user's review of a batch, for the review card. */
+const held: Saved = {
+  workspace: {
+    ...feed.workspace,
+    name: "Sample review",
+    cwd: "/work/sample-review",
+    orchestrator: { agent: "claude", model: "", effort: "" },
+    roster: [{ name: "tester", agent: "codex", model: "gpt-5", effort: "medium", shared: "" }],
+    agents: ["claude", "codex"],
+    budget: 0,
+    review: true,
+    id: HELD,
+    createdAt: T0 - 200_000,
+  },
+  sessions: [
+    feedSession("orchestrator", "claude", "orchestrator", "", "", usage(1000, 0, 200)),
+    feedSession("tester", "codex", "worker", "gpt-5", "medium", usage(0, 0, 0)),
+  ],
+  log: [
+    { id: 1, at: T0 + 1000, kind: "message", from: "user", to: "orchestrator", text: "Add a wishlist and test it." },
+    {
+      id: 2,
+      at: T0 + 2000,
+      kind: "reply",
+      from: "orchestrator",
+      agent: "claude",
+      text: "I split the work in two. Check it before I send it out.",
+      stat: turn(1, "orchestrator", "claude", "ok"),
+    },
+    note(3, T0 + 3000, "note.reviewWaiting", { n: 2 }),
+  ],
+  paused: false,
+  autoTurns: 0,
+  shared: { text: "", rev: 0, by: "", at: 0 },
+  board: { goal: "", tasks: [], rev: 0 },
+  turns: [turn(1, "orchestrator", "claude", "ok")],
+  review,
   grace: 0,
   budgetWarned: false,
   retired: usage(0, 0, 0),
@@ -824,6 +1175,8 @@ export function generate(): Record<string, string> {
   const out: Record<string, string> = {
     [`data/workspaces/${STORE}.json`]: serialize(storefront),
     [`data/workspaces/${DOCS}.json`]: serialize(docs),
+    [`data/workspaces/${FEED}.json`]: serialize(feed),
+    [`data/workspaces/${HELD}.json`]: serialize(held),
     "data/workspaces/notes.txt": "not a workspace\n",
     "data/providers.json": JSON.stringify(providerList, null, 2),
     "data/cli-commands.json": JSON.stringify(commandNames),

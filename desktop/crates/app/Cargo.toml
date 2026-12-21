@@ -18,9 +18,11 @@ fstack-core.workspace = true
 fstack-folder.workspace = true
 fstack-runtime = { path = "../runtime" }
 fstack-updater.workspace = true
+base64.workspace = true
 dirs.workspace = true
 gpui-kit.workspace = true
 icu_segmenter.workspace = true
+indexmap.workspace = true
 jiff.workspace = true
 markdown.workspace = true
 serde.workspace = true

@@ -139,6 +139,8 @@ pub struct TextArea {
     state: Entity<TextareaState>,
     mono: bool,
     min_h: f32,
+    /// `bg-background`: opaque in light mode, where the page's default is transparent.
+    opaque: bool,
 }
 
 impl TextArea {
@@ -149,7 +151,13 @@ impl TextArea {
             state: state.clone(),
             mono: false,
             min_h: 4.,
+            opaque: false,
         }
+    }
+
+    pub fn opaque(mut self) -> Self {
+        self.opaque = true;
+        self
     }
 
     /// `min-h-9` and the like, in rem: the page's default is `min-h-16`.
@@ -182,7 +190,11 @@ impl RenderOnce for TextArea {
             .rounded(ui.radius(1.))
             .border_1()
             .border_color(if focused { tk.ring } else { tk.input })
-            .bg(ui.control_fill(0.3))
+            .bg(if self.opaque && !tk.dark {
+                tk.background
+            } else {
+                ui.control_fill(0.3)
+            })
             .children(focused.then(|| focus_ring(ui, ui.radius(1.))))
             .child(inner)
     }
