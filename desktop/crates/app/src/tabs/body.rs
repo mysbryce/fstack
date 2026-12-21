@@ -1,10 +1,12 @@
 //! `client/src/routes/workspace.tsx`, the middle column's switch: the tab on show covers the workspace page with its file or
-//! its code graph, and a workspace's own tab leaves the page as it is.
+//! its code graph, and a workspace's own tab leaves the page as it is. The page shows it with `set_tab_content`, only while a
+//! file or the graph is on show.
 
 use super::file_view::{FileEvent, FileView};
 use super::graph_view::GraphView;
 use super::model::{Tab, Tabs};
 use crate::backend::Env;
+use crate::theme::Tokens;
 use gpui_kit::*;
 
 pub enum BodyEvent {
@@ -59,6 +61,7 @@ impl TabBody {
 
 impl Render for TabBody {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tk = *cx.global::<Tokens>();
         let (active, line) = {
             let tabs = self.tabs.read(cx);
             (tabs.active().cloned(), tabs.line())
@@ -101,6 +104,17 @@ impl Render for TabBody {
             }
             _ => None,
         }
-        .unwrap_or_else(|| div().into_any_element())
+        // Over the page's body, with a background of its own: the feed stays laid out underneath.
+        .map_or_else(
+            || div().into_any_element(),
+            |view| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(tk.background)
+                    .child(view)
+                    .into_any_element()
+            },
+        )
     }
 }

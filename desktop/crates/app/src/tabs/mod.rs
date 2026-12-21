@@ -9,6 +9,7 @@ mod graph_layout;
 mod graph_view;
 mod highlight;
 mod model;
+mod mount;
 mod path_menu;
 mod screen;
 mod strip;
@@ -17,6 +18,7 @@ pub use body::{BodyEvent, TabBody};
 pub use file_view::{FileEvent, FileView};
 pub use graph_view::GraphView;
 pub use model::{Draft, Tab, Tabs, TabsEvent};
+pub use mount::Mount;
 pub use screen::screen;
 pub use strip::TabStrip;
 

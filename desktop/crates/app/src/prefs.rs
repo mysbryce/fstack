@@ -214,6 +214,11 @@ pub fn get(cx: &App) -> &Prefs {
     &cx.global::<Store>().prefs
 }
 
+/// The data folder the preferences are kept in, for what else the app keeps there; none in a snapshot.
+pub fn data(cx: &App) -> Option<PathBuf> {
+    cx.global::<Store>().data.clone()
+}
+
 /// Changes the preferences, saves them and redraws every window, so a new language shows at once.
 pub fn update(cx: &mut App, change: impl FnOnce(&mut Prefs)) {
     let store = cx.global_mut::<Store>();

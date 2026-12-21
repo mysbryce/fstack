@@ -3,6 +3,7 @@
 use crate::backend::{self, Env};
 use crate::fields::Models;
 use crate::settings::{Settings, Tab};
+use crate::tabs::{Mount, Tab as PageTab, Tabs, TabsEvent};
 use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, agent_mark, icon, ring_shadow};
 use crate::workspace::WorkspacePage;
 use crate::workspace_form::{FormEvent, WorkspaceForm};
@@ -26,6 +27,10 @@ pub struct Shell {
     settings: Entity<Settings>,
     /// The open workspace's page, with the id it was made for.
     page: Option<(String, Entity<WorkspacePage>)>,
+    /// The open tabs of every workspace and the edits not saved in them, which outlive a page.
+    tabs: Entity<Tabs>,
+    /// The tab strip and the file or graph view that sit in `page`.
+    mounted: Option<Entity<Mount>>,
 }
 
 /// Reads each CLI's model list again: `agy models` asks the network, so the lists fill in when they are back.
@@ -59,6 +64,20 @@ impl Shell {
         };
         reload_catalog(&env, cx);
         let settings = cx.new(|cx| Settings::new(shell, env.clone(), tab, window, cx));
+        let tabs = cx.new(|cx| {
+            let mut tabs = Tabs::new(crate::prefs::data(cx));
+            // The page opens the workspace's own tab for a route to it.
+            if let Route::Workspace(id) = &route {
+                tabs.go(PageTab::workspace(id), None, cx);
+            }
+            tabs
+        });
+        // The tab on show is the page's route.
+        cx.subscribe(&tabs, |this, _, event: &TabsEvent, cx| match event {
+            TabsEvent::Go(tab) => this.go(Route::Workspace(tab.ws.clone()), cx),
+            TabsEvent::Home => this.go(Route::Home, cx),
+        })
+        .detach();
         Shell {
             workspaces: backend::workspaces(&env),
             env,
@@ -66,7 +85,25 @@ impl Shell {
             form: None,
             settings,
             page: None,
+            tabs,
+            mounted: None,
         }
+    }
+
+    pub fn tabs(&self) -> Entity<Tabs> {
+        self.tabs.clone()
+    }
+
+    /// The view of the tab on show, while a workspace's page is.
+    pub fn body(&self, cx: &App) -> Option<Entity<crate::tabs::TabBody>> {
+        self.mounted.as_ref().map(|mount| mount.read(cx).body().clone())
+    }
+
+    /// Shows a workspace's own tab, as the sidebar and a new workspace do.
+    fn open(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.tabs
+            .update(cx, |tabs, cx| tabs.go(PageTab::workspace(id), None, cx));
+        self.go(Route::Workspace(id.to_owned()), cx);
     }
 
     pub fn settings(&self) -> Entity<Settings> {
@@ -113,13 +150,16 @@ impl Shell {
             match event {
                 FormEvent::Saved { workspace, created } => {
                     if *created {
-                        this.route = Route::Workspace(workspace.id.clone());
+                        this.open(&workspace.id, cx);
                     }
                 }
                 FormEvent::Deleted => this.route = Route::Home,
                 FormEvent::Closed => {}
             }
             this.workspaces = backend::workspaces(&this.env);
+            if let Some(mount) = this.mounted.clone() {
+                mount.update(cx, |mount, cx| mount.workspaces_changed(cx));
+            }
             this.form = None;
             cx.notify();
         })
@@ -187,7 +227,7 @@ impl Shell {
                     ])
                 })
                 .when(!active, |d| d.hover(move |s| s.bg(tk.accent).text_color(tk.foreground)))
-                .on_click(cx.listener(move |this, _, _, cx| this.go(Route::Workspace(id.clone()), cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.open(&id, cx)))
                 .child(agent_mark(
                     w.config.orchestrator.agent,
                     ui.r(1.),
@@ -362,15 +402,19 @@ impl Shell {
     fn page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<WorkspacePage>> {
         let Route::Workspace(id) = &self.route else {
             self.page = None;
+            self.mounted = None;
             return None;
         };
         if self.page.as_ref().is_none_or(|(open, _)| open != id) {
             if !self.workspaces.iter().any(|w| &w.id == id) {
                 self.page = None;
+                self.mounted = None;
                 return None;
             }
             let (shell, env, id) = (cx.weak_entity(), self.env.clone(), id.clone());
-            let page = cx.new(|cx| WorkspacePage::new(shell, env, id.clone(), window, cx));
+            let page = cx.new(|cx| WorkspacePage::new(shell, env.clone(), id.clone(), window, cx));
+            let (tabs, mounting) = (self.tabs.clone(), page.clone());
+            self.mounted = Some(cx.new(|cx| Mount::new(mounting, tabs, env, window, cx)));
             self.page = Some((id, page));
         }
         self.page.as_ref().map(|(_, page)| page.clone())
@@ -422,10 +466,11 @@ impl Render for Shell {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{AgentKind, Env, Route, Shell, Tab, Ui, backend};
+    use super::{AgentKind, Env, PageTab, Route, Shell, Tab, Ui, backend};
     use crate::prefs::{self, Prefs};
+    use crate::tabs::BodyEvent;
     use fstack_core::Locale;
-    use gpui_kit::{TestAppContext, WindowHandle};
+    use gpui_kit::{AppContext as _, TestAppContext, WindowHandle};
 
     /// A shell over an empty data folder, with a real folder to make workspaces in.
     struct Rig {
@@ -545,6 +590,82 @@ mod tests {
                 assert_eq!(shell.route, Route::Home);
                 assert!(shell.workspaces.is_empty());
             })
+            .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn a_file_tab_covers_the_feed_and_a_path_goes_back_to_the_workspaces_own_tab(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("a.ts"), "export {};\n").unwrap();
+        let cwd = folder.path().to_string_lossy().into_owned();
+        let made = std::cell::RefCell::new(String::new());
+        let rig = rig(cx, |env| {
+            let config = fstack_core::WorkspaceConfig {
+                name: "Shop".into(),
+                cwd: cwd.clone(),
+                permission: fstack_core::Permission::Edit,
+                allow: Vec::new(),
+                instructions: String::new(),
+                orchestrator: fstack_core::AgentConfig {
+                    agent: AgentKind::Claude,
+                    model: String::new(),
+                    effort: String::new(),
+                },
+                fallbacks: Vec::new(),
+                roster: Vec::new(),
+                agents: vec![AgentKind::Claude],
+                budget: 0,
+                max_workers: 6,
+                review: false,
+            };
+            made.replace(backend::create(env, &config).unwrap().id);
+            Route::Workspace(made.borrow().clone())
+        });
+        let id = made.take();
+        // The page and its tabs are made by the first frame.
+        let paint = |cx: &mut TestAppContext| {
+            cx.update_window(rig.window.into(), |_, window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+        paint(cx);
+        let (tabs, mount) = rig
+            .window
+            .read_with(cx, |shell, _| {
+                (shell.tabs(), shell.mounted.clone().expect("the page has its tabs"))
+            })
+            .unwrap();
+        let own = PageTab::workspace(&id);
+        assert_eq!(tabs.read_with(cx, |t, _| t.active().cloned()), Some(own.clone()));
+        assert!(
+            !mount.read_with(cx, |m, _| m.covered()),
+            "the workspace's own tab shows the feed"
+        );
+
+        tabs.update(cx, |t, cx| t.go(PageTab::file(&id, "a.ts"), None, cx));
+        paint(cx);
+        assert!(mount.read_with(cx, |m, _| m.covered()), "a file covers the feed");
+        let body = mount.read_with(cx, |m, _| m.body().clone());
+        assert!(body.read_with(cx, |b, _| b.file_view().is_some()));
+
+        // "Put path in the message" on the file: back to the workspace's own tab, where the message box is.
+        body.update(cx, |_, cx| cx.emit(BodyEvent::Insert("a.ts".into())));
+        paint(cx);
+        assert_eq!(tabs.read_with(cx, |t, _| t.active().cloned()), Some(own.clone()));
+        assert!(!mount.read_with(cx, |m, _| m.covered()));
+
+        // The last tab closed goes home.
+        let file = PageTab::file(&id, "a.ts");
+        tabs.update(cx, |t, cx| {
+            t.close(&file, &[own.clone(), file.clone()], cx);
+            t.close(&own, std::slice::from_ref(&own), cx);
+        });
+        paint(cx);
+        rig.window
+            .read_with(cx, |shell, _| assert_eq!(shell.route, Route::Home))
             .unwrap();
     }
 
