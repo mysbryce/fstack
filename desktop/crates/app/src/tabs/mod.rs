@@ -10,7 +10,7 @@ mod graph_view;
 mod highlight;
 mod model;
 mod mount;
-mod path_menu;
+pub mod path_menu;
 mod screen;
 mod strip;
 
