@@ -655,7 +655,7 @@ impl Render for WorkspacePage {
                         .debug_selector(|| "offline".into())
                         .text(&ui, Size::Xs)
                         .child(icon("wifi-off", ui.r(0.875), tk.foreground))
-                        .child(ui.t("ws.offline")),
+                        .child(ui.t("ws.offlineApp")),
                 )
             })
             .child(

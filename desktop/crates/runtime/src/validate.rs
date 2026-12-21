@@ -38,7 +38,7 @@ impl ApiError {
 
     /// An error of the app itself, not of what it was sent.
     pub fn server(err: impl fmt::Display) -> Self {
-        Self::with(500, "err.server", params!("message" => err.to_string()))
+        Self::with(500, "err.app", params!("message" => err.to_string()))
     }
 
     pub fn message(&self, locale: Locale) -> String {

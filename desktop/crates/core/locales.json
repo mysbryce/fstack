@@ -35,6 +35,7 @@
       "prefs.reset": "กลับเป็นค่าเดิม",
       "prefs.providers": "Provider",
       "prov.desc": "เพิ่มผู้ให้บริการโมเดลที่มี API แบบ OpenAI-compatible แล้วโมเดลของมันจะรันเป็น agent ชื่อ api ซึ่ง fstack คุยกับ API เองโดยไม่ผ่าน CLI เลือก api ใน Workspace ได้เหมือน CLI ตัวอื่น ส่วนนี้เก็บไว้ที่เซิร์ฟเวอร์ ไม่ใช่ในเบราว์เซอร์",
+      "prov.descApp": "เพิ่มผู้ให้บริการโมเดลที่มี API แบบ OpenAI-compatible แล้วโมเดลของมันจะรันเป็น agent ชื่อ api ซึ่ง fstack คุยกับ API เองโดยไม่ผ่าน CLI เลือก api ใน Workspace ได้เหมือน CLI ตัวอื่น ส่วนนี้เก็บไว้ในโฟลเดอร์ข้อมูลของ fstack บนเครื่องนี้",
       "prov.add": "เพิ่ม Provider",
       "prov.edit": "แก้ Provider",
       "prov.editName": "แก้ {name}",
@@ -53,6 +54,7 @@
       "prov.keyKeep": "บันทึกไว้แล้ว เว้นว่างไว้เพื่อใช้ตัวเดิม",
       "prov.keyNone": "เว้นว่างได้ถ้า Provider ไม่ต้องใช้",
       "prov.keyHint": "เก็บเป็นข้อความธรรมดาใน data/providers.json บนเครื่องนี้",
+      "prov.keyHintApp": "เก็บเป็นข้อความธรรมดาใน providers.json ในโฟลเดอร์ข้อมูลของ fstack บนเครื่องนี้",
       "prov.models": "โมเดล",
       "prov.modelsHint": "แต่ละโมเดลมีระดับ effort ของตัวเอง ตั้งชื่ออะไรก็ได้ JSON ของ effort จะถูกรวมเข้าไปในทุกคำขอที่ใช้ effort นั้น",
       "prov.modelId": "Model ID",
@@ -66,6 +68,7 @@
       "prov.noEfforts": "ไม่มีระดับ effort: โมเดลจะใช้ค่าเริ่มต้นของ Provider",
       "prov.badJson": "JSON ของ {name} ไม่ใช่ JSON object",
       "prefs.desc": "ตั้งค่าเก็บไว้ในเบราว์เซอร์นี้",
+      "prefs.descApp": "ตั้งค่าเก็บไว้ในเครื่องนี้",
       "prefs.language": "ภาษา",
       "prefs.theme": "ธีม",
       "prefs.theme.light": "สว่าง",
@@ -79,6 +82,7 @@
       "prefs.preview": "ตัวอย่างข้อความ: orchestrator แบ่งงานให้ทีมแล้ว รอผลจาก api และ ui",
       "ws.loading": "กำลังโหลด",
       "ws.offline": "ขาดการเชื่อมต่อกับเซิร์ฟเวอร์ กำลังลองใหม่",
+      "ws.offlineApp": "Workspace นี้ไม่ส่งข้อมูลอัปเดตมาแล้ว",
       "ws.stopAll": "หยุดทั้งหมด",
       "ws.settings": "ตั้งค่า",
       "ws.paused": "ทีมพักอยู่",
@@ -501,6 +505,7 @@
       "md.copy": "คัดลอก",
       "md.copied": "คัดลอกแล้ว",
       "note.serverStopped": "เซิร์ฟเวอร์ถูกปิดระหว่างที่ {name} ทำงาน งานรอบนั้นจึงหยุดไป",
+      "note.appStopped": "fstack ถูกปิดระหว่างที่ {name} ทำงาน งานรอบนั้นจึงหยุดไป",
       "note.sharedByUser": "คุณอัปเดตบริบทร่วม (ฉบับที่ {rev})",
       "note.sharedClearedByUser": "คุณล้างบริบทร่วม (ฉบับที่ {rev})",
       "note.sharedByAgent": "{name} อัปเดตบริบทร่วม (ฉบับที่ {rev})",
@@ -594,7 +599,8 @@
       "err.updateNoAsset": "รุ่นนี้ไม่มีไฟล์ให้ดาวน์โหลดสำหรับเครื่องนี้ ให้โหลดรุ่นใหม่จาก GitHub เอง",
       "err.updateChecksum": "ไฟล์ที่ดาวน์โหลดไม่ตรงกับ SHA-256 ที่ประกาศไว้กับรุ่นนี้ จึงยังไม่ได้ติดตั้ง",
       "err.updateStuckFiles": "อัปเดตไม่สำเร็จที่ {step} และกลับไปเวอร์ชันเดิมไม่ได้ ({back}) ในโฟลเดอร์ fstack ให้เปลี่ยนชื่อ fstack.exe.old และ fgraph.exe.old กลับเป็น fstack.exe และ fgraph.exe ข้อผิดพลาดแรกคือ: {message}",
-      "err.server": "เซิร์ฟเวอร์ผิดพลาด: {message}"
+      "err.server": "เซิร์ฟเวอร์ผิดพลาด: {message}",
+      "err.app": "เกิดข้อผิดพลาด: {message}"
     }
   },
   "en": {
@@ -632,6 +638,7 @@
       "prefs.workspaceDesc": "What a new workspace starts with. You can still change it in the form, and workspaces you already have stay as they are.",
       "prefs.providers": "Providers",
       "prov.desc": "Add a model provider with an OpenAI-compatible API. Its models then run as the api agent, which fstack drives itself, with no CLI in between: pick api in a workspace like any CLI. These are saved on the server, not in this browser.",
+      "prov.descApp": "Add a model provider with an OpenAI-compatible API. Its models then run as the api agent, which fstack drives itself, with no CLI in between: pick api in a workspace like any CLI. These are saved in fstack's data folder on this computer.",
       "prov.add": "Add provider",
       "prov.edit": "Edit provider",
       "prov.editName": "Edit {name}",
@@ -650,6 +657,7 @@
       "prov.keyKeep": "Saved. Leave blank to keep it.",
       "prov.keyNone": "Leave blank if the provider needs none.",
       "prov.keyHint": "Kept as plain text in data/providers.json on this machine.",
+      "prov.keyHintApp": "Kept as plain text in providers.json, in fstack's data folder on this computer.",
       "prov.models": "Models",
       "prov.modelsHint": "Each model has its own effort levels, named as you like. An effort's JSON is merged into every request made with it.",
       "prov.modelId": "Model ID",
@@ -664,6 +672,7 @@
       "prov.badJson": "The JSON for {name} is not a JSON object",
       "prefs.reset": "Reset to defaults",
       "prefs.desc": "Saved in this browser.",
+      "prefs.descApp": "Saved on this computer.",
       "prefs.language": "Language",
       "prefs.theme": "Theme",
       "prefs.theme.light": "Light",
@@ -677,6 +686,7 @@
       "prefs.preview": "Sample: the orchestrator split the work and is waiting on api and ui.",
       "ws.loading": "Loading",
       "ws.offline": "Lost connection to the server. Retrying.",
+      "ws.offlineApp": "This workspace stopped sending updates.",
       "ws.stopAll": "Stop all",
       "ws.settings": "Settings",
       "ws.paused": "The team is paused.",
@@ -1099,6 +1109,7 @@
       "md.copy": "Copy",
       "md.copied": "Copied",
       "note.serverStopped": "The server stopped while {name} was working, so that turn ended.",
+      "note.appStopped": "fstack closed while {name} was working, so that turn ended.",
       "note.sharedByUser": "You updated the shared context (revision {rev})",
       "note.sharedClearedByUser": "You cleared the shared context (revision {rev})",
       "note.sharedByAgent": "{name} updated the shared context (revision {rev})",
@@ -1192,7 +1203,8 @@
       "err.updateNoAsset": "This release has no download for this computer. Get the new release from GitHub.",
       "err.updateChecksum": "The download does not match the SHA-256 published with the release, so it was not installed.",
       "err.updateStuckFiles": "The update failed at {step}, and going back failed too ({back}). In the fstack folder, rename fstack.exe.old and fgraph.exe.old back to fstack.exe and fgraph.exe. The first error: {message}",
-      "err.server": "Server error: {message}"
+      "err.server": "Server error: {message}",
+      "err.app": "Something went wrong: {message}"
     }
   }
 }

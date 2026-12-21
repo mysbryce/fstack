@@ -39,6 +39,8 @@ export const th = {
   "prefs.providers": "Provider",
   "prov.desc":
     "เพิ่มผู้ให้บริการโมเดลที่มี API แบบ OpenAI-compatible แล้วโมเดลของมันจะรันเป็น agent ชื่อ api ซึ่ง fstack คุยกับ API เองโดยไม่ผ่าน CLI เลือก api ใน Workspace ได้เหมือน CLI ตัวอื่น ส่วนนี้เก็บไว้ที่เซิร์ฟเวอร์ ไม่ใช่ในเบราว์เซอร์",
+  "prov.descApp":
+    "เพิ่มผู้ให้บริการโมเดลที่มี API แบบ OpenAI-compatible แล้วโมเดลของมันจะรันเป็น agent ชื่อ api ซึ่ง fstack คุยกับ API เองโดยไม่ผ่าน CLI เลือก api ใน Workspace ได้เหมือน CLI ตัวอื่น ส่วนนี้เก็บไว้ในโฟลเดอร์ข้อมูลของ fstack บนเครื่องนี้",
   "prov.add": "เพิ่ม Provider",
   "prov.edit": "แก้ Provider",
   "prov.editName": "แก้ {name}",
@@ -57,6 +59,7 @@ export const th = {
   "prov.keyKeep": "บันทึกไว้แล้ว เว้นว่างไว้เพื่อใช้ตัวเดิม",
   "prov.keyNone": "เว้นว่างได้ถ้า Provider ไม่ต้องใช้",
   "prov.keyHint": "เก็บเป็นข้อความธรรมดาใน data/providers.json บนเครื่องนี้",
+  "prov.keyHintApp": "เก็บเป็นข้อความธรรมดาใน providers.json ในโฟลเดอร์ข้อมูลของ fstack บนเครื่องนี้",
   "prov.models": "โมเดล",
   "prov.modelsHint":
     "แต่ละโมเดลมีระดับ effort ของตัวเอง ตั้งชื่ออะไรก็ได้ JSON ของ effort จะถูกรวมเข้าไปในทุกคำขอที่ใช้ effort นั้น",
@@ -71,6 +74,7 @@ export const th = {
   "prov.noEfforts": "ไม่มีระดับ effort: โมเดลจะใช้ค่าเริ่มต้นของ Provider",
   "prov.badJson": "JSON ของ {name} ไม่ใช่ JSON object",
   "prefs.desc": "ตั้งค่าเก็บไว้ในเบราว์เซอร์นี้",
+  "prefs.descApp": "ตั้งค่าเก็บไว้ในเครื่องนี้",
   "prefs.language": "ภาษา",
   "prefs.theme": "ธีม",
   "prefs.theme.light": "สว่าง",
@@ -85,6 +89,7 @@ export const th = {
 
   "ws.loading": "กำลังโหลด",
   "ws.offline": "ขาดการเชื่อมต่อกับเซิร์ฟเวอร์ กำลังลองใหม่",
+  "ws.offlineApp": "Workspace นี้ไม่ส่งข้อมูลอัปเดตมาแล้ว",
   "ws.stopAll": "หยุดทั้งหมด",
   "ws.settings": "ตั้งค่า",
   "ws.paused": "ทีมพักอยู่",
@@ -541,6 +546,7 @@ export const th = {
   "md.copied": "คัดลอกแล้ว",
 
   "note.serverStopped": "เซิร์ฟเวอร์ถูกปิดระหว่างที่ {name} ทำงาน งานรอบนั้นจึงหยุดไป",
+  "note.appStopped": "fstack ถูกปิดระหว่างที่ {name} ทำงาน งานรอบนั้นจึงหยุดไป",
   "note.sharedByUser": "คุณอัปเดตบริบทร่วม (ฉบับที่ {rev})",
   "note.sharedClearedByUser": "คุณล้างบริบทร่วม (ฉบับที่ {rev})",
   "note.sharedByAgent": "{name} อัปเดตบริบทร่วม (ฉบับที่ {rev})",
@@ -646,4 +652,5 @@ export const th = {
   "err.updateStuckFiles":
     "อัปเดตไม่สำเร็จที่ {step} และกลับไปเวอร์ชันเดิมไม่ได้ ({back}) ในโฟลเดอร์ fstack ให้เปลี่ยนชื่อ fstack.exe.old และ fgraph.exe.old กลับเป็น fstack.exe และ fgraph.exe ข้อผิดพลาดแรกคือ: {message}",
   "err.server": "เซิร์ฟเวอร์ผิดพลาด: {message}",
+  "err.app": "เกิดข้อผิดพลาด: {message}",
 };

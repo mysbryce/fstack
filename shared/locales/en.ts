@@ -39,6 +39,8 @@ export const en: Record<keyof typeof th, string> = {
   "prefs.providers": "Providers",
   "prov.desc":
     "Add a model provider with an OpenAI-compatible API. Its models then run as the api agent, which fstack drives itself, with no CLI in between: pick api in a workspace like any CLI. These are saved on the server, not in this browser.",
+  "prov.descApp":
+    "Add a model provider with an OpenAI-compatible API. Its models then run as the api agent, which fstack drives itself, with no CLI in between: pick api in a workspace like any CLI. These are saved in fstack's data folder on this computer.",
   "prov.add": "Add provider",
   "prov.edit": "Edit provider",
   "prov.editName": "Edit {name}",
@@ -58,6 +60,7 @@ export const en: Record<keyof typeof th, string> = {
   "prov.keyKeep": "Saved. Leave blank to keep it.",
   "prov.keyNone": "Leave blank if the provider needs none.",
   "prov.keyHint": "Kept as plain text in data/providers.json on this machine.",
+  "prov.keyHintApp": "Kept as plain text in providers.json, in fstack's data folder on this computer.",
   "prov.models": "Models",
   "prov.modelsHint":
     "Each model has its own effort levels, named as you like. An effort's JSON is merged into every request made with it.",
@@ -73,6 +76,7 @@ export const en: Record<keyof typeof th, string> = {
   "prov.badJson": "The JSON for {name} is not a JSON object",
   "prefs.reset": "Reset to defaults",
   "prefs.desc": "Saved in this browser.",
+  "prefs.descApp": "Saved on this computer.",
   "prefs.language": "Language",
   "prefs.theme": "Theme",
   "prefs.theme.light": "Light",
@@ -87,6 +91,7 @@ export const en: Record<keyof typeof th, string> = {
 
   "ws.loading": "Loading",
   "ws.offline": "Lost connection to the server. Retrying.",
+  "ws.offlineApp": "This workspace stopped sending updates.",
   "ws.stopAll": "Stop all",
   "ws.settings": "Settings",
   "ws.paused": "The team is paused.",
@@ -551,6 +556,7 @@ export const en: Record<keyof typeof th, string> = {
   "md.copied": "Copied",
 
   "note.serverStopped": "The server stopped while {name} was working, so that turn ended.",
+  "note.appStopped": "fstack closed while {name} was working, so that turn ended.",
   "note.sharedByUser": "You updated the shared context (revision {rev})",
   "note.sharedClearedByUser": "You cleared the shared context (revision {rev})",
   "note.sharedByAgent": "{name} updated the shared context (revision {rev})",
@@ -660,4 +666,5 @@ export const en: Record<keyof typeof th, string> = {
   "err.updateStuckFiles":
     "The update failed at {step}, and going back failed too ({back}). In the fstack folder, rename fstack.exe.old and fgraph.exe.old back to fstack.exe and fgraph.exe. The first error: {message}",
   "err.server": "Server error: {message}",
+  "err.app": "Something went wrong: {message}",
 };
