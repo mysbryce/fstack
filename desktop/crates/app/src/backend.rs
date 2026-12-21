@@ -47,7 +47,8 @@ impl Env {
     }
 
     /// For a snapshot or a test: a stand-in `agy` that lists no models stands first on the path, so nothing asks the network
-    /// and the model lists are the same every time. `home` is where the CLIs' own lists and skills are looked for.
+    /// and the model lists are the same every time. Only its folders are searched for a CLI, so a session never starts one
+    /// that is installed. `home` is where the CLIs' own lists and skills are looked for.
     pub fn offline(data: PathBuf, home: PathBuf) -> io::Result<Env> {
         let bin = data.join("offline");
         std::fs::create_dir_all(&bin)?;
@@ -64,6 +65,7 @@ impl Env {
             Options {
                 path: vec![bin],
                 home: Some(home),
+                isolated: true,
             },
         )?;
         // The update check asks a port nothing listens on: a test or a snapshot never reaches GitHub.

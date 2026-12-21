@@ -60,6 +60,7 @@ impl Lab {
         let options = Options {
             path: vec![self.bin.clone()],
             home: Some(self.dir.path().join("home")),
+            ..Default::default()
         };
         self.rt = Some(Runtime::start(&self.data, options).expect("the runtime starts"));
     }

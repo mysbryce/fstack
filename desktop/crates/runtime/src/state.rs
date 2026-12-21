@@ -49,6 +49,8 @@ pub struct Options {
     pub path: Vec<PathBuf>,
     /// The user's home folder, where codex keeps its model list. The OS one when left out.
     pub home: Option<PathBuf>,
+    /// Search only `path`, not the machine's PATH: a snapshot or a test must never start a CLI that is installed.
+    pub isolated: bool,
 }
 
 /// What every workspace shares.
