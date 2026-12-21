@@ -17,6 +17,8 @@ export type Step =
   | { key: "Tab" | "Enter" | "Escape"; shift?: boolean }
   | { type: string }
   | { rightClick: [x: number, y: number] }
+  /** A right-click on the first element this selector finds, at its center or at `at`. */
+  | { rightClickOn: string; at?: [x: number, y: number] }
   | { wait: number }
   | { eval: string };
 
@@ -82,7 +84,12 @@ export async function startServer(
       PORT: String(port),
       USERPROFILE: home,
       HOME: home,
-      PATH: [bunDir, process.env.SystemRoot ? path.join(process.env.SystemRoot, "System32") : ""].join(path.delimiter),
+      // git is on it for the Files and Git tabs; the rest of the machine's PATH is not.
+      PATH: [
+        bunDir,
+        process.env.SystemRoot ? path.join(process.env.SystemRoot, "System32") : "",
+        path.dirname(Bun.which("git") ?? ""),
+      ].join(path.delimiter),
       FSTACK_RELEASES_URL: "http://127.0.0.1:9/none",
     },
     stdout: "ignore",
@@ -142,8 +149,13 @@ async function run(browser: Browser, step: Step) {
       await browser.send("Input.dispatchKeyEvent", { type: "keyUp", key: char });
       await Bun.sleep(40);
     }
-  } else if ("rightClick" in step) {
-    const [x, y] = step.rightClick;
+  } else if ("rightClick" in step || "rightClickOn" in step) {
+    let [x, y] = "rightClick" in step ? step.rightClick : (step.at ?? []);
+    if ("rightClickOn" in step) {
+      const el = `__find(${JSON.stringify(step.rightClickOn)})`;
+      await browser.eval(`${el}.scrollIntoView({ block: 'nearest' })`);
+      [x, y] = step.at ?? (await browser.eval<[number, number]>(`__center(${el})`));
+    }
     await browser.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     await browser.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "right", clickCount: 1 });
     await browser.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "right", clickCount: 1 });
