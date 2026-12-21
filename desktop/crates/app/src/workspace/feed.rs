@@ -12,7 +12,7 @@ use super::select::{self, CopySelection, Scope, Selectable, Selection};
 use super::usage::{detail_text, turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
-use crate::ui::{Bar, ScrollPresets, Size, Tip, Tw, Ui, icon};
+use crate::ui::{Bar, Lines, ScrollPresets, Size, Tip, Tw, Ui, icon};
 use fstack_agents::protocol::report_text;
 use fstack_core::{
     AgentKind, Health, Locale, LogEntry, LogKind, Param, Report, ReportStatus, Session, SessionStatus, WorkspaceState,
@@ -543,7 +543,7 @@ fn notice(ui: &Ui, e: &LogEntry) -> Div {
             .text_center()
             .text(ui, Size::Xs)
             .line_height(relative(1.625))
-            .child(said)
+            .child(Lines::new(said).dither(e.id))
             .children(e.stat.as_ref().map(|stat| {
                 div()
                     .id(SharedString::from(format!("turn-meta-{}", e.id)))
@@ -932,7 +932,7 @@ fn empty(ui: &Ui, focus: Option<&str>) -> Div {
                     .text(ui, Size::Sm)
                     .line_height(relative(1.625))
                     .text_color(tk.muted_foreground)
-                    .child(ui.t("feed.emptyHint")),
+                    .child(Lines::new(ui.t("feed.emptyHint"))),
             )
         })
 }
@@ -1762,6 +1762,19 @@ mod tests {
         ];
         // The page: a 28px summary under a 12px gap.
         assert_eq!(heights(cx, &log)[2], 40.);
+    }
+
+    #[gpui_kit::test]
+    fn a_message_of_sixteen_lines_is_as_tall_as_the_page_s(cx: &mut TestAppContext) {
+        let lines: Vec<String> = (1..=16).map(|n| format!("Line {n}")).collect();
+        let text = lines.join("\n");
+        // The last row has the feed's bottom padding in it, so a notice follows.
+        let log = [
+            (LogKind::Message, "user", Some("orchestrator"), text.as_str()),
+            (LogKind::Notice, "app", None, "Paused."),
+        ];
+        // The page: 16 lines of 15px at 1.625 (390) in 20px of padding, a 4px gap and a 16px time, under a 12px gap.
+        assert_eq!(heights(cx, &log)[1], 442.);
     }
 
     #[gpui_kit::test]

@@ -11,6 +11,7 @@
 // not selectable; a double click takes a run of letters and digits, so a Thai phrase is one word. Add what a reader asks for.
 
 use crate::theme::Tokens;
+use crate::ui::{Lines, LinesLayout};
 use gpui_kit::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -496,10 +497,10 @@ impl Selectable {
     }
 }
 
-/// The text as one block, found by the layout GPUI made of it.
+/// The text as one block, found by the layout `Lines` made of it.
 struct Words {
     text: SharedString,
-    layout: TextLayout,
+    layout: LinesLayout,
 }
 
 impl Block for Words {
@@ -526,7 +527,7 @@ impl Block for Words {
 }
 
 impl Element for Selectable {
-    type RequestLayoutState = (StyledText, Option<Claim>);
+    type RequestLayoutState = (AnyElement, LinesLayout, Option<Claim>);
     type PrepaintState = Option<Hitbox>;
 
     fn id(&self) -> Option<ElementId> {
@@ -550,16 +551,14 @@ impl Element for Selectable {
             .and_then(Claim::range)
             .map(|(a, b)| (boundary(&self.text, a), boundary(&self.text, b)))
             .filter(|(a, b)| a < b);
-        let mut styled = StyledText::new(self.text.clone());
+        let mut lines = Lines::new(self.text.clone());
         if let Some((a, b)) = marked {
-            let shade = HighlightStyle {
-                background_color: Some(self.tint),
-                ..HighlightStyle::default()
-            };
-            styled = styled.with_highlights([(a..b, shade)]);
+            lines = lines.marked(a..b, self.tint);
         }
-        let (id, ()) = styled.request_layout(None, None, window, cx);
-        (id, (styled, claim))
+        let layout = lines.layout();
+        let mut shown = lines.into_any_element();
+        let id = shown.request_layout(window, cx);
+        (id, (shown, layout, claim))
     }
 
     fn prepaint(
@@ -567,11 +566,11 @@ impl Element for Selectable {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        (styled, claim): &mut Self::RequestLayoutState,
+        (shown, _, claim): &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Hitbox> {
-        styled.prepaint(None, None, bounds, &mut (), window, cx);
+        shown.prepaint(window, cx);
         claim
             .as_ref()
             .map(|_| window.insert_hitbox(bounds, HitboxBehavior::Normal))
@@ -582,12 +581,12 @@ impl Element for Selectable {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        (styled, claim): &mut Self::RequestLayoutState,
+        (shown, layout, claim): &mut Self::RequestLayoutState,
         area: &mut Option<Hitbox>,
         window: &mut Window,
         cx: &mut App,
     ) {
-        styled.paint(None, None, bounds, &mut (), &mut (), window, cx);
+        shown.paint(window, cx);
         if let Some(area) = area {
             window.set_cursor_style(CursorStyle::IBeam, area);
         }
@@ -597,7 +596,7 @@ impl Element for Selectable {
                 window,
                 Rc::new(Words {
                     text: self.text.clone(),
-                    layout: styled.layout().clone(),
+                    layout: layout.clone(),
                 }),
             );
         }
