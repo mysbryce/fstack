@@ -1,6 +1,6 @@
 //! Retries and fallbacks: what happens to the messages of a turn that failed (server/runtime/failures.ts).
 
-use crate::retry::{FOREVER, classify_failure, clock, pick_config, reset_time, rest_until, retry_delay};
+use crate::retry::{FOREVER, classify_failure, clock, jitter, pick_config, reset_time, rest_until, retry_delay};
 use crate::routing::{balance, bound_to, drop_bound};
 use crate::state::{Rt, now_ms};
 use fstack_agents::protocol::agent_name;
@@ -36,8 +36,7 @@ pub fn retry_later(rt: &mut Rt, name: &str, batch: &[Msg], error: &str, stat: Tu
     let attempt = s.retry.as_ref().map_or(0, |r| r.attempt);
     if let Some(delay) = retry_delay(kind, error, attempt, now) {
         // Jitter keeps sessions that failed together from all retrying in the same second.
-        let jitter = 0.8 + rand_unit() * 0.4;
-        let at = now + (delay as f64 * jitter).round() as u64;
+        let at = now + jitter(delay, rand_unit());
         let s = rt.session_mut(name).expect("found above");
         s.retry = Some(Retry {
             at,

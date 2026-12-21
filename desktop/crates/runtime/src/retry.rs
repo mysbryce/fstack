@@ -119,6 +119,11 @@ pub fn reset_time(error: &str, now: u64) -> Option<u64> {
     clock_time(now, hour, c.get(2).map_or(0, |m| m.as_str().parse().unwrap_or(0)))
 }
 
+/// `delay` spread by 20% either way, by `unit` in 0..1.
+pub fn jitter(delay: u64, unit: f64) -> u64 {
+    (delay as f64 * (0.8 + unit * 0.4)).round() as u64
+}
+
 /// How long to wait before running the same turn again on the same CLI, or None to stop trying it. Waits by attempt;
 /// quota and fatal failures are not retried in place.
 pub fn retry_delay(kind: FailureKind, error: &str, attempt: u32, now: u64) -> Option<u64> {
@@ -177,6 +182,14 @@ mod tests {
     fn local(y: i16, mo: i8, d: i8, h: i8, min: i8) -> u64 {
         let at = jiff::civil::date(y, mo, d).at(h, min, 0, 0);
         at.to_zoned(TimeZone::system()).unwrap().timestamp().as_millisecond() as u64
+    }
+
+    #[test]
+    fn the_jitter_spreads_a_wait_by_20_percent_either_way() {
+        assert_eq!(
+            (jitter(10_000, 0.0), jitter(10_000, 0.5), jitter(10_000, 1.0)),
+            (8_000, 10_000, 12_000)
+        );
     }
 
     #[test]
