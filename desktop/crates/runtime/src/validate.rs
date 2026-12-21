@@ -154,13 +154,13 @@ pub fn parse_config(body: &Value) -> Result<WorkspaceConfig, ApiError> {
         None => vec![],
     };
     // Older clients send no list: every CLI, as before.
-    let agents: Vec<AgentKind> = match &body["agents"] {
-        Value::Null => AgentKind::ALL.to_vec(),
-        Value::Array(list) => AgentKind::ALL
+    let agents: Vec<AgentKind> = match body.get("agents") {
+        None => AgentKind::ALL.to_vec(),
+        Some(Value::Array(list)) => AgentKind::ALL
             .into_iter()
             .filter(|a| list.iter().any(|x| x.as_str() == Some(agent_name(*a))))
             .collect(),
-        _ => vec![],
+        Some(_) => vec![],
     };
     for a in std::iter::once(&orchestrator)
         .chain(&fallbacks)
@@ -182,7 +182,7 @@ pub fn parse_config(body: &Value) -> Result<WorkspaceConfig, ApiError> {
         roster,
         agents,
         budget: budget(&body["budget"])?,
-        max_workers: max_workers(&body["maxWorkers"])?,
+        max_workers: max_workers(body.get("maxWorkers"))?,
         review: body["review"] == true,
     })
 }
@@ -216,10 +216,10 @@ pub fn allow_list(v: &Value) -> Result<Vec<String>, ApiError> {
     Ok(found)
 }
 
-pub fn max_workers(v: &Value) -> Result<u32, ApiError> {
+pub fn max_workers(v: Option<&Value>) -> Result<u32, ApiError> {
     match v {
-        Value::Null => Ok(6),
-        v => whole(v)
+        None => Ok(6),
+        Some(v) => whole(v)
             .filter(|n| (0.0..=50.0).contains(n))
             .map(|n| n as u32)
             .ok_or_else(|| ApiError::new(400, "err.maxWorkers")),
@@ -322,6 +322,12 @@ mod tests {
             key(parse_config(&config(json!({ "maxWorkers": 51 })))),
             "err.maxWorkers"
         );
+        // A key that is there with null is a value, not a missing one.
+        assert_eq!(
+            key(parse_config(&config(json!({ "maxWorkers": null })))),
+            "err.maxWorkers"
+        );
+        assert_eq!(key(parse_config(&config(json!({ "agents": null })))), "err.agentOff");
         assert_eq!(key(parse_config(&config(json!({ "budget": 1.5 })))), "err.budget");
         assert_eq!(
             key(parse_config(&config(json!({ "allow": ["rm $HOME"] })))),
@@ -340,6 +346,20 @@ mod tests {
         );
         assert_eq!(allow_list(&Value::Null).unwrap(), Vec::<String>::new());
         assert!(allow_list(&json!("npm")).is_err());
+    }
+
+    #[test]
+    fn a_command_with_a_character_that_could_widen_its_rule_is_refused() {
+        for c in ['(', ')', '*', ';', '&', '|', '<', '>', '`', '$', '"', '\'', '\\'] {
+            let line = format!("npm test{c}x");
+            let err = allow_list(&json!([line])).unwrap_err();
+            assert_eq!(err.key, "err.allow", "{c:?}");
+        }
+        // Brackets and braces are not refused: only the characters the CLIs' own rule syntax reads.
+        assert_eq!(
+            allow_list(&json!(["ls [a]", "echo {x}"])).unwrap(),
+            ["ls [a]", "echo {x}"]
+        );
     }
 
     #[test]
