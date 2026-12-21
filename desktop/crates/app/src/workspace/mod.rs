@@ -636,16 +636,19 @@ impl Render for WorkspacePage {
                     )
                     .child(
                         div()
+                            .id("workspace-cwd")
                             .truncate()
                             .mono(&ui, Size::Rem(0.6875))
                             .line_height(relative(1.5))
                             .text_color(tk.muted_foreground)
+                            .tip(config.cwd.clone())
                             .child(config.cwd.clone()),
                     ),
             )
             .when(ui.md(), |d| {
                 d.child(
                     div()
+                        .id("workspace-permission")
                         .flex_none()
                         .rounded_full()
                         .bg(tk.muted)
@@ -653,6 +656,11 @@ impl Render for WorkspacePage {
                         .py(ui.r(0.125))
                         .text(&ui, Size::Xs)
                         .text_color(tk.muted_foreground)
+                        .tip(ui.t(match config.permission {
+                            Permission::Read => "perm.read.detail",
+                            Permission::Edit => "perm.edit.detail",
+                            Permission::Full => "perm.full.detail",
+                        }))
                         .child(ui.t(perm)),
                 )
             })

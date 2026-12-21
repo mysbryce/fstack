@@ -369,6 +369,7 @@ impl Rail {
                     .w(ui.r(1.75))
                     .rounded(ui.radius(0.8).min(px(10.)))
                     .cursor_pointer()
+                    .tip(ui.t(status_key(task.status)))
                     .on_click(cx.listener(move |rail, _, _, cx| {
                         rail.board.status_open = if rail.board.status_open == Some(id) {
                             None

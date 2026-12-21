@@ -9,7 +9,7 @@ use super::live::{self, live_card};
 use super::markdown::md;
 use super::measure::{Face, text_width, widest};
 use super::select::{self, CopySelection, Scope, Selectable, Selection};
-use super::usage::{turn_meta, turn_text};
+use super::usage::{detail_text, turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
 use crate::ui::{Bar, ScrollPresets, Size, Tip, Tw, Ui, icon};
@@ -530,11 +530,13 @@ fn notice(ui: &Ui, e: &LogEntry) -> Div {
             .text(ui, Size::Xs)
             .line_height(relative(1.625))
             .child(said)
-            .children(
-                e.stat
-                    .as_ref()
-                    .map(|stat| div().child(turn_meta(ui, stat)).font_features(fonts::tabular())),
-            ),
+            .children(e.stat.as_ref().map(|stat| {
+                div()
+                    .id(SharedString::from(format!("turn-meta-{}", e.id)))
+                    .tip(detail_text(ui, stat))
+                    .child(turn_meta(ui, stat))
+                    .font_features(fonts::tabular())
+            })),
     )
 }
 
@@ -699,11 +701,12 @@ fn reply(ui: &Rows, e: &LogEntry, sent_to: &[String], sessions: &[Session], wind
             let text = ui.tp("feed.sentTo", &[("names", Param::from(sent_to.join(", ")))]);
             d.child(piece(&text).child(text))
         })
-        .children(
-            e.stat
-                .as_ref()
-                .map(|stat| piece(&turn_text(ui, stat)).child(turn_meta(ui, stat))),
-        )
+        .children(e.stat.as_ref().map(|stat| {
+            piece(&turn_text(ui, stat))
+                .id(SharedString::from(format!("turn-meta-{}", e.id)))
+                .tip(detail_text(ui, stat))
+                .child(turn_meta(ui, stat))
+        }))
         .child({
             let at = format::time(ui.locale, e.at);
             piece(&at).child(at)

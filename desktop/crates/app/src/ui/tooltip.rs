@@ -25,10 +25,12 @@ impl Render for TipView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
+        let text = self.0.clone();
         // The wrapper's margin keeps the note off the pointer, which GPUI puts it at.
-        div().m(px(12.)).child(
+        // Two selectors for the tests: any note, and the note with this text.
+        div().m(px(12.)).debug_selector(|| "tip".into()).child(
             div()
-                .debug_selector(|| "tip".into())
+                .debug_selector(move || format!("tip:{text}"))
                 .max_w(ui.r(20.))
                 .rounded(ui.radius(0.8))
                 .bg(tk.popover)
@@ -57,13 +59,24 @@ mod tests {
 
     impl Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().child(
-                div()
-                    .id("target")
-                    .debug_selector(|| "target".into())
-                    .size(px(40.))
-                    .tip("Edit provider"),
-            )
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .id("target")
+                        .debug_selector(|| "target".into())
+                        .size(px(40.))
+                        .tip("Edit provider"),
+                )
+                .child(
+                    div().id("outer").size(px(80.)).tip("outer").child(
+                        div()
+                            .id("inner")
+                            .debug_selector(|| "inner".into())
+                            .size(px(20.))
+                            .tip("inner"),
+                    ),
+                )
         }
     }
 
@@ -79,14 +92,37 @@ mod tests {
         let target = cx.debug_bounds("target").expect("the target is drawn");
         cx.simulate_mouse_move(target.center(), None, Modifiers::none());
         assert!(
-            cx.debug_bounds("tip").is_none(),
+            cx.debug_bounds("tip:Edit provider").is_none(),
             "nothing shows before the pointer has rested"
         );
         cx.executor().advance_clock(Duration::from_millis(600));
         cx.run_until_parked();
-        assert!(cx.debug_bounds("tip").is_some(), "the note shows once it has");
+        assert!(
+            cx.debug_bounds("tip:Edit provider").is_some(),
+            "the note shows once it has"
+        );
         cx.simulate_mouse_move(point(px(900.), px(700.)), None, Modifiers::none());
         cx.run_until_parked();
-        assert!(cx.debug_bounds("tip").is_none(), "and goes when the pointer leaves");
+        assert!(
+            cx.debug_bounds("tip:Edit provider").is_none(),
+            "and goes when the pointer leaves"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn only_the_innermost_note_shows_over_a_child_that_has_one(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|_, _| Host);
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.run_until_parked();
+        let inner = cx.debug_bounds("inner").expect("the child is drawn");
+        cx.simulate_mouse_move(inner.center(), None, Modifiers::none());
+        cx.executor().advance_clock(Duration::from_millis(600));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("tip:inner").is_some(), "the child's note shows");
+        assert!(cx.debug_bounds("tip:outer").is_none(), "and the parent's does not");
     }
 }
