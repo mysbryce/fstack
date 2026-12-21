@@ -119,14 +119,15 @@ def line_metrics(font: ttLib.TTFont, size: float | None) -> tuple[float, float]:
     larger of every font's (Sarabun's are taller), and the browser takes them from the first font alone.
 
     The browser rounds each to whole px, then centres the pair in the line box and rounds down. GPUI keeps them as they
-    are and rounds the glyph position down, so for a size the page uses the metrics become the browser's whole px with a
-    quarter px moved from the descent to the ascent: that lands the baseline in the same pixel row for any line height."""
+    are and rounds the glyph position to the nearest pixel, so for a size the page uses the metrics become the browser's
+    whole px with a quarter px moved from the ascent to the descent: that puts the baseline half a pixel higher, which
+    the rounding takes to the same pixel row for an odd and an even gap between the line and the pair."""
     upem = font["head"].unitsPerEm
     ascent, descent = font["hhea"].ascent, -font["hhea"].descent
     if size is None:
         return ascent, descent
     a, d = math.floor(ascent / upem * size + 0.5), math.floor(descent / upem * size + 0.5)
-    return (a + 0.25) / size * upem, (d - 0.25) / size * upem
+    return (a - 0.25) / size * upem, (d + 0.25) / size * upem
 
 
 def build(
