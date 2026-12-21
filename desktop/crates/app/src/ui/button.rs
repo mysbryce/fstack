@@ -179,8 +179,12 @@ impl RenderOnce for Button {
         let radius = if self.pill { px(9999.) } else { rounded };
         // `focus-visible`: the ring of a button shows for the keyboard, not for a click.
         let focused = !disabled && focus.is_focused(window) && window.last_input_was_keyboard();
+        // `bg-clip-padding`: the fill stops inside the border, which GPUI's background does not. The fill is a child that
+        // fills the padding box, and a hover colors it through the group.
+        let group = SharedString::from(format!("{:?}-fill", self.id));
         div()
             .id(self.id)
+            .group(group.clone())
             .track_focus(&focus)
             .relative()
             .flex()
@@ -195,7 +199,14 @@ impl RenderOnce for Button {
             .rounded(radius)
             .border_1()
             .border_color(if focused { ring } else { border })
-            .bg(bg)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded((radius - px(1.)).max(px(0.)))
+                    .bg(bg)
+                    .when(!disabled, |d| d.group_hover(group, move |s| s.bg(hover_bg))),
+            )
             .text_color(self.fg.unwrap_or(fg))
             .text(ui, text)
             .medium()
@@ -203,7 +214,6 @@ impl RenderOnce for Button {
             .when(disabled && !solid, |d| d.opacity(0.5))
             .when(!disabled, |d| {
                 d.cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
                     .active(|s| s.top(px(1.)))
                     .when_some(on_click, |d, f| d.on_click(f))
                     // A disabled button has `pointer-events-none`, so its `title` never shows.
