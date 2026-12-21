@@ -1223,9 +1223,10 @@ impl Render for Feed {
         let land = {
             let (list, preset) = (self.list.clone(), self.preset.clone());
             canvas(
-                move |_, window, _| {
+                move |bounds, window, _| {
                     let Some(want) = preset.get() else { return };
-                    if list.item_count() == 0 {
+                    // The first frames can be of a window with no size yet, in which every row is measured at no width.
+                    if list.item_count() == 0 || bounds.size.width <= px(0.) || bounds.size.height <= px(0.) {
                         return;
                     }
                     preset.set(None);
@@ -1901,6 +1902,40 @@ mod tests {
                 "at {want}px: {landed:?} for {wanted:?}"
             );
         }
+    }
+
+    #[gpui_kit::test]
+    fn a_pixel_offset_waits_for_the_window_to_have_a_size(cx: &mut TestAppContext) {
+        let state = learned_state(12);
+        let top_after = |cx: &mut TestAppContext, empty_frame: bool| {
+            cx.update(|cx| crate::scroll_to("feed", 2100., cx));
+            crate::testing::init(cx);
+            let window = cx.add_window(|_, cx| Probe(cx.new(|cx| Feed::new(cx))));
+            let feed = window.read_with(cx, |p, _| p.0.clone()).unwrap();
+            let rig = Rig { window, feed };
+            let resize = |cx: &mut TestAppContext, to| {
+                VisualTestContext::from_window(window.into(), cx).simulate_resize(to);
+            };
+            let normal = rig.window.update(cx, |_, window, _| window.viewport_size()).unwrap();
+            if empty_frame {
+                // The snapshot tool's first frame: rows to measure and nowhere to put them.
+                resize(cx, size(px(0.), px(0.)));
+                rig.set(cx, &state);
+                rig.frame(cx);
+                resize(cx, normal);
+            } else {
+                rig.set(cx, &state);
+            }
+            for _ in 0..4 {
+                rig.frame(cx);
+            }
+            rig.list(cx, |list| list.logical_scroll_top())
+        };
+        let sized = top_after(cx, false);
+        let after_empty = top_after(cx, true);
+        assert_eq!(after_empty.item_ix, sized.item_ix);
+        assert!((after_empty.offset_in_item - sized.offset_in_item).abs() < px(1.));
+        assert!(sized.item_ix > 0, "it was not left at the top");
     }
 
     #[gpui_kit::test]
