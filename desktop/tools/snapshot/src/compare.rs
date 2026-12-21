@@ -118,3 +118,59 @@ pub fn crop(args: &[String]) -> ExitCode {
         }
     }
 }
+
+/// Where the ink is in a box: the first and last row and column whose pixel differs from the box's corner. For checking
+/// that a line of text sits on the same rows in the page's picture and the app's.
+pub fn ink(args: &[String]) -> ExitCode {
+    let numbers: Vec<u32> = args.iter().skip(1).filter_map(|a| a.parse().ok()).collect();
+    let ([input, ..], [x, y, w, h]) = (args, numbers.as_slice()) else {
+        eprintln!("usage: snapshot ink <in.png> <x> <y> <w> <h>");
+        return ExitCode::from(2);
+    };
+    let image = match open(input) {
+        Ok(image) => image,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let ground = pixel(&image, *x, *y);
+    let (mut top, mut bottom, mut left, mut right) = (u32::MAX, 0, u32::MAX, 0);
+    for py in *y..y + h {
+        for px in *x..x + w {
+            let p = pixel(&image, px, py);
+            if (0..3).map(|c| p[c].abs_diff(ground[c])).max().unwrap_or(0) > TOLERANCE {
+                (top, bottom) = (top.min(py), bottom.max(py));
+                (left, right) = (left.min(px), right.max(px));
+            }
+        }
+    }
+    println!("ink rows {top}-{bottom}, columns {left}-{right}");
+    ExitCode::SUCCESS
+}
+
+/// The rows where a column of pixels changes colour, which is where the edges of boxes and lines of text are: for checking
+/// that boxes are as tall and as far down in the page's picture as in the app's.
+pub fn edges(args: &[String]) -> ExitCode {
+    let numbers: Vec<u32> = args.iter().skip(1).filter_map(|a| a.parse().ok()).collect();
+    let ([input, ..], [x, y0, y1]) = (args, numbers.as_slice()) else {
+        eprintln!("usage: snapshot edges <in.png> <x> <y0> <y1>");
+        return ExitCode::from(2);
+    };
+    let image = match open(input) {
+        Ok(image) => image,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut rows = Vec::new();
+    for y in *y0 + 1..*y1 {
+        let (a, b) = (pixel(&image, *x, y - 1), pixel(&image, *x, y));
+        if (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap_or(0) > 6 {
+            rows.push(y.to_string());
+        }
+    }
+    println!("{}", rows.join(" "));
+    ExitCode::SUCCESS
+}

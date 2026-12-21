@@ -5,9 +5,14 @@
 //! draws the frame to a texture, which is read back (`Window::render_to_image`, behind GPUI's `test-support` feature).
 //!
 //!     snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WxH] [--text-size s|m|l|xl]
-//!                                 [--data folder] [--home folder] [--scroll id=px]
+//!                                 [--data folder] [--home folder] [--scroll id=px] [--open id] [--keys k,k] [--hover x,y]
 //!     snapshot compare <page.png> <app.png> <out.png>      page | app | difference, and the share of pixels that differ
 //!     snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]
+//!     snapshot ink <in.png> <x> <y> <w> <h>                  the rows and columns that have ink in a box
+//!     snapshot edges <in.png> <x> <y0> <y1>                  the rows where one column of pixels changes colour
+//!
+//! `--open` starts the select with that id open, `--keys` presses keys (`tab`, `shift-tab`, `enter`) and `--hover` puts the
+//! pointer at a point, which is how a focus ring, a hover state and a tooltip are photographed.
 //!
 //! The PNG is the window's client area at the display's scale, so it has no title bar. Preferences are in memory: a
 //! screen starts from the options. The runtime runs on the data folder (an empty one when there is no `--data`) with no CLI
@@ -34,13 +39,19 @@ struct Args {
     home: PathBuf,
     /// Scroll areas to start part of the way down: (id, px).
     scrolls: Vec<(String, f32)>,
+    /// Selects that start open, by id.
+    opens: Vec<String>,
+    /// Keys pressed once the screen is drawn.
+    keys: Vec<String>,
+    /// Where the pointer is, once the keys are pressed.
+    hover: Option<Point<Pixels>>,
 }
 
 /// The tool's own screen: text in every font, for checking them against the browser (see specimen.html).
 const SPECIMEN: &str = "specimen";
 
 const USAGE: &str = "usage: snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WIDTHxHEIGHT] \
-[--text-size s|m|l|xl] [--data folder] [--home folder] [--scroll id=px]\n       snapshot compare <page.png> <app.png> <out.png>\n       \
+[--text-size s|m|l|xl] [--data folder] [--home folder] [--scroll id=px] [--open id] [--keys k,k] [--hover x,y]\n       snapshot compare <page.png> <app.png> <out.png>\n       \
 snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]";
 
 fn parse_size(text: &str) -> Option<Size<Pixels>> {
@@ -64,6 +75,9 @@ fn parse() -> Result<Args, String> {
     };
     let mut window_size = size(px(1280.), px(800.));
     let mut scrolls = Vec::new();
+    let mut opens = Vec::new();
+    let mut keys = Vec::new();
+    let mut hover = None;
     let mut data = None;
     let mut home = None;
     let mut args = std::env::args().skip(1);
@@ -94,6 +108,17 @@ fn parse() -> Result<Args, String> {
                 let (id, px) = spec.split_once('=').ok_or("--scroll is ID=PX")?;
                 scrolls.push((id.to_owned(), px.parse().map_err(|_| "--scroll is ID=PX")?));
             }
+            "--open" => opens.push(value()?),
+            "--keys" => keys.extend(value()?.split(',').map(str::to_owned)),
+            "--hover" => {
+                let spec = value()?;
+                let (x, y) = spec.split_once(',').ok_or("--hover is X,Y")?;
+                let (x, y) = (x.parse::<f32>(), y.parse::<f32>());
+                hover = Some(point(
+                    px(x.map_err(|_| "--hover is X,Y")?),
+                    px(y.map_err(|_| "--hover is X,Y")?),
+                ));
+            }
             flag if flag.starts_with("--") => return Err(format!("unknown option {flag}\n{USAGE}")),
             _ => positional.push(arg),
         }
@@ -114,6 +139,9 @@ fn parse() -> Result<Args, String> {
         data: data.unwrap_or_else(scratch),
         home: home.unwrap_or_else(scratch),
         scrolls,
+        opens,
+        keys,
+        hover,
     })
 }
 
@@ -124,6 +152,18 @@ impl Render for Holder {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.0.clone()
     }
+}
+
+/// One more frame, and a moment for what it started.
+async fn redraw(window: &AnyWindowHandle, cx: &mut AsyncApp) -> Result<(), String> {
+    window
+        .update(cx, |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .map_err(|err| err.to_string())?;
+    cx.background_executor().timer(Duration::from_millis(30)).await;
+    Ok(())
 }
 
 fn render(args: Args) -> ExitCode {
@@ -141,6 +181,9 @@ fn render(args: Args) -> ExitCode {
                 data,
                 home,
                 scrolls,
+                opens,
+                keys,
+                hover,
             } = args;
             let env = Env::offline(data, home).expect("the runtime starts");
             // Before the screen is built, so it never draws without the model lists.
@@ -149,6 +192,9 @@ fn render(args: Args) -> ExitCode {
             fstack_app::prefs::init(prefs, None, cx);
             for (id, px) in &scrolls {
                 fstack_app::scroll_to(id, *px, cx);
+            }
+            for id in &opens {
+                fstack_app::open_select(id, cx);
             }
             let options = WindowOptions {
                 show: false,
@@ -205,6 +251,55 @@ fn render(args: Args) -> ExitCode {
                             .map_err(|err| err.to_string())?;
                         cx.background_executor().timer(Duration::from_millis(30)).await;
                     }
+                    for key in &keys {
+                        let stroke = Keystroke::parse_with_os(key, OperatingSystem::Windows)
+                            .map_err(|err| format!("--keys {key}: {err}"))?;
+                        window
+                            .update(cx, |_, window, cx| {
+                                // As the keyboard sends it, so the window notes the input was the keyboard's: that is
+                                // what shows a focus ring.
+                                let before = window.focused(cx);
+                                let down = KeyDownEvent {
+                                    keystroke: stroke.clone(),
+                                    is_held: false,
+                                    prefer_character_input: false,
+                                };
+                                window.dispatch_event(PlatformInput::KeyDown(down), cx);
+                                window.dispatch_event(
+                                    PlatformInput::KeyUp(KeyUpEvent {
+                                        keystroke: stroke.clone(),
+                                    }),
+                                    cx,
+                                );
+                                // The window moves focus on Tab through a binding of its root view; this one has none to
+                                // hear a key the tool sends, so a Tab that moved nothing is made to.
+                                if stroke.key == "tab" && window.focused(cx) == before {
+                                    if stroke.modifiers.shift {
+                                        window.focus_prev(cx)
+                                    } else {
+                                        window.focus_next(cx)
+                                    }
+                                }
+                            })
+                            .map_err(|err| err.to_string())?;
+                        redraw(&window, cx).await?;
+                    }
+                    if let Some(position) = hover {
+                        window
+                            .update(cx, |_, window, cx| {
+                                let event = MouseMoveEvent {
+                                    position,
+                                    pressed_button: None,
+                                    modifiers: Modifiers::default(),
+                                };
+                                window.dispatch_event(PlatformInput::MouseMove(event), cx)
+                            })
+                            .map_err(|err| err.to_string())?;
+                        // A tooltip comes up after half a second of the pointer staying.
+                        for _ in 0..24 {
+                            redraw(&window, cx).await?;
+                        }
+                    }
                     window
                         .update(cx, |_, window, _| {
                             let image = window.render_to_image().map_err(|err| err.to_string())?;
@@ -234,6 +329,8 @@ fn main() -> ExitCode {
     match words.first().map(String::as_str) {
         Some("compare") => compare::run(&words[1..]),
         Some("crop") => compare::crop(&words[1..]),
+        Some("ink") => compare::ink(&words[1..]),
+        Some("edges") => compare::edges(&words[1..]),
         Some("measure") => measure::run(&words[1..]),
         _ => match parse() {
             Ok(args) => render(args),
