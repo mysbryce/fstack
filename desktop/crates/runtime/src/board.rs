@@ -50,6 +50,7 @@ pub fn edit_board(rt: &mut Rt, e: &BoardEdit) -> bool {
                 owner: owner.clone(),
                 status: TaskStatus::Todo,
                 at: now,
+                owner_first: false,
             });
         }
         BoardEdit::Remove { id } => {
@@ -90,6 +91,8 @@ pub fn apply_plan(rt: &mut Rt, by: &str, plan: &PlanBlock) {
                 owner: i.owner.clone(),
                 status: TaskStatus::Todo,
                 at: now,
+                // `{ id, ...item, status, at }` in the Bun app: the plan line's owner comes before its title.
+                owner_first: true,
             }
         })
         .collect();
@@ -135,6 +138,7 @@ pub fn track_dispatch(rt: &mut Rt, owner: &str, body: &str) {
                     owner: owner.into(),
                     status: TaskStatus::Doing,
                     at: now,
+                    owner_first: false,
                 });
             }
         }
@@ -204,6 +208,14 @@ mod tests {
         );
         // A task id is never reused while a higher one is kept.
         assert_eq!(rt.saved.board.tasks[1].id, 3);
+        // The file writes a plan's task with its owner first, as `{ id, ...item, status, at }` does in the Bun app.
+        let file = |i: usize| serde_json::to_string(&rt.saved.board.tasks[i]).unwrap();
+        assert_eq!(
+            file(1),
+            r#"{"id":3,"owner":"web","title":"Tests","status":"todo","at":NOW}"#
+                .replace("NOW", &rt.saved.board.tasks[1].at.to_string())
+        );
+        assert!(file(0).starts_with(r#"{"id":1,"title":"Login","owner":"api""#));
     }
 
     #[test]

@@ -384,6 +384,7 @@ mod tests {
             owner: "api".into(),
             status: TaskStatus::Doing,
             at: 0,
+            owner_first: false,
         };
         let text = board_block(&Board {
             goal: String::new(),
@@ -423,6 +424,7 @@ mod tests {
             owner: "api".into(),
             status: TaskStatus::Doing,
             at: 0,
+            owner_first: false,
         };
         let text = team_block(
             &workers,

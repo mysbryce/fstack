@@ -649,7 +649,7 @@ pub enum TaskStatus {
     Failed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     pub id: u64,
     pub title: String,
@@ -657,6 +657,76 @@ pub struct Task {
     pub owner: String,
     pub status: TaskStatus,
     pub at: u64,
+    /// The file writes `owner` before `title` for a task a plan made, as the Bun app does; it keeps the order it read.
+    pub owner_first: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+struct TaskTitleFirst<'a> {
+    id: u64,
+    title: std::borrow::Cow<'a, str>,
+    owner: std::borrow::Cow<'a, str>,
+    status: TaskStatus,
+    at: u64,
+}
+
+#[derive(Serialize)]
+struct TaskOwnerFirst<'a> {
+    id: u64,
+    owner: &'a str,
+    title: &'a str,
+    status: TaskStatus,
+    at: u64,
+}
+
+impl Serialize for Task {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let Task {
+            id,
+            title,
+            owner,
+            status,
+            at,
+            ..
+        } = self;
+        if self.owner_first {
+            TaskOwnerFirst {
+                id: *id,
+                owner,
+                title,
+                status: *status,
+                at: *at,
+            }
+            .serialize(s)
+        } else {
+            TaskTitleFirst {
+                id: *id,
+                title: title.into(),
+                owner: owner.into(),
+                status: *status,
+                at: *at,
+            }
+            .serialize(s)
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Task {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let map = Map::<String, Value>::deserialize(d)?;
+        let place = |key: &str| map.keys().position(|k| k == key);
+        let owner_first = place("owner") < place("title");
+        let t: TaskTitleFirst = serde_json::from_value(Value::Object(map)).map_err(D::Error::custom)?;
+        Ok(Task {
+            id: t.id,
+            title: t.title.into_owned(),
+            owner: t.owner.into_owned(),
+            status: t.status,
+            at: t.at,
+            owner_first,
+        })
+    }
 }
 
 /// The workspace goal and its tasks. The app moves tasks along from dispatches and reports.
@@ -893,6 +963,17 @@ mod tests {
     use super::*;
     use crate::testing::{first_difference, fixtures};
     use serde::de::DeserializeOwned;
+
+    #[test]
+    fn a_task_is_written_with_its_owner_and_title_in_the_order_its_file_had_them() {
+        for text in [
+            r#"{"id":1,"title":"A","owner":"x","status":"todo","at":5}"#,
+            r#"{"id":1,"owner":"x","title":"A","status":"todo","at":5}"#,
+        ] {
+            let task: Task = serde_json::from_str(text).unwrap();
+            assert_eq!(serde_json::to_string(&task).unwrap(), text);
+        }
+    }
 
     /// Every sample of `name` loads into `T` and saves back to the same JSON value. Returns `name` for the tally.
     fn same<T: Serialize + DeserializeOwned>(wire: &Value, name: &'static str) -> &'static str {
