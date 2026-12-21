@@ -8,6 +8,7 @@ use super::format;
 use super::live::{self, live_card};
 use super::markdown::md;
 use super::measure::{Face, text_width, widest};
+use super::select::{self, CopySelection, Scope, Selectable, Selection};
 use super::usage::{turn_meta, turn_text};
 use crate::fonts;
 use crate::thai::breakable;
@@ -135,6 +136,7 @@ type Toggles = Rc<RefCell<HashMap<String, Entity<bool>>>>;
 pub struct Rows {
     ui: Ui,
     toggles: Toggles,
+    select: Selection,
 }
 
 impl Deref for Rows {
@@ -532,7 +534,7 @@ fn user_message(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Wind
         ui,
         &format!("msg-{}", e.id),
         tk.muted,
-        div().child(text(&e.text)),
+        div().child(Selectable::new(&tk, text(&e.text))),
         window,
         cx,
     )
@@ -961,7 +963,7 @@ fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> 
             empty(ui, data.focus.as_deref()).into_any_element(),
         ),
     };
-    div()
+    let laid = div()
         .id(SharedString::from(key))
         .w_full()
         .flex()
@@ -974,8 +976,8 @@ fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> 
                 .pt(ui.r(above))
                 .pb(ui.r(if last { 2. } else { 0. }))
                 .child(content),
-        )
-        .into_any_element()
+        );
+    select::Row::new(ui.select.clone(), ix, laid).into_any_element()
 }
 
 /// The reader is at the bottom while within this many px of it.
@@ -1004,6 +1006,9 @@ pub struct Feed {
     look: Cell<Option<(u32, Locale, bool)>>,
     /// A snapshot's scroll preset, applied once the rows are measured.
     preset: Cell<Option<f32>>,
+    /// What the reader has selected, and the focus that Ctrl+C is heard on once they have.
+    select: Selection,
+    focus: FocusHandle,
 }
 
 impl Feed {
@@ -1020,6 +1025,8 @@ impl Feed {
             seen: Cell::new((px(0.), px(0.))),
             look: Cell::new(None),
             preset: Cell::new(preset),
+            select: Selection::default(),
+            focus: cx.focus_handle(),
         }
     }
 
@@ -1071,6 +1078,7 @@ impl Feed {
         let old = std::mem::replace(&mut self.sigs, sigs);
         let fresh = moved || old.is_empty();
         if fresh {
+            self.select.clear();
             // From the start: a short feed is measured whole, so its scrollbar is exact; a long one gives each row a
             // guess until it is built, so the scrollbar has a size before the reader has been through it.
             let len = self.sigs.len();
@@ -1090,6 +1098,7 @@ impl Feed {
                 .take_while(|(a, b)| a == b)
                 .count();
             if before + after < old.len() || before + after < self.sigs.len() {
+                self.select.forget_from(before);
                 // shortcut: a row spliced in has no height until built (the list takes no hint for it), so the thumb runs short.
                 self.list
                     .splice(before..old.len() - after, self.sigs.len() - before - after);
@@ -1175,6 +1184,7 @@ impl Render for Feed {
         let rows = Rows {
             ui,
             toggles: self.toggles.clone(),
+            select: self.select.clone(),
         };
         let data = self.data.clone();
         let items = list(self.list.clone(), move |ix, window, cx| {
@@ -1187,7 +1197,21 @@ impl Render for Feed {
             .min_w_0()
             .w_full()
             .h_full()
-            .child(div().flex_1().min_w_0().h_full().child(items))
+            .key_context(select::CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &CopySelection, _, cx| {
+                let text = this.select.text();
+                if !text.is_empty() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+            }))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(Scope::new(self.select.clone(), self.focus.clone(), items)),
+            )
             .when(overflow, |d| {
                 d.child(div().relative().flex_none().w(px(TRACK)).h_full().children(thumb))
             })
@@ -1405,6 +1429,204 @@ mod tests {
         fn following(&self, cx: &mut TestAppContext) -> bool {
             self.list(cx, ListState::is_following_tail)
         }
+    }
+
+    impl Rig {
+        fn selection(&self, cx: &mut TestAppContext) -> Selection {
+            self.feed.read_with(cx, |f, _| f.select.clone())
+        }
+
+        /// Where the block that starts with `words` is.
+        fn block(&self, cx: &mut TestAppContext, words: &str) -> Bounds<Pixels> {
+            let blocks = self.selection(cx).blocks();
+            blocks
+                .iter()
+                .find(|(_, text)| text.starts_with(words))
+                .unwrap_or_else(|| panic!("no block starts with {words:?} in {blocks:?}"))
+                .0
+        }
+
+        /// The first point of the block, going down and to the right, that is at offset `at` of its text.
+        fn at(&self, cx: &mut TestAppContext, block: Bounds<Pixels>, at: usize) -> Point<Pixels> {
+            let selection = self.selection(cx);
+            cx.update_window(self.window.into(), |_, window, _| {
+                let mut y = block.top() + px(3.);
+                while y < block.bottom() {
+                    let mut x = block.left() + px(1.);
+                    while x < block.right() {
+                        let p = point(x, y);
+                        if selection.offset_at(p, window).is_some_and(|found| found >= at) {
+                            return p;
+                        }
+                        x += px(1.);
+                    }
+                    y += px(6.);
+                }
+                panic!("offset {at} is not in {block:?}");
+            })
+            .unwrap()
+        }
+
+        fn mouse(&self, cx: &mut TestAppContext) -> &'static mut VisualTestContext {
+            VisualTestContext::from_window(self.window.into(), cx).into_mut()
+        }
+
+        /// A press, a move and a release: a drag from `from` to `to`.
+        fn drag(&self, cx: &mut TestAppContext, from: Point<Pixels>, to: Point<Pixels>) {
+            let mouse = self.mouse(cx);
+            mouse.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+            mouse.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+            mouse.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+            self.frame(cx);
+        }
+
+        fn click(&self, cx: &mut TestAppContext, at: Point<Pixels>, clicks: usize) {
+            self.mouse(cx).simulate_event(MouseDownEvent {
+                position: at,
+                modifiers: Modifiers::none(),
+                button: MouseButton::Left,
+                click_count: clicks,
+                first_mouse: false,
+            });
+            self.mouse(cx).simulate_event(MouseUpEvent {
+                position: at,
+                modifiers: Modifiers::none(),
+                button: MouseButton::Left,
+                click_count: clicks,
+            });
+            self.frame(cx);
+        }
+
+        /// What Ctrl+C puts on the clipboard.
+        fn copy(&self, cx: &mut TestAppContext) -> String {
+            cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
+            self.mouse(cx)
+                .simulate_keystrokes(if cfg!(target_os = "macos") { "cmd-c" } else { "ctrl-c" });
+            cx.read_from_clipboard()
+                .and_then(|item| item.text())
+                .unwrap_or_default()
+        }
+    }
+
+    fn talk(log: &[(LogKind, &str, Option<&str>, &str)]) -> WorkspaceState {
+        let mut state = dense_state(0, false);
+        for (n, (kind, from, to, text)) in log.iter().enumerate() {
+            state.log.push(entry(n as u64 + 1, *kind, from, *to, text));
+        }
+        state
+    }
+
+    const WORDS: &str = "Alpha beta gamma\n\nSecond paragraph here.\n\n```rust\nfn main() {\n    run();\n}\n```";
+
+    #[gpui_kit::test]
+    fn a_drag_over_the_feed_selects_text_and_ctrl_c_copies_it(cx: &mut TestAppContext) {
+        let state = talk(&[
+            (
+                LogKind::Message,
+                "user",
+                Some("orchestrator"),
+                "Please round the totals.",
+            ),
+            (LogKind::Reply, "orchestrator", None, WORDS),
+        ]);
+        let rig = Rig::new(cx, &state);
+        let alpha = rig.block(cx, "Alpha");
+        let second = rig.block(cx, "Second");
+        let line = alpha.top() + px(5.);
+
+        // Along one line.
+        rig.drag(
+            cx,
+            point(alpha.left() + px(1.), line),
+            point(alpha.right() - px(1.), line),
+        );
+        assert_eq!(rig.copy(cx), "Alpha beta gamma");
+
+        // Down into the next paragraph: each block is a line of the copy, and the last is cut where the pointer is.
+        let end = rig.at(cx, second, 6);
+        rig.drag(cx, point(alpha.left() + px(1.), line), end);
+        assert_eq!(rig.copy(cx), "Alpha beta gamma\nSecond");
+        // The other way round reads the same.
+        rig.drag(cx, end, point(alpha.left() + px(1.), line));
+        assert_eq!(rig.copy(cx), "Alpha beta gamma\nSecond");
+
+        // A double click takes a word, a triple click the block.
+        let beta = rig.at(cx, alpha, 7);
+        rig.click(cx, beta, 2);
+        assert_eq!(rig.copy(cx), "beta");
+        rig.click(cx, beta, 3);
+        assert_eq!(rig.copy(cx), "Alpha beta gamma");
+
+        // A click that goes nowhere ends it.
+        rig.click(cx, point(px(5.), line), 1);
+        assert_eq!(rig.selection(cx).text(), "");
+        rig.drag(cx, point(alpha.left() + px(1.), line), end);
+        rig.click(cx, alpha.center(), 1);
+        assert_eq!(rig.selection(cx).text(), "", "a click without a drag selects nothing");
+    }
+
+    #[gpui_kit::test]
+    fn the_user_s_words_and_code_can_be_selected_too(cx: &mut TestAppContext) {
+        let thai = "ช่วยปัดเศษยอดรวมให้หน่อยครับ";
+        let state = talk(&[
+            (LogKind::Message, "user", Some("orchestrator"), thai),
+            (LogKind::Reply, "orchestrator", None, WORDS),
+        ]);
+        let rig = Rig::new(cx, &state);
+        let said = rig.block(cx, "ช่วย");
+        let line = said.top() + px(5.);
+        rig.drag(
+            cx,
+            point(said.left() + px(1.), line),
+            point(said.right() - px(1.), line),
+        );
+        assert_eq!(rig.copy(cx), thai, "the breaks the feed adds to Thai do not come along");
+
+        // Code: from the third column of a line to the seventh of the next.
+        let code = rig.block(cx, "fn main");
+        let (from, to) = (rig.at(cx, code, 3), rig.at(cx, code, 12 + 7));
+        rig.drag(cx, from, to);
+        assert_eq!(rig.copy(cx), "main() {\n    run");
+        let inside = rig.at(cx, code, 4);
+        rig.click(cx, inside, 3);
+        assert_eq!(rig.copy(cx), "fn main() {\n    run();\n}");
+    }
+
+    #[gpui_kit::test]
+    fn selecting_takes_the_focus_and_a_change_of_rows_forgets_it(cx: &mut TestAppContext) {
+        let mut state = talk(&[
+            (
+                LogKind::Message,
+                "user",
+                Some("orchestrator"),
+                "Please round the totals.",
+            ),
+            (LogKind::Reply, "orchestrator", None, WORDS),
+        ]);
+        let rig = Rig::new(cx, &state);
+        let alpha = rig.block(cx, "Alpha");
+        rig.drag(
+            cx,
+            point(alpha.left() + px(1.), alpha.top() + px(5.)),
+            point(alpha.right() - px(1.), alpha.top() + px(5.)),
+        );
+        let focused = rig
+            .window
+            .update(cx, |p, window, cx| p.0.read(cx).focus.is_focused(window))
+            .unwrap();
+        assert!(focused, "Ctrl+C is the feed's now");
+
+        // What arrives below leaves the selection be; other rows end it.
+        state
+            .log
+            .push(entry(3, LogKind::Reply, "orchestrator", None, "and more"));
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert_eq!(rig.selection(cx).text(), "Alpha beta gamma");
+        // Another session's view is other rows.
+        rig.feed.update(cx, |f, cx| f.set(&state, Some("tester"), NOW, cx));
+        rig.frame(cx);
+        assert_eq!(rig.selection(cx).text(), "");
     }
 
     fn built() -> usize {

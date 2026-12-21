@@ -2,10 +2,11 @@
 //! draws an underline where the font puts it, and the page's inline code is a chip and its links are underlined 3px
 //! below the baseline. So a paragraph is words, each measured once and wrapped here, and one element paints them all.
 
+use super::super::select::{Block, Claim, claim, tint};
 use crate::fonts;
 use crate::theme::Tokens;
 use gpui_kit::*;
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
@@ -601,8 +602,8 @@ impl Para {
 }
 
 impl Element for Para {
-    type RequestLayoutState = ();
-    type PrepaintState = Vec<(Hitbox, SharedString)>;
+    type RequestLayoutState = Option<Claim>;
+    type PrepaintState = (Option<Hitbox>, Vec<(Hitbox, SharedString)>);
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -618,7 +619,7 @@ impl Element for Para {
         _: Option<&InspectorElementId>,
         window: &mut Window,
         _: &mut App,
-    ) -> (LayoutId, ()) {
+    ) -> (LayoutId, Option<Claim>) {
         let (inline, face, lh) = (self.inline.clone(), self.face, self.lh);
         let around = self.around;
         let key = (
@@ -650,7 +651,7 @@ impl Element for Para {
                 )
             },
         );
-        (id, ())
+        (id, claim())
     }
 
     fn prepaint(
@@ -658,12 +659,15 @@ impl Element for Para {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
+        claim: &mut Option<Claim>,
         window: &mut Window,
         _: &mut App,
     ) -> Self::PrepaintState {
+        let area = claim
+            .as_ref()
+            .map(|_| window.insert_hitbox(bounds, HitboxBehavior::Normal));
         if !self.inline.has_links {
-            return Vec::new();
+            return (area, Vec::new());
         }
         let m = measured(window, &self.inline, self.face);
         let lines = lines_for(window, &self.inline, &m, self.face, Some(bounds.size.width.into()));
@@ -681,7 +685,7 @@ impl Element for Para {
                 }
             }
         }
-        out
+        (area, out)
     }
 
     fn paint(
@@ -689,18 +693,41 @@ impl Element for Para {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
-        links: &mut Self::PrepaintState,
+        claim: &mut Option<Claim>,
+        (area, links): &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
     ) {
         let visible = window.content_mask().bounds;
-        if !bounds.intersects(&visible) {
+        // A block of the feed is known to the selection whether it is in view or not, so that a selection can pass it.
+        if claim.is_none() && !bounds.intersects(&visible) {
             return;
         }
         let m = measured(window, &self.inline, self.face);
         let width: f32 = bounds.size.width.into();
         let lines = lines_for(window, &self.inline, &m, self.face, Some(width));
+        let laid = claim.as_ref().map(|claim| {
+            let laid = Rc::new(Laid {
+                inline: self.inline.clone(),
+                lines: lines.clone(),
+                face: self.face,
+                lh: self.lh,
+                chip_pad: m.metrics.chip_pad,
+                origin: bounds.origin,
+                width,
+                align: self.align,
+                plain: OnceCell::new(),
+            });
+            claim.show(bounds, window, laid.clone());
+            (claim.range(), laid)
+        });
+        if !bounds.intersects(&visible) {
+            return;
+        }
+        if let Some(area) = area {
+            window.set_cursor_style(CursorStyle::IBeam, area);
+        }
+        let marked = laid.and_then(|(range, laid)| range.map(|(a, b)| laid.rects(a, b, window)));
         let color = window.text_style().color;
         let (lh, face, tk) = (self.lh, self.face, self.tk);
         let mt = m.metrics;
@@ -713,6 +740,9 @@ impl Element for Para {
             // The baseline every box of the line sits on: the strut's, with the leading shared above and below.
             let base = top + px((lh - (mt.ascent + mt.descent)) / 2. + mt.ascent);
             self.paint_chips(line, left, base, &m, window);
+            for (_, shade) in marked.iter().flatten().filter(|(i, _)| *i == n) {
+                window.paint_quad(fill(*shade, tint(&tk)));
+            }
             self.paint_checks(line, left, base, window, cx, &tk);
             self.paint_text(line, point(left, base), &m, color, window, cx);
             let thickness = (face.px / 15.).round().max(1.);
@@ -742,11 +772,7 @@ impl Element for Para {
 impl Para {
     /// Where a line of `w` starts in a container of `width`.
     fn offset(&self, w: f32, width: f32) -> f32 {
-        match self.align {
-            Align::Left => 0.,
-            Align::Center => ((width - w) / 2.).max(0.),
-            Align::Right => (width - w).max(0.),
-        }
+        align_offset(self.align, w, width)
     }
 
     fn frag(&self, item: &Item) -> &Frag {
@@ -914,6 +940,187 @@ impl Para {
             shaped.paint(origin, lh, TextAlign::Left, None, window, cx).ok();
             i = j + 1;
         }
+    }
+}
+
+fn align_offset(align: Align, w: f32, width: f32) -> f32 {
+    match align {
+        Align::Left => 0.,
+        Align::Center => ((width - w) / 2.).max(0.),
+        Align::Right => (width - w).max(0.),
+    }
+}
+
+/// A paragraph as it was laid out in the feed, for the selection: where a point is in its text, and where text is.
+struct Laid {
+    inline: Rc<Inline>,
+    lines: Rc<Vec<Line>>,
+    face: Face,
+    lh: f32,
+    chip_pad: f32,
+    origin: Point<Pixels>,
+    width: f32,
+    align: Align,
+    plain: OnceCell<Plain>,
+}
+
+/// The text of the lines as it reads, and where each line and each of its items start in it.
+struct Plain {
+    text: SharedString,
+    lines: Vec<usize>,
+    items: Vec<Vec<usize>>,
+}
+
+impl Laid {
+    fn plain(&self) -> &Plain {
+        self.plain.get_or_init(|| {
+            let mut text = String::new();
+            let (mut lines, mut items) = (Vec::new(), Vec::new());
+            for line in self.lines.iter() {
+                lines.push(text.len());
+                let mut starts = Vec::with_capacity(line.items.len());
+                for item in &line.items {
+                    starts.push(text.len());
+                    text.push_str(self.piece(item));
+                    let word = &self.inline.words[item.word];
+                    // What follows a word: a space, or the line break the author wrote.
+                    if item.last && item.frag + 1 == word.frags.len() {
+                        match word.gap {
+                            Gap::Space(_) => text.push(' '),
+                            Gap::Break => text.push('\n'),
+                            Gap::Zero => {}
+                        }
+                    }
+                }
+                items.push(starts);
+            }
+            Plain {
+                text: text.into(),
+                lines,
+                items,
+            }
+        })
+    }
+
+    /// What an item says, by itself.
+    fn piece(&self, item: &Item) -> &str {
+        let frag = &self.inline.words[item.word].frags[item.frag];
+        match (frag.check, &item.cut) {
+            (Some(true), _) => "[x]",
+            (Some(false), _) => "[ ]",
+            (None, Some(range)) => &frag.text[range.clone()],
+            (None, None) => &frag.text,
+        }
+    }
+
+    /// The width of the first `len` bytes of an item's text, from where its text starts.
+    fn advance(&self, item: &Item, len: usize, window: &Window) -> f32 {
+        let frag = &self.inline.words[item.word].frags[item.frag];
+        let piece = self.piece(item);
+        let shaped = shape(window, piece[..len].to_owned().into(), frag.style, self.face, black());
+        f32::from(shaped.width)
+    }
+
+    fn pad(&self, item: &Item) -> f32 {
+        if item.left { self.chip_pad } else { 0. }
+    }
+
+    /// The offset where the item's own text ends, before the gap that follows it.
+    fn end_of(&self, n: usize, i: usize) -> usize {
+        self.plain().items[n][i] + self.piece(&self.lines[n].items[i]).len()
+    }
+
+    /// The boxes of the selected part `a..b` of the text, each with the line it is on.
+    fn rects(&self, a: usize, b: usize, window: &Window) -> Vec<(usize, Bounds<Pixels>)> {
+        let plain = self.plain();
+        let mut out = Vec::new();
+        for (n, line) in self.lines.iter().enumerate() {
+            let (mut from, mut to): (Option<f32>, f32) = (None, 0.);
+            for (i, item) in line.items.iter().enumerate() {
+                let (s, e) = (plain.items[n][i], self.end_of(n, i));
+                let (ca, cb) = (a.max(s), b.min(e));
+                if ca < cb {
+                    let text_x = item.x + self.pad(item);
+                    let lo = if ca == s {
+                        item.x
+                    } else {
+                        text_x + self.advance(item, ca - s, window)
+                    };
+                    let hi = if cb == e {
+                        item.x + item.w
+                    } else {
+                        text_x + self.advance(item, cb - s, window)
+                    };
+                    from = Some(from.map_or(lo, |f| f.min(lo)));
+                    to = to.max(hi);
+                }
+                // The space after a word is in the selection when the selection goes past it.
+                if a <= e && e < b && plain.text.as_bytes().get(e).is_some_and(|c| matches!(c, b' ' | b'\n')) {
+                    let after = line.items.get(i + 1).map_or(item.x + item.w, |next| next.x);
+                    from = Some(from.map_or(item.x + item.w, |f| f.min(item.x + item.w)));
+                    to = to.max(after);
+                }
+            }
+            if let Some(from) = from {
+                let dx = align_offset(self.align, line.w, self.width);
+                let at = point(self.origin.x + px(dx + from), self.origin.y + px(n as f32 * self.lh));
+                out.push((n, Bounds::new(at, size(px(to - from), px(self.lh)))));
+            }
+        }
+        out
+    }
+}
+
+impl Block for Laid {
+    fn text(&self) -> SharedString {
+        self.plain().text.clone()
+    }
+
+    fn at(&self, p: Point<Pixels>, window: &Window) -> usize {
+        let plain = self.plain();
+        let y = f32::from(p.y - self.origin.y);
+        if y < 0. || self.lines.is_empty() {
+            return 0;
+        }
+        let n = (y / self.lh) as usize;
+        if n >= self.lines.len() {
+            return plain.text.len();
+        }
+        // Past the last item the offset is where the next line starts: the space between them goes with this one.
+        let line_end = plain.lines.get(n + 1).copied().unwrap_or(plain.text.len());
+        let line = &self.lines[n];
+        let x = f32::from(p.x - self.origin.x) - align_offset(self.align, line.w, self.width);
+        for (i, item) in line.items.iter().enumerate() {
+            let start = plain.items[n][i];
+            if x < item.x {
+                let Some(prev) = i.checked_sub(1).map(|j| &line.items[j]) else {
+                    return start;
+                };
+                return if x - (prev.x + prev.w) < item.x - x {
+                    self.end_of(n, i - 1)
+                } else {
+                    start
+                };
+            }
+            if x <= item.x + item.w {
+                let piece = self.piece(item);
+                let frag = &self.inline.words[item.word].frags[item.frag];
+                if frag.check.is_some() {
+                    return if x < item.x + item.w / 2. {
+                        start
+                    } else {
+                        start + piece.len()
+                    };
+                }
+                let rel = x - item.x - self.pad(item);
+                if rel <= 0. {
+                    return start;
+                }
+                let shaped = shape(window, piece.to_owned().into(), frag.style, self.face, black());
+                return start + shaped.closest_index_for_x(px(rel)).min(piece.len());
+            }
+        }
+        line_end
     }
 }
 

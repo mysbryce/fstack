@@ -2,6 +2,7 @@
 //! page's thin horizontal scrollbar that the code and the tables share.
 
 use super::super::highlight::{Class, Palette, Spans, highlight};
+use super::super::select::{Block, Claim, claim, tint};
 use crate::fonts;
 use crate::theme::Tokens;
 use crate::ui::{Bar, Ui, icon};
@@ -265,8 +266,8 @@ fn mono(weight: f32, italic: bool) -> Font {
 }
 
 impl Element for CodeLines {
-    type RequestLayoutState = ();
-    type PrepaintState = ();
+    type RequestLayoutState = Option<Claim>;
+    type PrepaintState = Option<Hitbox>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -282,7 +283,7 @@ impl Element for CodeLines {
         _: Option<&InspectorElementId>,
         window: &mut Window,
         _: &mut App,
-    ) -> (LayoutId, ()) {
+    ) -> (LayoutId, Option<Claim>) {
         let (code, size_px, lh, around) = (self.code.clone(), self.px, self.lh, self.around);
         let key = (
             code.id,
@@ -318,18 +319,21 @@ impl Element for CodeLines {
                 )),
             )
         });
-        (id, ())
+        (id, claim())
     }
 
     fn prepaint(
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut Window,
+        bounds: Bounds<Pixels>,
+        claim: &mut Option<Claim>,
+        window: &mut Window,
         _: &mut App,
-    ) {
+    ) -> Option<Hitbox> {
+        claim
+            .as_ref()
+            .map(|_| window.insert_hitbox(bounds, HitboxBehavior::Normal))
     }
 
     fn paint(
@@ -337,15 +341,29 @@ impl Element for CodeLines {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut (),
+        claim: &mut Option<Claim>,
+        area: &mut Option<Hitbox>,
         window: &mut Window,
         cx: &mut App,
     ) {
         let visible = window.content_mask().bounds;
+        // A block of the feed is known to the selection whether it is in view or not, so that a selection can pass it.
+        if let Some(claim) = claim {
+            let lines = Rc::new(Lines {
+                code: self.code.clone(),
+                px: self.px,
+                lh: self.lh,
+                origin: bounds.origin,
+            });
+            claim.show(bounds, window, lines);
+        }
         if !bounds.intersects(&visible) {
             return;
         }
+        if let Some(area) = area {
+            window.set_cursor_style(CursorStyle::IBeam, area);
+        }
+        let marked = claim.as_ref().and_then(Claim::range);
         let tk = self.tk;
         let palette = Palette::new(tk.dark);
         let base = if self.code.is_highlighted() {
@@ -364,6 +382,9 @@ impl Element for CodeLines {
                 window.paint_quad(fill(Bounds::new(at, size(bounds.size.width, lh)), tint));
             }
             if range.is_empty() {
+                if let Some((x0, x1)) = covered(marked, &range, self.code.shown.len(), None, self.px) {
+                    window.paint_quad(fill(Bounds::new(at + point(x0, px(0.)), size(x1 - x0, lh)), tint(&tk)));
+                }
                 continue;
             }
             let text_runs: Vec<TextRun> = runs
@@ -377,13 +398,75 @@ impl Element for CodeLines {
                 })
                 .collect();
             let line = window.text_system().shape_line(
-                self.code.shown[range].to_owned().into(),
+                self.code.shown[range.clone()].to_owned().into(),
                 px(self.px),
                 &text_runs,
                 None,
             );
+            if let Some((x0, x1)) = covered(marked, &range, self.code.shown.len(), Some(&line), self.px) {
+                window.paint_quad(fill(Bounds::new(at + point(x0, px(0.)), size(x1 - x0, lh)), tint(&tk)));
+            }
             line.paint(at, lh, TextAlign::Left, None, window, cx).ok();
         }
+    }
+}
+
+/// What the selection `marked` covers of the line at `range` in a text of `len` bytes, as the span of x from the line's
+/// left, or none. A line break is covered, as a space the width of a character, when the selection goes on past it.
+fn covered(
+    marked: Option<(usize, usize)>,
+    range: &Range<usize>,
+    len: usize,
+    shaped: Option<&ShapedLine>,
+    size_px: f32,
+) -> Option<(Pixels, Pixels)> {
+    let (a, b) = marked?;
+    let (s, e) = (a.max(range.start), b.min(range.end));
+    let newline = range.end < len && a <= range.end && range.end < b;
+    if s >= e && !newline {
+        return None;
+    }
+    let x = |at: usize| shaped.map_or(px(0.), |line| line.x_for_index(at - range.start));
+    let (x0, x1) = if s < e {
+        (x(s), x(e))
+    } else {
+        (x(range.end), x(range.end))
+    };
+    Some((x0, if newline { x1 + px(size_px * MONO_ADVANCE) } else { x1 }))
+}
+
+/// How wide a character of the mono face is, in em.
+const MONO_ADVANCE: f32 = 0.6;
+
+/// The code as the selection reads it: a line to each of its own, found by shaping the line a point is on.
+struct Lines {
+    code: Rc<Code>,
+    px: f32,
+    lh: f32,
+    origin: Point<Pixels>,
+}
+
+impl Block for Lines {
+    fn text(&self) -> SharedString {
+        self.code.shown.clone()
+    }
+
+    fn at(&self, p: Point<Pixels>, window: &Window) -> usize {
+        let y = f32::from(p.y - self.origin.y);
+        if y < 0. {
+            return 0;
+        }
+        let n = (y / self.lh) as usize;
+        let Some(range) = self.code.lines.get(n) else {
+            return self.code.shown.len();
+        };
+        if range.is_empty() {
+            return range.start;
+        }
+        let text: SharedString = self.code.shown[range.clone()].to_owned().into();
+        let run = plain_run(text.len(), black());
+        let line = window.text_system().shape_line(text, px(self.px), &[run], None);
+        range.start + line.closest_index_for_x(p.x - self.origin.x)
     }
 }
 
