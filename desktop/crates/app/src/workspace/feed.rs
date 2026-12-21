@@ -663,7 +663,8 @@ fn min_content(window: &Window, text: &str, size: f32) -> Pixels {
         .split_whitespace()
         .max_by_key(|w| w.chars().count())
         .unwrap_or_default();
-    px(text_width(window, word, Face::Figures, 400., size))
+    // Whole pixels, and one over, as `widest`: a word laid out a hair under its width breaks inside it.
+    px(text_width(window, word, Face::Figures, 400., size).ceil() + 1.)
 }
 
 fn reply(ui: &Rows, e: &LogEntry, sent_to: &[String], sessions: &[Session], window: &mut Window, cx: &mut App) -> Div {
@@ -1079,6 +1080,8 @@ impl Feed {
         let fresh = moved || old.is_empty();
         if fresh {
             self.select.clear();
+            // shortcut: a row not painted yet is measured without its Show all button (whether it is tall is known once it is
+            // painted), so rows above the view can be a button short until reached; measure by prepaint when that shows.
             // From the start: a short feed is measured whole, so its scrollbar is exact; a long one gives each row a
             // guess until it is built, so the scrollbar has a size before the reader has been through it.
             let len = self.sigs.len();

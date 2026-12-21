@@ -206,8 +206,11 @@ impl Render for ReviewCard {
                             .mt(ui.r(0.125))
                             .child(icon("shield-check", ui.r(1.), tk.foreground)),
                     )
+                    // GPUI measures text as max-content: without `min_w_0` the description never wraps.
                     .child(
                         div()
+                            .min_w_0()
+                            .debug_selector(|| "review-head".into())
                             .child(div().text(&ui, Size::Sm).semibold().child(ui.t("review.title")))
                             .child(
                                 div()
@@ -274,7 +277,7 @@ mod tests {
     use super::{ReviewCard, backend};
     use crate::testing::{self, Lab, meeting, pump};
     use fstack_core::{LogEntry, LogKind, WorkspaceState};
-    use gpui_kit::{TestAppContext, WindowHandle};
+    use gpui_kit::{TestAppContext, VisualTestContext, WindowHandle, px, size};
     use serde_json::json;
 
     fn notes<'a>(s: &'a WorkspaceState, key: &str) -> Vec<&'a LogEntry> {
@@ -314,6 +317,24 @@ mod tests {
                 self.window.read_with(cx, |card, _| !card.deciding).unwrap()
             });
         }
+    }
+
+    #[gpui_kit::test]
+    fn the_cards_description_wraps_when_the_column_is_narrow(cx: &mut TestAppContext) {
+        let held = held(cx);
+        let view = VisualTestContext::from_window(held.window.into(), cx).into_mut();
+        view.simulate_resize(size(px(480.), px(800.)));
+        view.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let head = view.debug_bounds("review-head").expect("the card is drawn");
+        // The card's side padding is 1.5rem, and its own 1rem.
+        assert!(
+            head.right() <= px(480. - 24. - 16.),
+            "the description runs out of the card: {head:?}"
+        );
+        assert!(head.size.height > px(48.), "the description is on one line: {head:?}");
     }
 
     #[gpui_kit::test]
