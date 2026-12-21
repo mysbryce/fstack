@@ -155,7 +155,8 @@ impl Rail {
                     .px(ui.r(1.25))
                     .pb(ui.r(0.25))
                     .text(ui, Size::Xs)
-                    .line_height(relative(1.625))
+                    // The page's `leading-relaxed` is 19.5px, which GPUI keeps whole: 20 puts the cards that follow in its pixel rows.
+                    .line_height(px(20.))
                     .text_color(tk.muted_foreground)
                     .child(ui.t("rail.hint")),
             )
