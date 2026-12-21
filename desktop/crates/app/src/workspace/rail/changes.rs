@@ -228,6 +228,18 @@ impl Rail {
                 }
             })
             .id(eid("change", f.path.clone()))
+            // The menu key opens the card's menu from anything inside it, as the page's right-click menu does.
+            .on_key_down(cx.listener(move |rail, e: &KeyDownEvent, _, cx| {
+                if Rail::is_menu_key(e) {
+                    cx.stop_propagation();
+                    let target = Target::Path {
+                        path: key_path.clone(),
+                        dir: false,
+                        tree: false,
+                    };
+                    rail.open_menu(target, keyed.get(), cx);
+                }
+            }))
             .overflow_hidden()
             .rounded(ui.radius(1.))
             .border_1()
@@ -255,21 +267,10 @@ impl Rail {
                     .child(
                         div()
                             .id(eid("change-toggle", f.path.clone()))
-                            // A button: Tab reaches it, Enter and Space click it, and the menu key opens the card's menu.
+                            // A button: Tab reaches it, Enter and Space click it.
                             .focusable()
                             .tab_stop(true)
                             .focus_visible(|s| s.shadow(vec![ring_shadow(2., tk.ring.opacity(0.5))]))
-                            .on_key_down(cx.listener(move |rail, e: &KeyDownEvent, _, cx| {
-                                if Rail::is_menu_key(e) {
-                                    cx.stop_propagation();
-                                    let target = Target::Path {
-                                        path: key_path.clone(),
-                                        dir: false,
-                                        tree: false,
-                                    };
-                                    rail.open_menu(target, keyed.get(), cx);
-                                }
-                            }))
                             .flex()
                             .flex_1()
                             .min_w_0()
