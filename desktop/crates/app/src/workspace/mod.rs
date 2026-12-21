@@ -1,8 +1,892 @@
 //! `client/src/routes/workspace.tsx`: a workspace's page. The feed with its composer in the middle, the right rail beside it.
+//!
+//! Phase 9 mounts the rail with `set_rail`, Phase 10 the tab strip with `set_tabs` and a file or graph view with
+//! `set_tab_content`; the feed, the paused banner, the review card, the composer and the shared-context panel are here.
 
 mod composer;
+mod feed;
+mod format;
 mod highlight;
+mod live;
 mod markdown;
+mod measure;
 mod menu;
+mod review;
+mod shared;
+mod state;
+mod usage;
+
+use crate::backend::{self, Env};
+use crate::shell::Shell;
+use crate::ui::{BtnSize, Button, Size, Tw, Ui, Variant, icon};
+use fstack_core::{
+    Health, HealthState, Param, Permission, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use review::ReviewCard;
+use shared::{EditEvent, SharedEdit, SharedEvent, SharedPanel};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::sync::mpsc::UnboundedReceiver;
+use usage::{UsageDialog, UsageEvent};
 
 pub use composer::{Composer, ComposerEvent};
+
+/// What other views of the workspace should react to.
+pub enum WorkspaceEvent {
+    /// The state changed: read it again with `WorkspacePage::state`.
+    Changed,
+}
+
+/// The views of other phases, mounted into the page.
+#[derive(Default)]
+struct Slots {
+    rail: Option<AnyView>,
+    tabs: Option<AnyView>,
+    tab_content: Option<AnyView>,
+}
+
+pub struct WorkspacePage {
+    shell: WeakEntity<Shell>,
+    env: Env,
+    id: String,
+    /// `None` until the first snapshot arrives.
+    state: Option<WorkspaceState>,
+    events: Option<UnboundedReceiver<StreamEvent>>,
+    /// Whether the stream is still there: the page shows "lost connection" when it closed.
+    connected: bool,
+    /// The session the rail has chosen to look at, if any.
+    focus: Option<String>,
+    /// Who the next message is for, as the user chose it.
+    write_to: String,
+    /// The clock the running cards count from, in ms.
+    now: u64,
+    composer: Entity<Composer>,
+    review: Option<Entity<ReviewCard>>,
+    shared: Entity<SharedPanel>,
+    shared_edit: Option<Entity<SharedEdit>>,
+    usage: Option<Entity<UsageDialog>>,
+    slots: Slots,
+    _subs: Vec<Subscription>,
+}
+
+impl EventEmitter<WorkspaceEvent> for WorkspacePage {}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// How often the stream is read. The runtime's threads must not wake a GPUI task, so the page looks instead of waiting.
+const POLL: Duration = Duration::from_millis(50);
+
+impl WorkspacePage {
+    pub fn new(shell: WeakEntity<Shell>, env: Env, id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let composer = cx.new(|cx| Composer::new(env.clone(), id.clone(), window, cx));
+        let shared = cx.new(|_| SharedPanel::new(Default::default()));
+        let subs = vec![
+            cx.subscribe(&composer, |this, _, event: &ComposerEvent, cx| match event {
+                ComposerEvent::To(name) => this.set_to(name, cx),
+            }),
+            cx.subscribe_in(
+                &shared,
+                window,
+                |this, _, event: &SharedEvent, window, cx| match event {
+                    SharedEvent::Edit(text) => this.edit_shared(text.clone(), window, cx),
+                },
+            ),
+        ];
+        let events = backend::subscribe(&env, &id).ok();
+        let mut page = WorkspacePage {
+            shell,
+            env,
+            connected: events.is_some(),
+            events,
+            id,
+            state: None,
+            focus: None,
+            write_to: "orchestrator".into(),
+            now: now_ms(),
+            composer,
+            review: None,
+            shared,
+            shared_edit: None,
+            usage: None,
+            slots: Slots::default(),
+            _subs: subs,
+        };
+        // The snapshot is queued before `subscribe` returns, so the first frame already has the workspace.
+        page.pump(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(POLL).await;
+                if this.update_in(cx, |page, window, cx| page.tick(window, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        page
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn state(&self) -> Option<&WorkspaceState> {
+        self.state.as_ref()
+    }
+
+    /// The session the rail looks at, if it still exists: a worker removed from the team is no longer a place to look at.
+    pub fn focus(&self) -> Option<&str> {
+        let state = self.state.as_ref()?;
+        let focus = self.focus.as_deref()?;
+        state.sessions.iter().any(|s| s.name == focus).then_some(focus)
+    }
+
+    /// Who the next message is for: the one chosen, or the orchestrator when that session is gone.
+    pub fn to(&self) -> &str {
+        match &self.state {
+            Some(state) if state.sessions.iter().any(|s| s.name == self.write_to) => &self.write_to,
+            _ => "orchestrator",
+        }
+    }
+
+    /// The rail picked a session (or none): the feed shows only it, and the next message goes to it.
+    pub fn set_focus(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        self.write_to = name.clone().unwrap_or_else(|| "orchestrator".into());
+        self.focus = name;
+        self.changed(cx);
+    }
+
+    fn set_to(&mut self, name: &str, cx: &mut Context<Self>) {
+        self.write_to = name.to_owned();
+        self.changed(cx);
+    }
+
+    /// A path or a name into the message box (the page's `insert`, which also returns to the workspace's own tab).
+    pub fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.composer
+            .update(cx, |composer, cx| composer.insert(text, window, cx));
+    }
+
+    /// Stops one session, or all of them (and pauses) with `None`.
+    pub fn stop(&self, name: Option<&str>) {
+        // The runtime's refusals have nothing to show: the stream tells the result.
+        let _ = backend::stop(&self.env, &self.id, name);
+    }
+
+    pub fn remove_worker(&self, name: &str) {
+        let _ = backend::remove_worker(&self.env, &self.id, name);
+    }
+
+    pub fn use_primary(&self) {
+        let _ = backend::use_primary(&self.env, &self.id);
+    }
+
+    /// The right rail's column: what Phase 9 builds goes above the shared-context panel.
+    pub fn set_rail(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
+        self.slots.rail = view;
+        cx.notify();
+    }
+
+    /// The strip of tabs above the page.
+    pub fn set_tabs(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
+        self.slots.tabs = view;
+        cx.notify();
+    }
+
+    /// A file or graph view that covers the feed, which stays where it is underneath (its scroll, the message box's text).
+    /// The view fills the page's body: `absolute().inset_0()`.
+    pub fn set_tab_content(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
+        self.slots.tab_content = view;
+        cx.notify();
+    }
+
+    /// The dialogs, which the shell puts over the whole window.
+    pub fn overlays(&self) -> Vec<AnyView> {
+        let mut views: Vec<AnyView> = Vec::new();
+        views.extend(self.usage.clone().map(Into::into));
+        views.extend(self.shared_edit.clone().map(Into::into));
+        views
+    }
+
+    fn edit_shared(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let (env, id) = (self.env.clone(), self.id.clone());
+        let edit = cx.new(|cx| SharedEdit::new(env, id, text, window, cx));
+        cx.subscribe(&edit, |this, _, _: &EditEvent, cx| {
+            this.shared_edit = None;
+            cx.notify();
+        })
+        .detach();
+        self.shared_edit = Some(edit);
+        cx.notify();
+    }
+
+    fn open_usage(&mut self, cx: &mut Context<Self>) {
+        let turns = self.state.as_ref().map(|s| s.turns.clone()).unwrap_or_default();
+        let dialog = cx.new(|_| UsageDialog::new(turns));
+        cx.subscribe(&dialog, |this, _, _: &UsageEvent, cx| {
+            this.usage = None;
+            cx.notify();
+        })
+        .detach();
+        self.usage = Some(dialog);
+        cx.notify();
+    }
+
+    fn open_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(state) = &self.state else { return };
+        let workspace = state.workspace.clone();
+        self.shell
+            .update(cx, |shell, cx| shell.open_workspace_form(Some(workspace), window, cx))
+            .ok();
+    }
+
+    /// Puts the page in a state the snapshot tool photographs: `usage`, `shared`, or one of the composer's steps.
+    pub fn script(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        match step {
+            "usage" => self.open_usage(cx),
+            "live" => self.show_running(window, cx),
+            "shared" => {
+                let text = self.state.as_ref().map(|s| s.shared.text.clone()).unwrap_or_default();
+                self.edit_shared(text, window, cx);
+            }
+            step => {
+                if let Some(name) = step.strip_prefix("focus:") {
+                    self.set_focus(Some(name.to_owned()), cx);
+                } else {
+                    self.composer
+                        .update(cx, |composer, cx| composer.script(step, window, cx));
+                }
+            }
+        }
+    }
+
+    /// A team at work, for the snapshot tool: the runtime sets running sessions idle when it loads a folder and keeps no
+    /// drafts, so the three kinds of live card (brewing, thinking with a tool, typing) are fed in as the stream would.
+    fn show_running(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let at = self.now;
+        let Some(state) = &self.state else { return };
+        let running = |name: &str, secs: u64| {
+            let idle = state.sessions.iter().find(|s| s.name == name)?;
+            Some(StreamEvent::Session {
+                session: Session {
+                    status: SessionStatus::Running,
+                    started_at: Some(at - secs * 1000),
+                    ..idle.clone()
+                },
+            })
+        };
+        let stalled = Health {
+            state: HealthState::Stalled,
+            last_output_at: at - 200_000,
+            cpu: Some(0.),
+            procs: vec![Proc {
+                pid: 4120,
+                name: "node".into(),
+                cmd: "node ./node_modules/.bin/vitest run".into(),
+            }],
+            output: "RUN  v2.1.0\n ✓ wishlist.test.ts (3)".into(),
+            hint: None,
+            checked_at: at,
+        };
+        let events = [
+            running("orchestrator", 83),
+            Some(StreamEvent::Draft {
+                name: "orchestrator".into(),
+                text: "Checking the wishlist tests now.\n\n- ran `npm test`\n- **42** passed".into(),
+            }),
+            running("tester", 250),
+            Some(StreamEvent::Thinking {
+                name: "tester".into(),
+                text:
+                    "The suite has not printed anything for a while. I will wait for the watcher before I run it again."
+                        .into(),
+            }),
+            Some(StreamEvent::Health {
+                name: "tester".into(),
+                health: Some(stalled),
+            }),
+            running("designer", 7),
+        ];
+        for event in events.into_iter().flatten() {
+            state::reduce(&mut self.state, event);
+        }
+        self.sync(window, cx);
+        cx.notify();
+    }
+
+    /// Reads what the runtime has sent since the last look. Returns whether the state changed.
+    pub fn pump(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let mut changed = false;
+        while let Some(events) = &mut self.events {
+            match events.try_recv() {
+                Ok(event) => {
+                    state::reduce(&mut self.state, event);
+                    changed = true;
+                }
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => break,
+                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
+                    self.events = None;
+                    self.connected = false;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.sync(window, cx);
+            cx.emit(WorkspaceEvent::Changed);
+            cx.notify();
+        }
+        changed
+    }
+
+    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.now / 1000;
+        self.now = now_ms();
+        let running = self
+            .state
+            .as_ref()
+            .is_some_and(|s| s.sessions.iter().any(|x| x.status == SessionStatus::Running) || !s.drafts.is_empty());
+        if !self.pump(window, cx) && running && self.now / 1000 != before {
+            cx.notify();
+        }
+    }
+
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        if let Some(state) = &self.state {
+            let to = self.to().to_owned();
+            self.composer.update(cx, |composer, cx| {
+                composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
+            });
+        }
+        cx.emit(WorkspaceEvent::Changed);
+        cx.notify();
+    }
+
+    /// Hands the parts of the state their own views need.
+    fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(state) = &self.state else { return };
+        let to = self.to().to_owned();
+        self.composer.update(cx, |composer, cx| {
+            composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
+        });
+        self.shared.update(cx, |panel, cx| panel.set_shared(&state.shared, cx));
+        if let Some(dialog) = &self.usage {
+            dialog.update(cx, |dialog, cx| dialog.set_turns(&state.turns, cx));
+        }
+        match (&state.review, &self.review) {
+            (Some(held), Some(card)) => card.update(cx, |card, cx| card.set_review(held, cx)),
+            (Some(held), None) => {
+                let (env, id, held) = (self.env.clone(), self.id.clone(), held.clone());
+                self.review = Some(cx.new(|cx| ReviewCard::new(env, id, held, window, cx)));
+            }
+            (None, _) => self.review = None,
+        }
+    }
+}
+
+/// What the header's usage button shows: tokens used by every session and the workers already removed.
+fn tokens_used(state: &WorkspaceState) -> Usage {
+    state.sessions.iter().fold(state.retired.clone(), |sum, s| Usage {
+        input: sum.input + s.usage.input,
+        cached: sum.cached + s.usage.cached,
+        output: sum.output + s.usage.output,
+    })
+}
+
+impl Render for WorkspacePage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = Ui::new(window, cx);
+        let tk = ui.tk;
+        let Some(state) = self.state.as_ref() else {
+            return div()
+                .flex()
+                .flex_1()
+                .items_center()
+                .justify_center()
+                .text(&ui, Size::Sm)
+                .text_color(tk.muted_foreground)
+                .child(ui.t("ws.loading"))
+                .into_any_element();
+        };
+        let config = &state.workspace.config;
+        let running = state.sessions.iter().any(|s| s.status == SessionStatus::Running);
+        let usage = tokens_used(state);
+        let used = usage.input + usage.output;
+        let budget = config.budget;
+        let covered = self.slots.tab_content.is_some();
+        let rail = if ui.width >= 1536. {
+            28.
+        } else if ui.width >= 1280. {
+            24.
+        } else {
+            20.
+        };
+        let perm = match config.permission {
+            Permission::Read => "perm.read",
+            Permission::Edit => "perm.edit",
+            Permission::Full => "perm.full",
+        };
+        let count = format::count;
+        let fraction = if budget > 0 {
+            (used as f32 / budget as f32).min(1.)
+        } else {
+            0.
+        };
+        let meter = if used >= budget {
+            tk.bad
+        } else if used as f64 >= budget as f64 * 0.8 {
+            tk.warn
+        } else {
+            tk.foreground
+        };
+        let usage_button = if budget > 0 {
+            div()
+                .id("usage-open")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(ui.r(0.5))
+                .rounded(ui.radius(0.8))
+                .text(&ui, Size::Xs)
+                .text_color(tk.muted_foreground)
+                .font_features(crate::fonts::tabular())
+                .cursor_pointer()
+                .hover(move |s| s.text_color(tk.foreground))
+                .on_click(cx.listener(|this, _, _, cx| this.open_usage(cx)))
+                .child(
+                    div()
+                        .flex_none()
+                        .h(ui.r(0.25))
+                        .w(ui.r(4.))
+                        .overflow_hidden()
+                        .rounded_full()
+                        .bg(tk.muted)
+                        .child(div().h_full().w(relative(fraction)).rounded_full().bg(meter)),
+                )
+                .when(ui.md(), |d| {
+                    d.child(
+                        div()
+                            .when(used >= budget, |d| d.semibold().text_color(tk.bad))
+                            .child(ui.tp(
+                                "ws.budget",
+                                &[
+                                    ("used", Param::from(count(used))),
+                                    ("budget", Param::from(count(budget))),
+                                ],
+                            )),
+                    )
+                })
+        } else {
+            div()
+                .id("usage-open")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(ui.r(0.375))
+                .rounded(ui.radius(0.8))
+                .text(&ui, Size::Xs)
+                .text_color(tk.muted_foreground)
+                .font_features(crate::fonts::tabular())
+                .cursor_pointer()
+                .hover(move |s| s.text_color(tk.foreground))
+                .on_click(cx.listener(|this, _, _, cx| this.open_usage(cx)))
+                .child(icon("gauge", ui.r(0.875), tk.muted_foreground))
+                .when(ui.width >= 1280., |d| {
+                    d.child(ui.tp(
+                        "ws.tokens",
+                        &[
+                            ("input", Param::from(count(usage.input))),
+                            ("output", Param::from(count(usage.output))),
+                        ],
+                    ))
+                })
+        };
+        let header = div()
+            .flex()
+            .flex_none()
+            .h(ui.r(4.))
+            .items_center()
+            .gap(ui.r(0.75))
+            .border_b_1()
+            .border_color(tk.border)
+            .px(ui.r(1.5))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .text(&ui, Size::Base)
+                            .line_height(relative(1.25))
+                            .semibold()
+                            .child(crate::thai::breakable(&config.name).into_owned()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .mono(&ui, Size::Rem(0.6875))
+                            .line_height(relative(1.5))
+                            .text_color(tk.muted_foreground)
+                            .child(config.cwd.clone()),
+                    ),
+            )
+            .when(ui.md(), |d| {
+                d.child(
+                    div()
+                        .flex_none()
+                        .rounded_full()
+                        .bg(tk.muted)
+                        .px(ui.r(0.625))
+                        .py(ui.r(0.125))
+                        .text(&ui, Size::Xs)
+                        .text_color(tk.muted_foreground)
+                        .child(ui.t(perm)),
+                )
+            })
+            .child(usage_button)
+            .when(!self.connected, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(ui.r(0.375))
+                        .rounded_full()
+                        .bg(tk.muted)
+                        .px(ui.r(0.625))
+                        .py(ui.r(0.125))
+                        .text(&ui, Size::Xs)
+                        .child(icon("wifi-off", ui.r(0.875), tk.foreground))
+                        .child(ui.t("ws.offline")),
+                )
+            })
+            .child(
+                div()
+                    .ml_auto()
+                    .flex()
+                    .flex_none()
+                    .gap(ui.r(0.375))
+                    .when(running && !state.paused, |d| {
+                        d.child(
+                            Button::new("stop-all", &ui)
+                                .variant(Variant::Outline)
+                                .size(BtnSize::Sm)
+                                .pill()
+                                .on_click(cx.listener(|this, _, _, _| this.stop(None)))
+                                .child(icon("square", ui.r(0.875), tk.foreground))
+                                .child(ui.t("ws.stopAll")),
+                        )
+                    })
+                    .child(
+                        Button::new("workspace-settings", &ui)
+                            .variant(Variant::Ghost)
+                            .size(BtnSize::Sm)
+                            .pill()
+                            .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
+                            .child(icon("settings-2", ui.r(0.875), tk.foreground))
+                            .child(ui.t("ws.settings")),
+                    ),
+            );
+        let focus = self.focus().map(str::to_owned);
+        let now = self.now;
+        let log = feed::feed(&ui, state, focus.as_deref(), now, window, cx);
+        let state = self.state.as_ref().expect("checked above");
+        let banner = state.paused.then(|| {
+            let spent = budget > 0 && used >= budget;
+            let (head, hint) = if spent {
+                (ui.t("ws.pausedBudget"), ui.t("ws.pausedBudgetHint"))
+            } else {
+                (ui.t("ws.paused"), ui.t("ws.pausedHint"))
+            };
+            let muted = HighlightStyle {
+                color: Some(tk.muted_foreground),
+                ..Default::default()
+            };
+            let said = format!("{head} {hint}");
+            let from = head.len() + 1;
+            let len = said.len();
+            div().px(ui.r(1.5)).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(ui.r(0.75))
+                    .w_full()
+                    .max_w(ui.r(48.))
+                    .mx_auto()
+                    .rounded(ui.radius(1.8))
+                    .bg(tk.muted)
+                    .px(ui.r(1.))
+                    .py(ui.r(0.75))
+                    .child(
+                        div()
+                            .text(&ui, Size::Sm)
+                            .child(StyledText::new(said).with_highlights([(from..len, muted)])),
+                    )
+                    .child(
+                        div().ml_auto().flex_none().child(
+                            Button::new("resume", &ui)
+                                .size(BtnSize::Sm)
+                                .pill()
+                                .on_click(cx.listener(|this, _, _, _| {
+                                    let _ = backend::resume(&this.env, &this.id);
+                                }))
+                                .child(ui.t("ws.resume")),
+                        ),
+                    ),
+            )
+        });
+        let feed_pane = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .when(covered, |d| d.invisible())
+            .child(header)
+            .child(div().flex().flex_1().min_h_0().child(log))
+            .children(banner)
+            .children(self.review.clone())
+            .child(self.composer.clone());
+        let main = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .children(self.slots.tabs.clone())
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .child(feed_pane)
+                    .children(self.slots.tab_content.clone()),
+            );
+        div()
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .child(main)
+            .when(ui.width >= 1024., |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .w(ui.r(rail))
+                        .h_full()
+                        .min_h_0()
+                        .border_l_1()
+                        .border_color(tk.border)
+                        .bg(tk.surface)
+                        .child(div().flex().flex_1().min_h_0().children(self.slots.rail.clone()))
+                        .child(self.shared.clone()),
+                )
+            })
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{UsageEvent, WorkspaceEvent, WorkspacePage, backend};
+    use crate::testing::{self, Lab, meeting, pump};
+    use fstack_core::{LogKind, SessionStatus};
+    use gpui_kit::prelude::*;
+    use gpui_kit::{AvailableSpace, TestAppContext, VisualTestContext, WeakEntity, WindowHandle, div, point, px, size};
+    use serde_json::{Value, json};
+    use std::ops::Deref;
+    use std::{cell::Cell, rc::Rc};
+
+    /// The page in a window over a team on stand-in CLIs.
+    struct Rig {
+        lab: Lab,
+        window: WindowHandle<WorkspacePage>,
+        id: String,
+    }
+
+    impl Rig {
+        fn new(cx: &mut TestAppContext, rules: Value, extra: Value) -> Rig {
+            testing::init(cx);
+            let lab = Lab::new(rules);
+            let ws = lab.create(extra);
+            let (env, id) = (lab.env.clone(), ws.id.clone());
+            let window = cx.add_window(|window, cx| WorkspacePage::new(WeakEntity::new_invalid(), env, id, window, cx));
+            cx.run_until_parked();
+            Rig { lab, window, id: ws.id }
+        }
+
+        fn read<T>(&self, cx: &mut TestAppContext, f: impl FnOnce(&WorkspacePage) -> T) -> T {
+            self.window.read_with(cx, |page, _| f(page)).unwrap()
+        }
+
+        /// Lets the page's clock run until `until` holds of it.
+        fn until(&self, cx: &mut TestAppContext, what: &str, until: impl Fn(&WorkspacePage) -> bool) {
+            pump(cx, what, |cx| self.read(cx, &until));
+        }
+
+        /// Draws the page whole, in the state it is in: a view that cannot paint a state fails here.
+        fn paint(&self, cx: &mut TestAppContext) {
+            let view = self.window.root(cx).unwrap();
+            let cx = VisualTestContext::from_window(*self.window.deref(), cx).into_mut();
+            let space = size(AvailableSpace::Definite(px(1280.)), AvailableSpace::Definite(px(800.)));
+            cx.draw(point(px(0.), px(0.)), space, |_, _| {
+                div().size_full().flex().child(view)
+            });
+        }
+    }
+
+    #[gpui_kit::test]
+    fn the_page_has_the_workspace_at_once_and_follows_it(cx: &mut TestAppContext) {
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nhello"], "reply": "Hi." }]),
+            json!({}),
+        );
+        assert!(
+            rig.read(cx, |p| p.state().is_some_and(|s| s.log.is_empty())),
+            "the snapshot is in the first frame"
+        );
+        rig.paint(cx);
+
+        let changes = Rc::new(Cell::new(0));
+        let count = changes.clone();
+        let page = rig.window.root(cx).unwrap();
+        cx.update(|cx| {
+            cx.subscribe(&page, move |_, _: &WorkspaceEvent, _| count.set(count.get() + 1))
+                .detach()
+        });
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "hello", None, false).unwrap();
+        rig.until(cx, "the reply", |p| {
+            p.state()
+                .is_some_and(|s| s.log.iter().any(|e| e.kind == LogKind::Reply && e.text == "Hi."))
+        });
+        assert!(changes.get() > 0, "others hear of the change");
+        rig.paint(cx);
+    }
+
+    #[gpui_kit::test]
+    fn stop_all_pauses_the_team_and_the_banner_resumes_it(cx: &mut TestAppContext) {
+        let rig = Rig::new(
+            cx,
+            json!([{ "for": "claude", "match": ["[from user]\nwork"], "hang": true }]),
+            json!({}),
+        );
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "work", None, false).unwrap();
+        rig.lab.started(0);
+        rig.until(cx, "the orchestrator to run", |p| {
+            p.state()
+                .is_some_and(|s| s.sessions.iter().any(|x| x.status == SessionStatus::Running))
+        });
+        rig.paint(cx);
+
+        // The header's "Stop all" calls this.
+        rig.window.read_with(cx, |page, _| page.stop(None)).unwrap();
+        rig.until(cx, "the team to pause", |p| p.state().is_some_and(|s| s.paused));
+        rig.paint(cx);
+
+        // The banner's "Resume" calls this.
+        backend::resume(&rig.lab.env, &rig.id).unwrap();
+        rig.until(cx, "the team to run again", |p| p.state().is_some_and(|s| !s.paused));
+        rig.paint(cx);
+    }
+
+    #[gpui_kit::test]
+    fn a_worker_that_leaves_is_no_longer_the_focus_or_who_the_message_is_for(cx: &mut TestAppContext) {
+        let lab = Lab::new(meeting(json!([])));
+        let ws = lab.create(json!({}));
+        lab.meet(&ws.id);
+        let (env, id) = (lab.env.clone(), ws.id.clone());
+        testing::init(cx);
+        let window = cx.add_window(|window, cx| WorkspacePage::new(WeakEntity::new_invalid(), env, id, window, cx));
+        let rig = Rig { lab, window, id: ws.id };
+        rig.window
+            .update(cx, |page, _, cx| page.set_focus(Some("alpha".into()), cx))
+            .unwrap();
+        assert_eq!(
+            rig.read(cx, |p| (p.focus().map(str::to_owned), p.to().to_owned())),
+            (Some("alpha".into()), "alpha".into())
+        );
+        rig.paint(cx);
+
+        rig.window.read_with(cx, |page, _| page.remove_worker("alpha")).unwrap();
+        rig.until(cx, "alpha to leave", |p| {
+            p.state().is_some_and(|s| s.sessions.iter().all(|x| x.name != "alpha"))
+        });
+        assert_eq!(
+            rig.read(cx, |p| (p.focus().map(str::to_owned), p.to().to_owned())),
+            (None, "orchestrator".into())
+        );
+        rig.paint(cx);
+    }
+
+    #[gpui_kit::test]
+    fn the_page_says_so_when_the_workspace_goes_away(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, json!([]), json!({}));
+        assert!(rig.read(cx, |p| p.connected));
+        backend::delete(&rig.lab.env, &rig.id).unwrap();
+        rig.until(cx, "the stream to close", |p| !p.connected);
+        rig.paint(cx);
+    }
+
+    #[gpui_kit::test]
+    fn the_usage_and_shared_dialogs_open_over_the_window_and_close_again(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, json!([]), json!({}));
+        assert!(rig.read(cx, |p| p.overlays().is_empty()));
+        rig.window
+            .update(cx, |page, window, cx| page.script("usage", window, cx))
+            .unwrap();
+        rig.window
+            .update(cx, |page, window, cx| page.script("shared", window, cx))
+            .unwrap();
+        assert_eq!(rig.read(cx, |p| p.overlays().len()), 2);
+        rig.paint(cx);
+
+        rig.window
+            .update(cx, |page, _, cx| {
+                page.usage
+                    .clone()
+                    .unwrap()
+                    .update(cx, |_, cx| cx.emit(UsageEvent::Closed))
+            })
+            .unwrap();
+        rig.window
+            .update(cx, |page, _, cx| {
+                page.shared_edit
+                    .clone()
+                    .unwrap()
+                    .update(cx, |_, cx| cx.emit(super::shared::EditEvent::Closed))
+            })
+            .unwrap();
+        cx.run_until_parked();
+        assert!(rig.read(cx, |p| p.overlays().is_empty()));
+    }
+
+    #[gpui_kit::test]
+    fn a_held_batch_shows_its_card_until_it_is_decided(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, meeting(json!([])), json!({ "review": true }));
+        backend::send(&rig.lab.env, &rig.id, "orchestrator", "meet the team", None, false).unwrap();
+        rig.until(cx, "the card", |p| p.review.is_some());
+        rig.paint(cx);
+
+        rig.window
+            .update(cx, |page, window, cx| {
+                page.review
+                    .clone()
+                    .unwrap()
+                    .update(cx, |card, cx| card.decide(true, window, cx))
+            })
+            .unwrap();
+        rig.until(cx, "the card to go", |p| p.review.is_none());
+        rig.paint(cx);
+    }
+}

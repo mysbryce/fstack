@@ -1,0 +1,245 @@
+//! `components/feed/shared-context.tsx`: the workspace's shared context in the right rail, and the dialog that edits it.
+
+use super::format;
+use crate::backend::{self, Env};
+use crate::thai::breakable;
+use crate::ui::{BtnSize, Button, Dialog, Size, TextArea, Tw, Ui, Variant, dialog_footer, dialog_header, icon};
+use fstack_core::{Param, SharedContext};
+use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+pub enum SharedEvent {
+    /// The pencil was pressed: the page opens the editor over the whole window.
+    Edit(String),
+}
+
+/// The section at the foot of the rail: who last wrote the shared context and its first lines.
+pub struct SharedPanel {
+    shared: SharedContext,
+}
+
+impl EventEmitter<SharedEvent> for SharedPanel {}
+
+impl SharedPanel {
+    pub fn new(shared: SharedContext) -> Self {
+        SharedPanel { shared }
+    }
+
+    pub fn set_shared(&mut self, shared: &SharedContext, cx: &mut Context<Self>) {
+        if &self.shared != shared {
+            self.shared = shared.clone();
+            cx.notify();
+        }
+    }
+}
+
+impl Render for SharedPanel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = Ui::new(window, cx);
+        let tk = ui.tk;
+        let shared = &self.shared;
+        let by = if shared.by == "user" {
+            ui.t("common.you").to_string()
+        } else {
+            shared.by.clone()
+        };
+        let text = shared.text.clone();
+        div()
+            .flex_none()
+            .border_t_1()
+            .border_color(tk.border)
+            .px(ui.r(1.25))
+            .py(ui.r(1.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(ui.r(0.5))
+                    .child(div().text(&ui, Size::Sm).semibold().child(ui.t("shared.title")))
+                    .when(shared.rev > 0, |d| {
+                        d.child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text(&ui, Size::Xs)
+                                .text_color(tk.muted_foreground)
+                                .child(ui.tp(
+                                    "shared.meta",
+                                    &[
+                                        ("rev", Param::from(shared.rev)),
+                                        ("by", Param::from(by)),
+                                        ("time", Param::from(format::time(ui.locale, shared.at))),
+                                    ],
+                                )),
+                        )
+                    })
+                    .child(
+                        div().ml_auto().child(
+                            Button::new("shared-edit", &ui)
+                                .variant(Variant::Ghost)
+                                .size(BtnSize::IconSm)
+                                .pill()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| cx.emit(SharedEvent::Edit(this.shared.text.clone()))),
+                                )
+                                .child(icon("pencil", ui.r(1.), tk.foreground)),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .mt(ui.r(0.375))
+                    .line_clamp(5)
+                    .text(&ui, Size::Xs)
+                    .text_color(tk.muted_foreground)
+                    .child(if text.is_empty() {
+                        ui.t("shared.empty")
+                    } else {
+                        breakable(&text).into_owned().into()
+                    }),
+            )
+    }
+}
+
+pub enum EditEvent {
+    Closed,
+}
+
+/// The editor: the whole text in a box, saved as the user's revision.
+pub struct SharedEdit {
+    env: Env,
+    workspace: String,
+    /// What the context said when the editor opened: Save stays off until the text differs from it.
+    original: String,
+    text: Entity<TextareaState>,
+    error: Option<String>,
+}
+
+impl EventEmitter<EditEvent> for SharedEdit {}
+
+impl SharedEdit {
+    pub fn new(env: Env, workspace: String, text: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let placeholder = SharedString::from(fstack_core::translate(
+            crate::prefs::get(cx).locale,
+            "shared.placeholder",
+            None,
+        ));
+        let state = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx).auto_grow(1, 40).placeholder(placeholder);
+            state.set_value(text.clone(), window, cx);
+            state
+        });
+        // What Radix does on open: the first field takes focus, with the caret at the start.
+        let focus = state.clone();
+        window.defer(cx, move |window, cx| {
+            let handle = focus.read(cx).focus_handle(cx);
+            window.focus(&handle, cx);
+        });
+        cx.subscribe(&state, |_, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        })
+        .detach();
+        SharedEdit {
+            env,
+            workspace,
+            original: text,
+            text: state,
+            error: None,
+        }
+    }
+
+    pub fn save(&mut self, cx: &mut Context<Self>) {
+        let text = self.text.read(cx).value().to_string();
+        match backend::set_shared(&self.env, &self.workspace, &text) {
+            Ok(()) => cx.emit(EditEvent::Closed),
+            Err(failure) => {
+                self.error = Some(failure.text(crate::prefs::get(cx).locale));
+                cx.notify();
+            }
+        }
+    }
+}
+
+impl Render for SharedEdit {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = Ui::new(window, cx);
+        let tk = ui.tk;
+        let unchanged = self.text.read(cx).value() == self.original.as_str();
+        let this = cx.entity();
+        let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(EditEvent::Closed));
+        Dialog::new(&ui, "shared", close)
+            .max_w(42.)
+            .child(dialog_header(
+                &ui,
+                ui.t("shared.title"),
+                ui.t("shared.desc"),
+                Some(Size::Lg),
+            ))
+            .child(TextArea::new(&ui, "shared-text", &self.text).mono().min_h(4.))
+            .children(self.error.as_ref().map(|error| {
+                div()
+                    .rounded(ui.radius(1.4))
+                    .bg(tk.muted)
+                    .px(ui.r(0.75))
+                    .py(ui.r(0.5))
+                    .text(&ui, Size::Sm)
+                    .child(error.clone())
+            }))
+            .child(
+                dialog_footer(&ui)
+                    .justify_end()
+                    .child(
+                        Button::new("shared-cancel", &ui)
+                            .variant(Variant::Ghost)
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(EditEvent::Closed)))
+                            .child(ui.t("common.cancel")),
+                    )
+                    .child(
+                        Button::new("shared-save", &ui)
+                            .disabled(unchanged)
+                            .on_click(cx.listener(|this, _, _, cx| this.save(cx)))
+                            .child(ui.t("common.save")),
+                    ),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{EditEvent, SharedEdit};
+    use crate::testing::{self, Lab};
+    use gpui_kit::TestAppContext;
+    use serde_json::json;
+    use std::{cell::Cell, rc::Rc};
+
+    #[gpui_kit::test]
+    fn saving_writes_the_users_revision_and_closes_the_editor(cx: &mut TestAppContext) {
+        testing::init(cx);
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        let (env, id) = (lab.env.clone(), ws.id.clone());
+        let window = cx.add_window(|window, cx| SharedEdit::new(env, id, "old".into(), window, cx));
+        let closed = Rc::new(Cell::new(false));
+        let edit = window.root(cx).unwrap();
+        let flag = closed.clone();
+        cx.update(|cx| cx.subscribe(&edit, move |_, _: &EditEvent, _| flag.set(true)).detach());
+
+        window
+            .update(cx, |edit, window, cx| {
+                edit.text
+                    .update(cx, |text, cx| text.set_value("Goal: ship", window, cx))
+            })
+            .unwrap();
+        window.update(cx, |edit, _, cx| edit.save(cx)).unwrap();
+        assert!(closed.get(), "saving closes the editor");
+        let shared = lab.state(&ws.id).shared;
+        assert_eq!(
+            (shared.text.as_str(), shared.by.as_str(), shared.rev),
+            ("Goal: ship", "user", 1)
+        );
+    }
+}

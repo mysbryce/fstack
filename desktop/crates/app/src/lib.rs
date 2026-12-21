@@ -9,12 +9,12 @@ pub mod prefs;
 mod providers;
 mod settings;
 mod shell;
-pub mod thai;
-pub mod theme;
 #[cfg(test)]
 mod testing;
+pub mod thai;
+pub mod theme;
 mod ui;
-mod workspace;
+pub mod workspace;
 mod workspace_form;
 
 use backend::Env;
@@ -33,9 +33,19 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 14] = [
+pub const SCREENS: [&str; 24] = [
     "home",
     "workspace",
+    "ws-review",
+    "ws-feed",
+    "ws-usage",
+    "ws-shared",
+    "ws-slash",
+    "ws-dollar",
+    "ws-text",
+    "ws-files",
+    "ws-error",
+    "ws-live",
     "form-new",
     "form-new-error",
     "form-edit",
@@ -64,6 +74,26 @@ pub fn set_catalog(catalog: fstack_core::Catalog, cx: &mut App) {
     cx.set_global(fields::Models(catalog));
 }
 
+/// The fixture workspace a `ws-*` screen opens, and the state it puts the page in: what the page's side does by hand.
+fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
+    // One workspace waits on a review; the other has one of every kind of entry in its feed.
+    const HELD: &str = "55555555-0000-4000-8000-000000000005";
+    const FEED: &str = "44444444-0000-4000-8000-000000000004";
+    Some(match name {
+        "ws-review" => (HELD, ""),
+        "ws-feed" => (FEED, ""),
+        "ws-usage" => (FEED, "usage"),
+        "ws-shared" => (FEED, "shared"),
+        "ws-slash" => (FEED, "slash"),
+        "ws-dollar" => (FEED, "dollar"),
+        "ws-text" => (FEED, "text"),
+        "ws-files" => (FEED, "files"),
+        "ws-error" => (FEED, "error"),
+        "ws-live" => (FEED, "live"),
+        _ => return None,
+    })
+}
+
 /// A screen by name, in the state a person would see it: with `env` for what it reads.
 pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let route = match name {
@@ -75,6 +105,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         // The fixtures' second workspace has fallbacks, a team and an allow list.
         "form-edit-team" => Route::Workspace(backend::workspaces(&env).into_iter().nth(1)?.id),
         "form-new" | "form-new-error" => Route::Home,
+        _ if workspace_screen(name).is_some() => Route::Workspace(workspace_screen(name)?.0.to_owned()),
         "settings-general" => Route::Settings(Tab::General),
         "settings-appearance" => Route::Settings(Tab::Appearance),
         "settings-workspace" => Route::Settings(Tab::Workspace),
@@ -96,6 +127,9 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
             if name == "form-delete" {
                 shell.ask_delete(cx);
             }
+        }
+        _ if workspace_screen(name).is_some_and(|(_, step)| !step.is_empty()) => {
+            shell.script(workspace_screen(name).map_or("", |(_, step)| step), window, cx);
         }
         "provider-form" => shell.settings().update(cx, |s, cx| s.edit_provider(None, window, cx)),
         "provider-form-edit" => {
@@ -180,6 +214,15 @@ mod tests {
             include_str!("ui/dialog.rs"),
             include_str!("ui/form.rs"),
             include_str!("ui/select.rs"),
+            include_str!("workspace/composer.rs"),
+            include_str!("workspace/feed.rs"),
+            include_str!("workspace/live.rs"),
+            include_str!("workspace/menu.rs"),
+            include_str!("workspace/markdown/code.rs"),
+            include_str!("workspace/mod.rs"),
+            include_str!("workspace/review.rs"),
+            include_str!("workspace/shared.rs"),
+            include_str!("workspace/usage.rs"),
         ];
         let mut checked = 0;
         for source in sources {

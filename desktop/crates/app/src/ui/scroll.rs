@@ -13,6 +13,7 @@ pub struct ScrollY {
     id: SharedString,
     content: AnyElement,
     fill: bool,
+    pin: bool,
 }
 
 impl ScrollY {
@@ -22,6 +23,7 @@ impl ScrollY {
             id: id.into(),
             content: content.into_any_element(),
             fill: false,
+            pin: false,
         }
     }
 
@@ -29,6 +31,12 @@ impl ScrollY {
     /// parent allows.
     pub fn fill(mut self) -> Self {
         self.fill = true;
+        self
+    }
+
+    /// Starts at the bottom and stays there while the content grows, until the reader scrolls up by more than 80px.
+    pub fn pin_bottom(mut self) -> Self {
+        self.pin = true;
         self
     }
 }
@@ -55,6 +63,13 @@ impl RenderOnce for ScrollY {
         let max = handle.max_offset().y;
         let viewport = handle.bounds().size.height;
         let overflow = max > px(1.);
+        // The reader was at the bottom of the layout before this one if the offset still sits within 80px of it.
+        if self.pin {
+            let (before, _) = *seen.read(cx);
+            if before + handle.offset().y < px(80.) {
+                handle.set_offset(point(px(0.), -max));
+            }
+        }
         // The layout that decides the track's room is last frame's, so a change draws one more frame.
         if *seen.read(cx) != (max, viewport) {
             seen.update(cx, |s, _| *s = (max, viewport));

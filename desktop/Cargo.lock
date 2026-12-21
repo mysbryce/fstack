@@ -2023,6 +2023,7 @@ dependencies = [
 name = "fstack-app"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "dirs 7.0.0",
  "fstack-agents",
  "fstack-api",
@@ -2032,6 +2033,7 @@ dependencies = [
  "fstack-updater",
  "gpui-kit",
  "icu_segmenter",
+ "indexmap",
  "jiff 0.2.46",
  "markdown",
  "serde",

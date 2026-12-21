@@ -54,6 +54,14 @@ pub fn features() -> FontFeatures {
     FontFeatures(std::sync::Arc::new(vec![("kern".to_owned(), 1)]))
 }
 
+/// `tabular-nums`: figures of one width, so a clock or a count does not shift as it changes.
+pub fn tabular() -> FontFeatures {
+    FontFeatures(std::sync::Arc::new(vec![
+        ("kern".to_owned(), 1),
+        ("tnum".to_owned(), 1),
+    ]))
+}
+
 fn nearest(sizes: &[f32], size: f32) -> f32 {
     sizes
         .iter()
