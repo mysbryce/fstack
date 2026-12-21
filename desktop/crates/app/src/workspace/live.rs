@@ -5,7 +5,7 @@ use super::format;
 use super::markdown::md;
 use super::measure::{Face, widest};
 use crate::fonts;
-use crate::ui::{ScrollY, Size, Tw, Ui, icon};
+use crate::ui::{ScrollY, Size, Tip, Tw, Ui, icon};
 use fstack_core::{Health, HealthState, Param, Session};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -155,12 +155,21 @@ fn health_word(state: HealthState) -> &'static str {
     }
 }
 
+fn health_title(state: HealthState) -> &'static str {
+    match state {
+        HealthState::Quiet => "health.quietTitle",
+        HealthState::Busy => "health.busyTitle",
+        HealthState::Waiting => "health.waitingTitle",
+        HealthState::Stalled => "health.stalledTitle",
+    }
+}
+
 fn loud(state: HealthState) -> bool {
     matches!(state, HealthState::Waiting | HealthState::Stalled)
 }
 
 /// How a CLI that has gone quiet looks from outside. Waiting and stalled stand out: they may need the user.
-fn health_chip(ui: &Ui, health: &Health) -> Div {
+fn health_chip(ui: &Ui, health: &Health) -> Stateful<Div> {
     let tk = ui.tk;
     let color = if loud(health.state) {
         tk.warn
@@ -168,6 +177,8 @@ fn health_chip(ui: &Ui, health: &Health) -> Div {
         tk.muted_foreground
     };
     div()
+        .id("health-chip")
+        .tip(ui.t(health_title(health.state)))
         .flex()
         .items_center()
         .gap(ui.r(0.25))
@@ -286,6 +297,8 @@ fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut
                                         .gap(ui.r(0.125))
                                         .children(health.procs.iter().map(|p| {
                                             div()
+                                                .id(("health-proc", p.pid as usize))
+                                                .tip(p.cmd.clone())
                                                 .flex()
                                                 .gap(ui.r(0.25))
                                                 .truncate()
@@ -443,5 +456,18 @@ mod tests {
         assert_eq!(tail("abc", 5), "abc");
         assert_eq!(tail("abcdef", 3), "…def");
         assert_eq!(tail("สวัสดี", 2), "…ดี");
+    }
+
+    #[test]
+    fn each_health_state_has_a_title_for_the_chip() {
+        for state in [
+            HealthState::Quiet,
+            HealthState::Busy,
+            HealthState::Waiting,
+            HealthState::Stalled,
+        ] {
+            let key = health_title(state);
+            assert_ne!(fstack_core::translate(fstack_core::Locale::En, key, None), key);
+        }
     }
 }
