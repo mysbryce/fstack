@@ -237,26 +237,54 @@ pub fn radio(ui: &Ui, checked: bool) -> Div {
         .when(checked, |d| d.child(div().size(px(7.)).rounded_full().bg(accent)))
 }
 
-/// The `CARD` class of workspace-fields.tsx: a bordered, rounded row that is a whole control.
-pub fn card(ui: &Ui, id: impl Into<ElementId>, checked: bool) -> Stateful<Div> {
+/// The `CARD` class of workspace-fields.tsx: a bordered, rounded row that is a whole control. It holds a radio or a checkbox,
+/// so `tab_stop` says whether Tab reaches it (a radio group has one stop, its chosen card), and `has-focus-visible:ring-2
+/// ring-ring` rings it for the keyboard, not for a click.
+pub fn card(
+    ui: &Ui,
+    id: impl Into<ElementId>,
+    checked: bool,
+    tab_stop: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
     let tk = ui.tk;
+    let id: ElementId = id.into();
+    let (focus, keyed) = super::key_focus(id.clone(), tab_stop, window, cx);
+    let radius = ui.radius(1.4);
     div()
         .id(id)
+        .track_focus(&focus)
+        .relative()
         .flex()
         .gap(ui.r(0.75))
-        .rounded(ui.radius(1.4))
+        .rounded(radius)
         .border_1()
         .border_color(if checked { tk.foreground } else { tk.border })
         .p(ui.r(0.75))
         .cursor_pointer()
         .hover(move |s| s.bg(tk.surface))
+        .children(keyed.then(|| super::ring_2(ui, radius, 1.)))
 }
 
-/// One pill of a `Segmented` row: `rounded-full border px-3.5 py-1.5 text-sm`, filled when chosen.
-pub fn pill(ui: &Ui, id: impl Into<ElementId>, text: SharedString, chosen: bool) -> Stateful<Div> {
+/// One pill of a `Segmented` row: `rounded-full border px-3.5 py-1.5 text-sm`, filled when chosen. The row is a radio group: the
+/// chosen pill is its one tab stop, and `has-focus-visible:ring-2 ring-ring` rings it for the keyboard, not for a click.
+pub fn pill(
+    ui: &Ui,
+    id: impl Into<ElementId>,
+    text: SharedString,
+    chosen: bool,
+    focus: &FocusHandle,
+    window: &Window,
+) -> Stateful<Div> {
     let tk = ui.tk;
+    let focused = focus.is_focused(window) && window.last_input_was_keyboard();
+    // The flag is the handle's: `tab_stop` on the element only reaches a handle the element made itself.
+    let focus = focus.clone().tab_stop(chosen);
     div()
         .id(id)
+        .track_focus(&focus)
+        .relative()
         .cursor_pointer()
         .rounded_full()
         .border_1()
@@ -266,6 +294,7 @@ pub fn pill(ui: &Ui, id: impl Into<ElementId>, text: SharedString, chosen: bool)
         .text(ui, Size::Sm)
         .when(chosen, |d| d.bg(tk.foreground).text_color(tk.background))
         .when(!chosen, |d| d.hover(move |s| s.bg(tk.accent)))
+        .children(focused.then(|| super::ring_2(ui, px(9999.), 1.)))
         .child(text)
 }
 
@@ -277,4 +306,52 @@ pub fn autofocus(state: &Entity<InputState>, window: &mut Window, cx: &mut App) 
         // Not the SelectAll action: it goes to what has focus in the last frame, and this input is not in one yet.
         state.update(cx, |input, cx| input.select_all(window, cx));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Ui, pill};
+    use gpui_kit::{
+        Context, FocusHandle, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
+        div, px,
+    };
+    use std::ops::Deref;
+
+    struct Row([FocusHandle; 2]);
+
+    impl Render for Row {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let ui = Ui::new(window, cx);
+            div()
+                .size(px(400.))
+                .child(pill(&ui, "a", "Light".into(), true, &self.0[0], window))
+                .child(pill(&ui, "b", "Dark".into(), false, &self.0[1], window))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn only_the_chosen_pill_is_a_tab_stop(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|_, cx| Row([cx.focus_handle(), cx.focus_handle()]));
+        let handles = window
+            .read_with(cx, |row, _| row.0.clone())
+            .expect("the window is open");
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.run_until_parked();
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.update(|window, _| {
+            assert!(handles[0].is_focused(window), "Tab lands on the chosen pill");
+            assert!(!handles[1].is_focused(window));
+        });
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.update(|window, _| {
+            assert!(
+                handles[0].is_focused(window),
+                "and the row is one stop, as a radio group is"
+            )
+        });
+    }
 }

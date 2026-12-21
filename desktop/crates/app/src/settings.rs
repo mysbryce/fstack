@@ -139,31 +139,61 @@ impl Settings {
         });
     }
 
-    /// A row of radio buttons drawn as one pill per option.
+    /// A row of radio buttons drawn as one pill per option. Arrow keys move the choice, as they do in a browser's radio group.
+    #[allow(clippy::too_many_arguments)]
     fn segmented<T: Copy + PartialEq + 'static>(
-        &self,
         ui: &Ui,
         name: &'static str,
         legend_text: SharedString,
         value: T,
         options: Vec<(T, SharedString)>,
         set: impl Fn(&mut prefs::Prefs, T) + Clone + 'static,
+        window: &mut Window,
+        cx: &mut App,
     ) -> impl IntoElement {
-        div().flex().flex_col().child(legend(ui, legend_text)).child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(ui.r(0.375))
-                .children(options.into_iter().enumerate().map(|(i, (v, label))| {
-                    let set = set.clone();
-                    pill(ui, SharedString::from(format!("{name}-{i}")), label, v == value).on_click(move |_, _, cx| {
-                        prefs::update(cx, |p| set(p, v));
-                    })
-                })),
-        )
+        let values: Vec<T> = options.iter().map(|(v, _)| *v).collect();
+        let focuses: Vec<FocusHandle> = (0..values.len())
+            .map(|i| {
+                window
+                    .use_keyed_state((SharedString::from(name), i), cx, |_, cx| cx.focus_handle())
+                    .read(cx)
+                    .clone()
+            })
+            .collect();
+        let pills = options.into_iter().enumerate().map(|(i, (v, label))| {
+            let (set, values, focuses) = (set.clone(), values.clone(), focuses.clone());
+            pill(
+                ui,
+                SharedString::from(format!("{name}-{i}")),
+                label,
+                v == value,
+                &focuses[i],
+                window,
+            )
+            .on_click({
+                let set = set.clone();
+                move |_, _, cx| prefs::update(cx, |p| set(p, v))
+            })
+            .on_key_down(move |event, window, cx| {
+                let by = match event.keystroke.key.as_str() {
+                    "right" | "down" => 1,
+                    "left" | "up" => values.len() - 1,
+                    _ => return,
+                };
+                let next = (i + by) % values.len();
+                prefs::update(cx, |p| set(p, values[next]));
+                window.focus(&focuses[next], cx);
+                cx.stop_propagation();
+            })
+        });
+        div()
+            .flex()
+            .flex_col()
+            .child(legend(ui, legend_text))
+            .child(div().flex().flex_wrap().gap(ui.r(0.375)).children(pills))
     }
 
-    fn general(&self, ui: &Ui, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn general(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = prefs::get(cx).clone();
         let tk = ui.tk;
         let toggle = |id: &'static str, on: bool, label_on: &str, label_off: &str, set: fn(&mut prefs::Prefs, bool)| {
@@ -174,13 +204,15 @@ impl Settings {
                 .on_click(move |_, _, cx| prefs::update(cx, |p| set(p, !on)))
                 .child(ui.t(if on { label_on } else { label_off }))
         };
-        let language = self.segmented(
+        let language = Self::segmented(
             ui,
             "locale",
             ui.t("prefs.language"),
             p.locale,
             Locale::ALL.iter().map(|l| (*l, SharedString::from(l.name()))).collect(),
             |p, v| p.locale = v,
+            window,
+            cx,
         );
         let group = |legend_key: &str, hint_key: &str, button: Button| {
             div()
@@ -219,25 +251,29 @@ impl Settings {
         ]
     }
 
-    fn appearance(&self, ui: &Ui, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn appearance(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = prefs::get(cx).clone();
         vec![
-            self.segmented(
+            Self::segmented(
                 ui,
                 "theme",
                 ui.t("prefs.theme"),
                 p.theme,
                 ThemePref::ALL.iter().map(|t| (*t, ui.t(t.key()))).collect(),
                 |p, v| p.theme = v,
+                window,
+                cx,
             )
             .into_any_element(),
-            self.segmented(
+            Self::segmented(
                 ui,
                 "textSize",
                 ui.t("prefs.textSize"),
                 p.text_size,
                 TextSize::ALL.iter().map(|s| (*s, ui.t(s.key()))).collect(),
                 |p, v| p.text_size = v,
+                window,
+                cx,
             )
             .into_any_element(),
             div()
@@ -267,9 +303,9 @@ impl Settings {
                 .flex_col()
                 .gap(ui.r(1.25))
                 .child(hint_relaxed_sm(ui, ui.t("prefs.workspaceDesc")))
-                .child(ai_choice(ui, &form, on.clone()))
-                .child(permission_choice(ui, form.permission, on.clone()))
-                .child(limit_fields(ui, &self.limits, form.review, on))
+                .child(ai_choice(ui, &form, on.clone(), window, cx))
+                .child(permission_choice(ui, form.permission, on.clone(), window, cx))
+                .child(limit_fields(ui, &self.limits, form.review, on, window, cx))
                 .child(
                     div().child(
                         Button::new("reset-defaults", ui)
@@ -297,12 +333,16 @@ impl Settings {
         }
     }
 
-    fn nav(&self, ui: &Ui, cx: &mut Context<Self>) -> impl IntoElement {
+    fn nav(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
         let tabs = Tab::ALL.map(|tab| {
             let active = self.tab == tab;
+            let tab_id = SharedString::from(format!("tab-{}", tab.name()));
+            let (focus, keyed) = crate::ui::key_focus(tab_id.clone(), true, window, cx);
             div()
-                .id(SharedString::from(format!("tab-{}", tab.name())))
+                .id(tab_id)
+                .track_focus(&focus)
+                .relative()
                 .flex()
                 .items_center()
                 .gap(ui.r(0.625))
@@ -338,6 +378,7 @@ impl Settings {
                         .update(cx, |shell, cx| shell.go(Route::Settings(tab), cx))
                         .ok();
                 }))
+                .children(keyed.then(|| crate::ui::ring_2(ui, ui.radius(1.4), 0.)))
                 .child(icon(
                     tab.icon(),
                     ui.r(1.),
@@ -345,6 +386,7 @@ impl Settings {
                 ))
                 .child(ui.t(&format!("prefs.{}", tab.name())))
         });
+        let (back_focus, back_keyed) = crate::ui::key_focus("settings-back", true, window, cx);
         div()
             .flex()
             .flex_col()
@@ -358,6 +400,8 @@ impl Settings {
             .child(
                 div()
                     .id("settings-back")
+                    .track_focus(&back_focus)
+                    .relative()
                     .flex()
                     .flex_none()
                     .h(ui.r(4.))
@@ -371,6 +415,7 @@ impl Settings {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.shell.update(cx, |shell, cx| shell.go(Route::Home, cx)).ok();
                     }))
+                    .children(back_keyed.then(|| crate::ui::ring_2(ui, px(0.), 0.)))
                     .child(icon("arrow-left", ui.r(1.), tk.muted_foreground))
                     .child(ui.t("prefs.back")),
             )
@@ -388,7 +433,7 @@ impl Settings {
                     .p(ui.r(1.5))
                     .text(ui, Size::Xs)
                     .text_color(tk.muted_foreground)
-                    .child(ui.t("prefs.desc")),
+                    .child(ui.t("prefs.descApp")),
             )
     }
 }
@@ -407,8 +452,8 @@ impl Render for Settings {
         let ui = Ui::new(window, cx);
         let tab = self.tab;
         let body = match tab {
-            Tab::General => self.general(&ui, cx),
-            Tab::Appearance => self.appearance(&ui, cx),
+            Tab::General => self.general(&ui, window, cx),
+            Tab::Appearance => self.appearance(&ui, window, cx),
             Tab::Workspace => self.workspace(&ui, window, cx),
             Tab::Providers => providers::list(&ui, self, cx),
         };
@@ -431,7 +476,7 @@ impl Render for Settings {
             .relative()
             .flex()
             .size_full()
-            .child(self.nav(&ui, cx))
+            .child(self.nav(&ui, window, cx))
             .child(
                 div()
                     .flex_1()

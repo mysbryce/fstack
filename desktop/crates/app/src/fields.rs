@@ -66,62 +66,82 @@ fn card_grid(ui: &Ui, cards: Vec<AnyElement>) -> Div {
 }
 
 /// The AI the user talks to, and the CLIs the team may use.
-pub fn ai_choice(ui: &Ui, form: &WorkspaceDefaults, on: OnChange) -> impl IntoElement {
+pub fn ai_choice(
+    ui: &Ui,
+    form: &WorkspaceDefaults,
+    on: OnChange,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
     let tk = ui.tk;
     let main = form.orchestrator.agent;
     let talk = AgentKind::ALL.map(|a| {
         let on = on.clone();
-        card(ui, SharedString::from(format!("ai-{}", agent_name(a))), main == a)
-            .items_center()
-            .text(ui, Size::Sm)
-            .medium()
-            .on_click(move |_, window, cx| {
-                on(
-                    Change::Orchestrator(AgentConfig {
-                        agent: a,
-                        model: String::new(),
-                        effort: String::new(),
-                    }),
-                    window,
-                    cx,
-                )
-            })
-            .child(radio(ui, main == a))
-            .child(agent_mark(a, ui.r(0.875), tk.foreground))
-            .child(agent_name(a))
-            .into_any_element()
+        card(
+            ui,
+            SharedString::from(format!("ai-{}", agent_name(a))),
+            main == a,
+            main == a,
+            window,
+            cx,
+        )
+        .items_center()
+        .text(ui, Size::Sm)
+        .medium()
+        .on_click(move |_, window, cx| {
+            on(
+                Change::Orchestrator(AgentConfig {
+                    agent: a,
+                    model: String::new(),
+                    effort: String::new(),
+                }),
+                window,
+                cx,
+            )
+        })
+        .child(radio(ui, main == a))
+        .child(agent_mark(a, ui.r(0.875), tk.foreground))
+        .child(agent_name(a))
+        .into_any_element()
     });
     let team = AgentKind::ALL.map(|a| {
         let is_main = main == a;
         let on_list = form.agents.clone();
         let on = on.clone();
         let checked = is_main || form.agents.contains(&a);
-        card(ui, SharedString::from(format!("team-{}", agent_name(a))), checked)
-            .items_center()
-            .text(ui, Size::Sm)
-            .when(is_main, |d| d.cursor_default())
-            .when(!is_main, |d| {
-                d.on_click(move |_, window, cx| {
-                    let next = AgentKind::ALL
-                        .into_iter()
-                        .filter(|x| {
-                            if *x == a {
-                                !on_list.contains(&a)
-                            } else {
-                                on_list.contains(x)
-                            }
-                        })
-                        .collect();
-                    on(Change::Agents(next), window, cx)
-                })
+        card(
+            ui,
+            SharedString::from(format!("team-{}", agent_name(a))),
+            checked,
+            !is_main,
+            window,
+            cx,
+        )
+        .items_center()
+        .text(ui, Size::Sm)
+        .when(is_main, |d| d.cursor_default())
+        .when(!is_main, |d| {
+            d.on_click(move |_, window, cx| {
+                let next = AgentKind::ALL
+                    .into_iter()
+                    .filter(|x| {
+                        if *x == a {
+                            !on_list.contains(&a)
+                        } else {
+                            on_list.contains(x)
+                        }
+                    })
+                    .collect();
+                on(Change::Agents(next), window, cx)
             })
-            .child(checkbox(ui, checked, is_main))
-            .child(agent_mark(a, ui.r(0.875), tk.foreground))
-            .child(div().medium().child(agent_name(a)))
-            .when(AgentKind::IMAGE.contains(&a), |d| {
-                d.child(div().ml_auto().child(icon("image", ui.r(1.), tk.muted_foreground)))
-            })
-            .into_any_element()
+        })
+        .child(checkbox(ui, checked, is_main))
+        .child(agent_mark(a, ui.r(0.875), tk.foreground))
+        .child(div().medium().child(agent_name(a)))
+        .when(AgentKind::IMAGE.contains(&a), |d| {
+            d.child(div().ml_auto().child(icon("image", ui.r(1.), tk.muted_foreground)))
+        })
+        .into_any_element()
     });
     div()
         .flex()
@@ -150,29 +170,42 @@ pub fn ai_choice(ui: &Ui, form: &WorkspaceDefaults, on: OnChange) -> impl IntoEl
 }
 
 /// `PermissionChoice`: three cards, one per level, each with what it allows.
-pub fn permission_choice(ui: &Ui, permission: Permission, on: OnChange) -> impl IntoElement {
+pub fn permission_choice(
+    ui: &Ui,
+    permission: Permission,
+    on: OnChange,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
     let tk = ui.tk;
     let cards = [Permission::Read, Permission::Edit, Permission::Full].map(|p| {
         let on = on.clone();
         let (name, detail) = permission_text(p);
-        card(ui, SharedString::from(format!("perm-{name}")), permission == p)
-            .on_click(move |_, window, cx| on(Change::Permission(p), window, cx))
-            .child(div().mt(ui.r(0.25)).child(radio(ui, permission == p)))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(ui.r(0.125))
-                    .child(div().text(ui, Size::Sm).medium().child(ui.t(name)))
-                    .child(
-                        div()
-                            .text(ui, Size::Xs)
-                            .text_color(tk.muted_foreground)
-                            .child(ui.t(detail)),
-                    ),
-            )
+        card(
+            ui,
+            SharedString::from(format!("perm-{name}")),
+            permission == p,
+            permission == p,
+            window,
+            cx,
+        )
+        .on_click(move |_, window, cx| on(Change::Permission(p), window, cx))
+        .child(div().mt(ui.r(0.25)).child(radio(ui, permission == p)))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(ui.r(0.125))
+                .child(div().text(ui, Size::Sm).medium().child(ui.t(name)))
+                .child(
+                    div()
+                        .text(ui, Size::Xs)
+                        .text_color(tk.muted_foreground)
+                        .child(ui.t(detail)),
+                ),
+        )
     });
     div()
         .flex()
@@ -248,7 +281,14 @@ impl Limits {
 }
 
 /// Token budget, team size and review: what keeps a workspace's cost in check.
-pub fn limit_fields(ui: &Ui, limits: &Limits, review: bool, on: OnChange) -> impl IntoElement {
+pub fn limit_fields(
+    ui: &Ui,
+    limits: &Limits,
+    review: bool,
+    on: OnChange,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
     let tk = ui.tk;
     let w48 = ui.r(12.);
     let on_review = {
@@ -272,7 +312,7 @@ pub fn limit_fields(ui: &Ui, limits: &Limits, review: bool, on: OnChange) -> imp
             TextField::new(ui, "ws-max-workers", &limits.max_workers).width(w48),
         ))
         .child(
-            card(ui, "review", review)
+            card(ui, "review", review, true, window, cx)
                 .on_click(on_review)
                 .child(div().mt(ui.r(0.125)).child(checkbox(ui, review, false)))
                 .child(
@@ -408,6 +448,7 @@ pub fn agent_fields(
                 )
                 .child(
                     Button::new(SharedString::from(format!("{id}-model-list")), ui)
+                        .tip(ui.t("form.modelList"))
                         .variant(Variant::Ghost)
                         .size(BtnSize::Icon)
                         .on_click(clear)
@@ -417,7 +458,11 @@ pub fn agent_fields(
         );
     } else {
         let mut options = vec![SelectOption::new(DEFAULT, empty.clone())];
-        options.extend(models.iter().map(|m| SelectOption::new(m.id.clone(), m.label.clone())));
+        options.extend(
+            models
+                .iter()
+                .map(|m| SelectOption::new(m.id.clone(), m.label.clone()).tip(m.id.clone())),
+        );
         options.push(SelectOption::new(CUSTOM, ui.t("form.modelCustom")));
         let (on, current, known) = (on.clone(), value.clone(), models.to_vec());
         let default_efforts = cli.map(|c| c.efforts.clone()).unwrap_or_default();
