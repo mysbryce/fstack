@@ -114,6 +114,14 @@ pub fn scroll_to(id: &str, px: f32, cx: &mut App) {
     cx.global_mut::<ui::ScrollPresets>().0.insert(id.to_owned(), px);
 }
 
+/// Starts the select `id` open, for a snapshot of a list that is down.
+pub fn open_select(id: &str, cx: &mut App) {
+    if cx.try_global::<ui::OpenSelects>().is_none() {
+        cx.set_global(ui::OpenSelects::default());
+    }
+    cx.global_mut::<ui::OpenSelects>().0.insert(id.to_owned());
+}
+
 /// Sets the model lists before a screen is built, so a snapshot never draws without them.
 pub fn set_catalog(catalog: fstack_core::Catalog, cx: &mut App) {
     cx.set_global(fields::Models(catalog));

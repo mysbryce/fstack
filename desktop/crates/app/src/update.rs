@@ -3,7 +3,7 @@
 
 use crate::backend::{self, Env};
 use crate::prefs;
-use crate::ui::{BtnSize, Button, Dialog, ScrollY, Size, Tw, Ui, Variant, icon, on_answer};
+use crate::ui::{BtnSize, Button, Dialog, ScrollY, Size, Tip as _, Tw, Ui, Variant, icon, on_answer};
 use crate::workspace::md;
 use fstack_core::translate;
 use fstack_updater::{Applied, Info, Phase, UpdateError};
@@ -320,10 +320,12 @@ impl Render for UpdateNotice {
                     .into_any_element()
             } else {
                 div()
+                    .id("update-reason")
                     .min_w_0()
                     .truncate()
                     .text(&ui, Size::Xs)
                     .text_color(tk.muted_foreground)
+                    .tip(info.reason.clone())
                     .child(info.reason.clone())
                     .into_any_element()
             })

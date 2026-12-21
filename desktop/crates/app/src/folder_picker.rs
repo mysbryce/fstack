@@ -3,7 +3,7 @@
 
 use crate::backend::{self, Env, Failure};
 use crate::ui::{
-    BtnSize, Button, Dialog, ScrollY, Select, SelectOption, Size, TextField, Tw, Ui, Variant, dialog_footer,
+    BtnSize, Button, Dialog, ScrollY, Select, SelectOption, Size, TextField, Tip as _, Tw, Ui, Variant, dialog_footer,
     dialog_header, icon,
 };
 use fstack_core::FolderList;
@@ -167,6 +167,7 @@ impl Render for FolderPicker {
             .children(drives)
             .child(
                 Button::new("folder-up", ui)
+                    .tip(ui.t("folder.up"))
                     .variant(Variant::Outline)
                     .size(BtnSize::Icon)
                     .disabled(parent.is_none())
@@ -179,6 +180,7 @@ impl Render for FolderPicker {
             )
             .child(
                 Button::new("folder-home", ui)
+                    .tip(ui.t("folder.home"))
                     .variant(Variant::Outline)
                     .size(BtnSize::Icon)
                     .disabled(home.is_none())
@@ -238,10 +240,12 @@ impl Render for FolderPicker {
                 .justify_between()
                 .child(
                     div()
+                        .id("folder-here")
                         .min_w_0()
                         .truncate()
                         .mono(ui, Size::Xs)
                         .text_color(tk.muted_foreground)
+                        .tip(here.clone())
                         .child(here),
                 )
                 .child(

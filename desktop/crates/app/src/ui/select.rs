@@ -1,6 +1,6 @@
 //! `components/ui/select.tsx`: the trigger the page draws, and a list under it.
 
-use super::{Size, Tw, Ui, agent_mark, icon};
+use super::{Size, Tip as _, Tw, Ui, agent_mark, icon};
 use fstack_core::AgentKind;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -13,6 +13,8 @@ pub struct SelectOption {
     pub agent: Option<AgentKind>,
     /// `font-mono text-xs` on this item.
     pub mono: bool,
+    /// `title` on the item: the model's id, under its label.
+    pub tip: Option<SharedString>,
 }
 
 impl SelectOption {
@@ -22,12 +24,18 @@ impl SelectOption {
             label: label.into(),
             agent: None,
             mono: false,
+            tip: None,
         }
     }
 
     /// `font-mono text-xs` on this item.
     pub fn mono(mut self) -> Self {
         self.mono = true;
+        self
+    }
+
+    pub fn tip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tip = Some(text.into());
         self
     }
 
@@ -39,9 +47,15 @@ impl SelectOption {
 
 type Change = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
+/// The selects that start open, by id: what the snapshot tool sets to photograph a list that is down.
+#[derive(Default)]
+pub struct OpenSelects(pub std::collections::HashSet<String>);
+
+impl Global for OpenSelects {}
+
 /// A `Select` with its `SelectTrigger`. It keeps only whether its list is open; the value is the caller's.
-// shortcut: the list opens under the trigger, where Radix's item-aligned position puts the chosen item over it; align it
-// if the difference is noticed.
+// shortcut: a list taller than the window starts scrolled to its top, where Radix scrolls the chosen item to the trigger;
+// scroll it there if a model list that long is noticed.
 #[derive(IntoElement)]
 pub struct Select {
     ui: Ui,
@@ -96,13 +110,22 @@ impl RenderOnce for Select {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let ui = &self.ui;
         let tk = ui.tk;
-        let open = window.use_keyed_state(SharedString::from(format!("{}-open", self.id)), cx, |_, _| false);
+        let start_open = cx
+            .try_global::<OpenSelects>()
+            .is_some_and(|o| o.0.contains(self.id.as_ref()));
+        let open = window.use_keyed_state(SharedString::from(format!("{}-open", self.id)), cx, |_, _| start_open);
         let wide = window.use_keyed_state(SharedString::from(format!("{}-width", self.id)), cx, |_, _| px(0.));
         let focus = window.use_keyed_state(SharedString::from(format!("{}-focus", self.id)), cx, |_, cx| {
             cx.focus_handle()
         });
-        let focus = focus.read(cx).clone();
+        // The flag is the handle's: `tab_stop` on the element only reaches a handle the element made itself.
+        let focus = focus.read(cx).clone().tab_stop(!self.disabled);
+        // The item the pointer is on: the one Radix has focused, and so highlighted. None is the chosen one.
+        let pointed = window.use_keyed_state(SharedString::from(format!("{}-pointed", self.id)), cx, |_, _| {
+            None::<usize>
+        });
         let is_open = *open.read(cx);
+        let values: Vec<SharedString> = self.options.iter().map(|o| o.value.clone()).collect();
         let current = self.options.iter().find(|o| o.value == self.value);
         let width = *wide.read(cx);
         let value = self.value.clone();
@@ -113,7 +136,6 @@ impl RenderOnce for Select {
         let trigger = div()
             .id(SharedString::from(format!("{}-trigger", self.id)))
             .track_focus(&focus)
-            .tab_stop(!self.disabled)
             .flex()
             .items_center()
             .justify_between()
@@ -144,12 +166,62 @@ impl RenderOnce for Select {
                         })
                     })
                     .on_click({
-                        let open = open.clone();
-                        move |_, _, cx| {
+                        let (open, pointed, on_change, values) =
+                            (open.clone(), pointed.clone(), on_change.clone(), values.clone());
+                        move |click, window, cx| {
+                            // Enter or Space on an open list takes the item the arrows are on, as Radix's does.
+                            let at = *pointed.read(cx);
+                            if let Some(at) = at.filter(|_| click.is_keyboard() && *open.read(cx)) {
+                                open.update(cx, |o, cx| {
+                                    *o = false;
+                                    cx.notify();
+                                });
+                                on_change(&values[at], window, cx);
+                                return;
+                            }
+                            pointed.update(cx, |p, _| *p = None);
                             open.update(cx, |o, cx| {
                                 *o = !*o;
                                 cx.notify();
                             })
+                        }
+                    })
+                    .on_key_down({
+                        let (open, pointed, values, value) =
+                            (open.clone(), pointed.clone(), values.clone(), value.clone());
+                        move |event, _, cx| {
+                            let down = match event.keystroke.key.as_str() {
+                                "escape" if *open.read(cx) => {
+                                    open.update(cx, |o, cx| {
+                                        *o = false;
+                                        cx.notify();
+                                    });
+                                    cx.stop_propagation();
+                                    return;
+                                }
+                                "down" => true,
+                                "up" => false,
+                                _ => return,
+                            };
+                            cx.stop_propagation();
+                            if !*open.read(cx) {
+                                pointed.update(cx, |p, _| *p = None);
+                                open.update(cx, |o, cx| {
+                                    *o = true;
+                                    cx.notify();
+                                });
+                                return;
+                            }
+                            let n = values.len();
+                            let at = pointed
+                                .read(cx)
+                                .or_else(|| values.iter().position(|v| *v == value))
+                                .unwrap_or(0);
+                            let next = if down { (at + 1) % n } else { (at + n - 1) % n };
+                            pointed.update(cx, |p, cx| {
+                                *p = Some(next);
+                                cx.notify();
+                            });
                         }
                     })
             })
@@ -167,8 +239,22 @@ impl RenderOnce for Select {
             .child(icon("chevron-down", ui.r(1.), tk.muted_foreground));
 
         let list = is_open.then(|| {
+            let height_of = |o: &SelectOption| (if o.mono { Size::Xs } else { Size::Sm }).leading(ui.rem) + ui.r(0.5);
+            // Radix's item-aligned popup: it is set so that the chosen item's text lies over the trigger's, and the list
+            // grows up and down from there. Items are as tall as their line plus py-1.
+            let chosen_at = self.options.iter().position(|o| o.value == value).unwrap_or(0);
+            let above: Pixels = self.options[..chosen_at].iter().map(height_of).sum();
+            let chosen_middle = above + self.options.get(chosen_at).map(height_of).unwrap_or_default() / 2.;
+            let trigger_height = ui.r(2.);
+            // The text of the trigger starts after its border and padding, an item's after its own: the difference is how
+            // far in from the trigger the popup starts (and that much less wide than it).
+            let inset = px(1.) + ui.r(0.625) - ui.r(0.375);
+            // Measured on the page: its list sits 1px (at 16px) above where centring the item on the trigger puts it.
+            let lift = ui.r(1. / 16.);
+            let pointed_now = *pointed.read(cx);
             let items = self.options.iter().enumerate().map(|(i, o)| {
                 let chosen = o.value == value;
+                let lit = pointed_now.map_or(chosen, |p| p == i);
                 let choose = {
                     let (open, on_change, v) = (open.clone(), on_change.clone(), o.value.clone());
                     move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -185,7 +271,7 @@ impl RenderOnce for Select {
                     .flex()
                     .w_full()
                     .items_center()
-                    .gap(ui.r(0.375))
+                    .gap(ui.r(0.5))
                     .rounded(ui.radius(0.8))
                     .py(ui.r(0.25))
                     .pr(ui.r(2.))
@@ -193,8 +279,22 @@ impl RenderOnce for Select {
                     .when(o.mono, |d| d.mono(ui, Size::Xs))
                     .when(!o.mono, |d| d.text(ui, Size::Sm))
                     .cursor_default()
-                    .hover(move |s| s.bg(tk.accent).text_color(tk.accent_foreground))
+                    .when(lit, |d| d.bg(tk.accent).text_color(tk.accent_foreground))
+                    .on_hover({
+                        let pointed = pointed.clone();
+                        move |on, _, cx| {
+                            pointed.update(cx, |p, cx| {
+                                if *on {
+                                    *p = Some(i);
+                                } else if *p == Some(i) {
+                                    *p = None;
+                                }
+                                cx.notify();
+                            })
+                        }
+                    })
                     .on_click(choose)
+                    .when_some(o.tip.clone(), |d, text| d.tip(text))
                     .when_some(o.agent, |d, a| d.child(agent_mark(a, ui.r(1.), tk.foreground)))
                     .child(o.label.clone())
                     .when(chosen, |d| {
@@ -211,45 +311,35 @@ impl RenderOnce for Select {
                     })
             });
             deferred(
-                anchored().snap_to_window_with_margin(px(8.)).child(
-                    div()
-                        .id(SharedString::from(format!("{}-list", self.id)))
-                        .occlude()
-                        .mt(px(4.))
-                        .min_w(ui.r(9.).max(width))
-                        .max_h(ui.r(18.))
-                        .overflow_y_scroll()
-                        .rounded(ui.radius(1.))
-                        .bg(tk.popover)
-                        .text_color(tk.foreground)
-                        .shadow(vec![
-                            BoxShadow {
-                                color: hsla(0., 0., 0., 0.1),
-                                offset: point(px(0.), px(4.)),
-                                blur_radius: px(6.),
-                                spread_radius: px(-1.),
-                                inset: false,
-                            },
-                            BoxShadow {
-                                color: hsla(0., 0., 0., 0.1),
-                                offset: point(px(0.), px(2.)),
-                                blur_radius: px(4.),
-                                spread_radius: px(-2.),
-                                inset: false,
-                            },
-                            super::ring_shadow(1., tk.foreground.opacity(0.1)),
-                        ])
-                        .on_mouse_down_out({
-                            let open = open.clone();
-                            move |_, _, cx| {
-                                open.update(cx, |o, cx| {
-                                    *o = false;
-                                    cx.notify();
-                                })
-                            }
-                        })
-                        .children(items),
-                ),
+                anchored()
+                    .snap_to_window_with_margin(px(10.))
+                    .offset(point(inset, -trigger_height / 2. - chosen_middle - lift))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("{}-list", self.id)))
+                            .debug_selector({
+                                let id = self.id.clone();
+                                move || format!("{id}-list")
+                            })
+                            .occlude()
+                            .min_w(ui.r(9.).max(width - inset))
+                            .max_h(window.viewport_size().height - px(20.))
+                            .overflow_y_scroll()
+                            .rounded(ui.radius(1.))
+                            .bg(tk.popover)
+                            .text_color(tk.foreground)
+                            .shadow(super::popover_shadow(tk.foreground.opacity(0.1)))
+                            .on_mouse_down_out({
+                                let open = open.clone();
+                                move |_, _, cx| {
+                                    open.update(cx, |o, cx| {
+                                        *o = false;
+                                        cx.notify();
+                                    })
+                                }
+                            })
+                            .children(items),
+                    ),
             )
             .with_priority(1)
         });
@@ -270,5 +360,76 @@ impl RenderOnce for Select {
             )
             .child(trigger)
             .children(list)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Select, SelectOption};
+    use crate::ui::Ui;
+    use gpui_kit::{
+        Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, ParentElement, PlatformInput, Render, Styled,
+        TestAppContext, VisualTestContext, Window, div, px,
+    };
+    use std::cell::RefCell;
+    use std::ops::Deref;
+    use std::rc::Rc;
+
+    struct Host(Rc<RefCell<Vec<String>>>);
+
+    impl Render for Host {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let ui = Ui::new(window, cx);
+            let chosen = self.0.clone();
+            let options = ["a", "b", "c"].into_iter().map(|v| SelectOption::new(v, v)).collect();
+            div()
+                .size(px(600.))
+                .child(Select::new(&ui, "pick", "a", options, move |v, _, _| {
+                    chosen.borrow_mut().push(v.to_string())
+                }))
+        }
+    }
+
+    /// A key as the keyboard sends it: down, then up, which is when a focused control takes Enter as a click.
+    fn press(cx: &mut VisualTestContext, keys: &'static str) {
+        for key in keys.split(' ') {
+            let keystroke = Keystroke::parse(key).expect("a key");
+            cx.update(|window, cx| {
+                let down = KeyDownEvent {
+                    keystroke: keystroke.clone(),
+                    is_held: false,
+                    prefer_character_input: false,
+                };
+                window.dispatch_event(PlatformInput::KeyDown(down), cx);
+                window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+            });
+            cx.run_until_parked();
+        }
+    }
+
+    #[gpui_kit::test]
+    fn arrows_and_enter_choose_and_escape_closes(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let chosen = Rc::new(RefCell::new(Vec::new()));
+        let window = cx.add_window({
+            let chosen = chosen.clone();
+            move |_, _| Host(chosen)
+        });
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.run_until_parked();
+        cx.update(|window, cx| window.focus_next(cx));
+        press(cx, "down");
+        assert!(cx.debug_bounds("pick-list").is_some(), "Down opens the list");
+        press(cx, "escape");
+        assert!(cx.debug_bounds("pick-list").is_none(), "Escape closes it");
+        press(cx, "down down down enter");
+        assert_eq!(
+            *chosen.borrow(),
+            ["c"],
+            "Down opens, then moves on to b and c, and Enter takes c"
+        );
     }
 }
