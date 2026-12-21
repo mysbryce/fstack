@@ -75,7 +75,8 @@ const typed = (text: string, steps: Step[] = []): Step[] => [
  * what is compared is the strip, the feed, the composer and the header.
  */
 const WITHOUT_OTHER_PHASES: Step = {
-  eval: `const rail = document.querySelector('aside');
+  // `main + aside` is the workspace's rail: the code graph has an aside of its own, inside `main`, which stays.
+  eval: `const rail = document.querySelector('main + aside');
     rail?.querySelectorAll(':scope > :not(section[aria-labelledby="shared-title"])').forEach((e) => (e.style.display = 'none'));
     if (rail) rail.style.justifyContent = 'flex-end';
     // The reply's grid has no min-w-0, so a Thai paragraph (headless Chrome has no Thai dictionary and breaks it only at
@@ -257,6 +258,7 @@ export const TAB_SCENARIOS: Scenario[] = [
   tab("tabs-line-menu", "?file=web%2Fcart.ts", [lines(33, 35), { rightClick: [500, 760] }, { wait: 300 }]),
   tab("tabs-graph", "?graph=true"),
   tab("tabs-graph-node", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(1) button" }]),
+  tab("tabs-graph-stale", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(3) button" }]),
 ];
 SCENARIOS.push(...TAB_SCENARIOS);
 
