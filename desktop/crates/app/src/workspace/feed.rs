@@ -159,6 +159,17 @@ impl Rows {
         self.toggles.borrow_mut().insert(key, open.clone());
         open
     }
+
+    /// A fold the page sets with a prop (`<details open={...}>`): it takes `want` when that changes, and keeps the reader's
+    /// click until then.
+    pub fn follow(&self, window: &Window, cx: &mut App, key: String, want: bool) -> Entity<bool> {
+        let open = self.open(window, cx, key.clone(), want);
+        let was = self.open(window, cx, format!("{key}-want"), want);
+        if was.update(cx, |was, _| std::mem::replace(was, want)) != want {
+            open.update(cx, |open, _| *open = want);
+        }
+        open
+    }
 }
 
 pub fn flip(open: &Entity<bool>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
@@ -1911,6 +1922,70 @@ mod tests {
         }
         let now = rig.list(cx, |list| list.logical_scroll_top());
         assert_eq!(now.item_ix, was.item_ix, "{now:?} for {was:?}");
+    }
+
+    #[gpui_kit::test]
+    fn the_folds_of_a_working_card_follow_their_prop_when_it_changes_as_details_open_does(cx: &mut TestAppContext) {
+        let mut state = dense_state(2, false);
+        let worker = state.sessions.iter_mut().find(|s| s.name == "tester").unwrap();
+        worker.status = SessionStatus::Running;
+        worker.started_at = Some(NOW - 5_000);
+        state.thinking.insert("tester".into(), "Reading the tests.".into());
+        let health = |state: fstack_core::HealthState| Health {
+            state,
+            last_output_at: NOW - 60_000,
+            cpu: Some(0.),
+            procs: Vec::new(),
+            output: String::new(),
+            hint: None,
+            checked_at: NOW,
+        };
+        state
+            .health
+            .insert("tester".into(), health(fstack_core::HealthState::Quiet));
+        let rig = Rig::new(cx, &state);
+        let fold = |cx: &mut TestAppContext, key: &str| {
+            rig.feed
+                .read_with(cx, |f, cx| *f.toggles.borrow().get(key).expect("a fold").read(cx))
+        };
+        let shut = |cx: &mut TestAppContext, open: bool| {
+            rig.feed.update(cx, |f, cx| {
+                let fold = f.toggles.borrow().get("thoughts-tester").unwrap().clone();
+                fold.update(cx, |o, _| *o = open);
+            })
+        };
+        // Thinking and no answer yet: its thoughts are open; quiet: its process details are shut.
+        rig.frame(cx);
+        assert!(fold(cx, "thoughts-tester"));
+        assert!(!fold(cx, "health-tester"));
+
+        // The reader shuts the thoughts: it stays so while nothing changes.
+        shut(cx, false);
+        rig.frame(cx);
+        assert!(!fold(cx, "thoughts-tester"));
+
+        // An answer begins: the thoughts fold themselves away. It goes quiet to stalled: the details open.
+        state.drafts.insert("tester".into(), "Done, with".into());
+        state
+            .health
+            .insert("tester".into(), health(fstack_core::HealthState::Stalled));
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(!fold(cx, "thoughts-tester"));
+        assert!(fold(cx, "health-tester"));
+
+        // The thoughts were open by the reader's hand, and the answer goes on: they stay as they are.
+        shut(cx, true);
+        state.drafts.insert("tester".into(), "Done, with more".into());
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(fold(cx, "thoughts-tester"));
+        // And with no answer again (a new turn) they open on their own.
+        state.drafts.shift_remove("tester");
+        shut(cx, false);
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(fold(cx, "thoughts-tester"));
     }
 
     #[gpui_kit::test]

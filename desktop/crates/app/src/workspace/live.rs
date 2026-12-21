@@ -214,7 +214,7 @@ fn capped(ui: &Ui, id: &str, max: f32, content: impl IntoElement) -> Div {
 
 fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
-    let open = ui.open(window, cx, format!("health-{name}"), loud(health.state));
+    let open = ui.follow(window, cx, format!("health-{name}"), loud(health.state));
     let is_open = *open.read(cx);
     let labels = ["health.lastOutput", "health.cpu", "health.checked"];
     let wide = widest(window, labels.iter().map(|k| plain(ui, k)), Face::Sans, 0.75 * ui.rem);
@@ -360,7 +360,7 @@ pub fn live_card(
         })
         .children(health.map(|h| health_chip(ui, h)));
     let thoughts = thinking.map(|text| {
-        let open = ui.open(window, cx, format!("thoughts-{name}"), draft.is_none());
+        let open = ui.follow(window, cx, format!("thoughts-{name}"), draft.is_none());
         let is_open = *open.read(cx);
         div()
             .text(ui, Size::Sm)
