@@ -16,6 +16,7 @@ mod testing;
 pub mod thai;
 pub mod theme;
 mod ui;
+mod update;
 pub mod workspace;
 mod workspace_form;
 
@@ -43,7 +44,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 32] = [
+pub const SCREENS: [&str; 37] = [
     "home",
     "workspace",
     "ws-review",
@@ -77,6 +78,11 @@ pub const SCREENS: [&str; 32] = [
     "tabs-graph",
     "tabs-graph-node",
     "tabs-graph-stale",
+    "update-bar",
+    "update-busy",
+    "update-notes",
+    "update-run",
+    "update-failed",
 ];
 
 /// Starts the scroll area `id` (a dialog is `<name>-scroll`, the settings page `settings-main`) `px` down, for a snapshot
@@ -127,6 +133,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         // The fixtures' second workspace has fallbacks, a team and an allow list.
         "form-edit-team" => Route::Workspace(backend::workspaces(&env).into_iter().nth(1)?.id),
         "form-new" | "form-new-error" => Route::Home,
+        _ if name.starts_with("update-") => Route::Home,
         _ if workspace_screen(name).is_some() => Route::Workspace(workspace_screen(name)?.0.to_owned()),
         "settings-general" => Route::Settings(Tab::General),
         "settings-appearance" => Route::Settings(Tab::Appearance),
@@ -152,6 +159,11 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         }
         _ if workspace_screen(name).is_some_and(|(_, step)| !step.is_empty()) => {
             shell.script(workspace_screen(name).map_or("", |(_, step)| step), window, cx);
+        }
+        _ if name.starts_with("update-") => {
+            shell
+                .update_notice()
+                .update(cx, |notice, cx| notice.script(name, window, cx));
         }
         "provider-form" => shell.settings().update(cx, |s, cx| s.edit_provider(None, window, cx)),
         "provider-form-edit" => {
@@ -193,6 +205,8 @@ pub fn run() {
                     if let Some(runtime) = runtime {
                         backend::shutdown(runtime);
                     }
+                    // An update that waits for the program to end starts the new one now.
+                    update::restart(cx);
                     cx.quit();
                 });
             }
@@ -213,7 +227,9 @@ pub fn run() {
         gpui_kit::open_window(options, cx, move |window, cx| {
             // The system's light or dark follows the window as it changes, for the `system` theme.
             window.observe_window_appearance(|_, cx| cx.refresh_windows()).detach();
-            cx.new(|cx| Shell::new(env, Route::Home, window, cx))
+            let shell = cx.new(|cx| Shell::new(env, Route::Home, window, cx));
+            shell.update(cx, |shell, cx| shell.watch_updates(window, cx));
+            shell
         })
         .detach_and_log_err(cx);
     });
@@ -236,6 +252,7 @@ mod tests {
             include_str!("ui/dialog.rs"),
             include_str!("ui/form.rs"),
             include_str!("ui/select.rs"),
+            include_str!("update.rs"),
             include_str!("workspace/composer.rs"),
             include_str!("workspace/feed.rs"),
             include_str!("workspace/live.rs"),

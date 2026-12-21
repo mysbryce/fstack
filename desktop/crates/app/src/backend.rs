@@ -11,17 +11,23 @@ use fstack_core::{
     WorkspaceConfig, translate,
 };
 use fstack_runtime::{ApiError, Options, Runtime};
+use fstack_updater::{Applied, Info, Phase, UpdateError, Updater};
 use serde_json::Value;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+/// Where an update check goes when it must find no release (the discard port, which nothing answers).
+pub const NOWHERE: &str = "http://127.0.0.1:9/none";
+
 /// What the app runs on: the runtime, and the user's home folder (the CLIs keep their skills in it).
 #[derive(Clone)]
 pub struct Env {
     pub runtime: Arc<Runtime>,
     pub home: PathBuf,
+    /// The one updater of the app: its check is kept for an hour, and it says which step an update is on.
+    pub updater: Arc<Updater>,
 }
 
 impl Env {
@@ -35,6 +41,7 @@ impl Env {
         Ok(Env {
             runtime: Arc::new(Runtime::start(data, options)?),
             home,
+            updater: Arc::new(Updater::new()),
         })
     }
 
@@ -51,13 +58,16 @@ impl Env {
             std::fs::write(bin.join("agy"), "#!/bin/sh\n")?;
             std::fs::set_permissions(bin.join("agy"), std::fs::Permissions::from_mode(0o755))?;
         }
-        Self::with(
+        let mut env = Self::with(
             data,
             Options {
                 path: vec![bin],
                 home: Some(home),
             },
-        )
+        )?;
+        // The update check asks a port nothing listens on: a test or a snapshot never reaches GitHub.
+        env.updater = Arc::new(Updater::with(NOWHERE, fstack_updater::VERSION));
+        Ok(env)
     }
 
     pub fn data(&self) -> &Path {
@@ -234,6 +244,23 @@ pub async fn review(env: &Env, id: &str, review_id: u64, approve: bool, note: &s
     Ok(env.runtime.review(id, review_id, approve, note).await?)
 }
 
+/// The newest release, and whether this copy can update now (`GET /api/update`). It asks GitHub.
+pub fn update_info(env: &Env, locale: Locale) -> Answer<Info> {
+    let (updater, busy) = (env.updater.clone(), env.runtime.busy());
+    Answer::blocking(move || updater.info(locale, busy))
+}
+
+/// Downloads the newest release and swaps it in beside the program (`POST /api/update`), refused while a turn runs.
+pub fn update_apply(env: &Env) -> Answer<Result<Applied, UpdateError>> {
+    let (updater, runtime) = (env.updater.clone(), env.runtime.clone());
+    Answer::blocking(move || updater.apply(|| runtime.busy()))
+}
+
+/// The step the running update is on.
+pub fn update_phase(env: &Env) -> Option<Phase> {
+    env.updater.phase()
+}
+
 /// What a runtime call that waits (or a slow one, such as reading a file) will answer. It runs on a thread of its own, so
 /// the UI never blocks and none of GPUI's tasks is woken by the runtime's threads (its test scheduler refuses that).
 pub struct Answer<T>(std::sync::mpsc::Receiver<T>);
@@ -249,6 +276,15 @@ impl<T: Send + 'static> Answer<T> {
                 // The view may be gone by now; nobody is left to read it.
                 let _ = tx.send(answer);
             }
+        });
+        Answer(rx)
+    }
+
+    /// A call that blocks (the updater's downloads), on a thread of its own.
+    pub fn blocking(call: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(call());
         });
         Answer(rx)
     }

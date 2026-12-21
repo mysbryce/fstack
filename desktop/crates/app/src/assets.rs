@@ -26,6 +26,7 @@ icons!(
     "check",
     "chevron-down",
     "chevron-right",
+    "circle-arrow-up",
     "circle-question-mark",
     "code",
     "copy",
