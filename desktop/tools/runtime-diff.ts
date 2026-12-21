@@ -23,6 +23,8 @@ type Step =
   | { waitReview: true }
   | { review: boolean }
   | { waitStarted: number }
+  | { waitPaused: true }
+  | { resume: true }
   | { stop: string | null };
 type Scenario = { config: object; script: object[]; steps: Step[] };
 type Capture = { events: any[]; file: any; work: string };
@@ -127,6 +129,7 @@ async function runBun(name: string, s: Scenario): Promise<Capture> {
     // The stream, read for as long as the scenario runs; what the page keeps of it is mirrored to know when the team is idle.
     const events: any[] = [];
     let review: any = null;
+    let paused = false;
     const sessions = new Map<string, any>();
     const take = (e: any) => {
       events.push(e);
@@ -134,7 +137,9 @@ async function runBun(name: string, s: Scenario): Promise<Capture> {
         sessions.clear();
         for (const x of e.state.sessions) sessions.set(x.name, x);
         review = e.state.review;
+        paused = e.state.paused;
       }
+      if (e.type === "paused") paused = e.paused;
       if (e.type === "session") sessions.set(e.session.name, e.session);
       if (e.type === "review") review = e.review;
     };
@@ -160,6 +165,13 @@ async function runBun(name: string, s: Scenario): Promise<Capture> {
         await Bun.sleep(100);
         await waitFor("the team to settle", idle);
       } else if ("waitReview" in step) await waitFor("a batch held for review", () => review !== null);
+      else if ("waitPaused" in step) {
+        // Paused with every session at rest: the workers that were running have all answered.
+        await waitFor(
+          "the workspace to pause",
+          () => paused && [...sessions.values()].every((x) => x.status !== "running"),
+        );
+      } else if ("resume" in step) await call("POST", `/workspaces/${ws.id}/resume`, {});
       else if ("review" in step)
         await call("POST", `/workspaces/${ws.id}/review`, { id: review.id, approve: step.review });
       else if ("waitStarted" in step) {

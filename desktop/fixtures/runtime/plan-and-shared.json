@@ -1,0 +1,12 @@
+{
+  "config": {},
+  "script": [
+    {"for": "claude", "match": ["[from user]\nplan it"], "reply": "Planning.\n<plan goal=\"Ship it\">\n@alpha Build it\nTest it\n</plan>\n<shared>\nUse tabs.\n</shared>\n<dispatch to=\"alpha\">\nGoal: Build it\nBuild.\n</dispatch>"},
+    {"for": "codex", "match": ["[from orchestrator]\nGoal: Build it"], "reply": "Built.\n<report status=\"blocked\">\nneed: a decision\n</report>"},
+    {"for": "claude", "match": ["[from alpha]"], "reply": "Waiting on the user."}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "plan it"]},
+    {"settle": true}
+  ]
+}

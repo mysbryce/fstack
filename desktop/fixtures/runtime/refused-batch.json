@@ -1,0 +1,11 @@
+{
+  "config": {},
+  "script": [
+    {"for": "claude", "match": ["[from user]\nbuild it"], "reply": "Sending it.\n<dispatch to=\"alpha\">\nGoal: Write it\nWrite the thing.\n</dispatch>\n<dispatch to=\"gamma\" agent=\"gpt\">\nBad.\n</dispatch>"},
+    {"for": "claude", "match": ["broke the block format"], "reply": "Sorry, I will fix it."}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "build it"]},
+    {"settle": true}
+  ]
+}

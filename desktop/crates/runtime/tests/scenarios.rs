@@ -22,6 +22,15 @@ fn run(scenario: &Value, out: Option<(&Path, &str)>) {
             lab.settle(&ws.id);
         } else if step["waitReview"] == true {
             lab.wait(&ws.id, "a batch held for review", |s| s.review.is_some());
+        } else if step["waitPaused"] == true {
+            lab.wait(&ws.id, "the workspace to pause", |s| {
+                s.paused
+                    && s.sessions
+                        .iter()
+                        .all(|x| x.status != fstack_core::SessionStatus::Running)
+            });
+        } else if step["resume"] == true {
+            lab.rt().resume(&ws.id).unwrap();
         } else if let Some(approve) = step["review"].as_bool() {
             let id = lab.state(&ws.id).review.expect("a batch is held").id;
             assert!(block_on(lab.rt().review(&ws.id, id, approve, "")).unwrap());

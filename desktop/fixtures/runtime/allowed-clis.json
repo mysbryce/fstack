@@ -1,0 +1,11 @@
+{
+  "config": {"agents": ["claude", "codex"], "roster": [{"name": "alpha", "agent": "codex", "model": "", "effort": ""}]},
+  "script": [
+    {"for": "claude", "match": ["[from user]\nuse agy"], "reply": "Agy.\n<dispatch to=\"w1\" agent=\"agy\">\nGoal: One\nDo it.\n</dispatch>"},
+    {"for": "claude", "match": ["broke the block format"], "reply": "Not allowed."}
+  ],
+  "steps": [
+    {"send": ["orchestrator", "use agy"]},
+    {"settle": true}
+  ]
+}
