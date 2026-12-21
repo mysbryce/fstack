@@ -16,6 +16,7 @@ import { en } from "../../../shared/locales/en.ts";
 import { th } from "../../../shared/locales/th.ts";
 import { Browser } from "./cdp.ts";
 import { type Look, type PageSide, ROOT, type Release, type Step, shoot, startServer } from "./page.ts";
+import { makeRepo, patchWorkspace } from "./rail.ts";
 
 const SNAPSHOT = path.join(
   ROOT,
@@ -34,6 +35,8 @@ const NEWEST = "22222222-0000-4000-8000-000000000002";
 /** The workspace that waits on a review, and the one whose feed has one of every kind of entry. */
 const HELD = "55555555-0000-4000-8000-000000000005";
 const FEED = "44444444-0000-4000-8000-000000000004";
+/** The one whose folder is a git repository, and whose team is in every state a card has. */
+const RAIL = "66666666-0000-4000-8000-000000000006";
 type Text = (key: keyof typeof en) => string;
 
 type Scenario = {
@@ -70,20 +73,20 @@ const typed = (text: string, steps: Step[] = []): Step[] => [
   { fill: ["textarea", text] },
   ...steps,
 ];
-/**
- * The rail is Phase 9's: until the app mounts it, the page side hides it (but for the shared context at its foot), so that
- * what is compared is the strip, the feed, the composer and the header.
- */
-const WITHOUT_OTHER_PHASES: Step = {
-  // `main + aside` is the workspace's rail: the code graph has an aside of its own, inside `main`, which stays.
-  eval: `const rail = document.querySelector('main + aside');
-    rail?.querySelectorAll(':scope > :not(section[aria-labelledby="shared-title"])').forEach((e) => (e.style.display = 'none'));
-    if (rail) rail.style.justifyContent = 'flex-end';
+/** The one change to the page itself: the rail and the tab strip are both in the app now, so nothing is hidden. */
+const THAI_WRAP: Step = {
+  eval: `
     // The reply's grid has no min-w-0, so a Thai paragraph (headless Chrome has no Thai dictionary and breaks it only at
     // spaces) widens it past the card and the card clips it. With a dictionary it would wrap: this makes it wrap here too.
     document.querySelectorAll('article > div.grid').forEach((g) => (g.style.gridTemplateColumns = 'minmax(0, 1fr)'));`,
 };
-const workspace = (id: string, steps: Step[] = []) => ({ url: `/w/${id}`, steps: [WITHOUT_OTHER_PHASES, ...steps] });
+/** The rail's tabs, in order: team, tasks, files, git. */
+const railTab = (n: number): Step => ({ click: `[role=tab]:nth-child(${n})` });
+/** Clicks the first button whose text has `text`, which a row of the rail is: its name, its folder and who changed it. */
+const press = (text: string): Step => ({
+  eval: `[...document.querySelectorAll('aside button')].find((b) => b.textContent.includes(${JSON.stringify(text)}))?.click()`,
+});
+const workspace = (id: string, steps: Step[] = []) => ({ url: `/w/${id}`, steps: [THAI_WRAP, ...steps] });
 const settings = (tab: string, steps: Step[] = []) => ({ url: `/settings/${tab}`, steps });
 
 /** The home page with release 0.2.0 offered; the page's first answer takes a moment. */
@@ -146,6 +149,73 @@ export const SCENARIOS: Scenario[] = [
     screen: "ws-error",
     page: () => workspace(FEED, typed("/task", [{ key: "Enter" }, { wait: 300 }])),
   },
+  // The right rail: the team in every state a card has, the board, the folder as a tree, and git.
+  { name: "rail-team", screen: "ws-rail-team", page: () => workspace(RAIL, []) },
+  {
+    name: "rail-focus",
+    screen: "ws-rail-focus",
+    page: () => workspace(RAIL, [{ eval: `document.querySelectorAll('button[aria-pressed]')[1].click()` }]),
+  },
+  { name: "rail-tasks", screen: "ws-rail-tasks", page: () => workspace(RAIL, [railTab(2)]) },
+  {
+    name: "rail-tasks-edit",
+    screen: "ws-rail-tasks-edit",
+    page: (t) => workspace(RAIL, [railTab(2), { click: `button[aria-label="${t("board.goalEdit")}"]` }, { wait: 100 }]),
+  },
+  {
+    name: "rail-files",
+    screen: "ws-rail-files",
+    page: () => workspace(RAIL, [railTab(3), { wait: 300 }, press("src")]),
+  },
+  { name: "rail-git", screen: "ws-rail-git", page: () => workspace(RAIL, [railTab(4)]) },
+  {
+    name: "rail-git-diff",
+    screen: "ws-rail-git-diff",
+    page: () => workspace(RAIL, [railTab(4), { wait: 300 }, press("ProductCard.tsx"), { wait: 300 }]),
+  },
+  {
+    name: "rail-git-end",
+    screen: "ws-rail-git-end",
+    scroll: { selector: "aside [role=tabpanel]", id: "rail-git", px: END },
+    page: () =>
+      workspace(RAIL, [
+        railTab(4),
+        { wait: 300 },
+        { eval: `document.querySelectorAll('aside details')[0].open = true` },
+        pageScroll({ selector: "aside [role=tabpanel]", id: "rail-git", px: END }),
+      ]),
+  },
+  {
+    name: "rail-branches",
+    screen: "ws-rail-branches",
+    page: () => workspace(RAIL, [railTab(4), { wait: 300 }, press("main")]),
+  },
+  {
+    name: "rail-show",
+    screen: "ws-rail-show",
+    page: () => workspace(RAIL, [railTab(4), { wait: 300 }, press("Round the total to cents"), { wait: 400 }]),
+  },
+  {
+    name: "rail-menu",
+    screen: "ws-rail-menu",
+    page: () =>
+      workspace(RAIL, [
+        railTab(3),
+        { wait: 300 },
+        press("src"),
+        { wait: 200 },
+        { rightClickOn: `button[title="src/cart.ts"]`, at: [1000, 300] },
+      ]),
+  },
+  {
+    name: "rail-menu-git",
+    screen: "ws-rail-menu-git",
+    page: () =>
+      workspace(RAIL, [railTab(4), { wait: 300 }, { rightClickOn: `button[title="src/heart.ts"]`, at: [1000, 300] }]),
+  },
+  // The page asks these with the browser's own dialogs, which its headless side cannot photograph.
+  { name: "rail-remove", screen: "ws-rail-remove", appOnly: true, page: () => workspace(RAIL) },
+  { name: "rail-prompt", screen: "ws-rail-prompt", appOnly: true, page: () => workspace(RAIL) },
   {
     name: "form-new",
     screen: "form-new",
@@ -264,7 +334,7 @@ const tab = (
   page: (t) => ({
     url: CODE_URL(search),
     tabs: OPEN_TABS,
-    steps: [WITHOUT_OTHER_PHASES, ...(typeof steps === "function" ? steps(t) : steps)],
+    steps: [THAI_WRAP, ...(typeof steps === "function" ? steps(t) : steps)],
   }),
 });
 /** The open file's editor: the workspace page's own message box is a textarea too, under the file's view. */
@@ -344,6 +414,11 @@ mkdirSync(empty);
 // The app's runtime writes to its data folder (the shims, a saved workspace it tidies), so it gets a copy.
 const appFixtures = path.join(scratch, "app-fixtures");
 cpSync(FIXTURES, appFixtures, { recursive: true });
+// The "Sample rail" workspace's folder, a git repository both sides read.
+const repo = path.join(scratch, "sample-rail");
+const attribution = makeRepo(repo, path.join(scratch, "sample-rail-origin.git"));
+const withRepo = (data: string) => patchWorkspace(data, repo, attribution);
+withRepo(appFixtures);
 const appCode = path.join(scratch, "app-code");
 cpSync(FIXTURES, appCode, { recursive: true });
 addCodeWorkspace(appCode, path.join(scratch, "code-app"));
@@ -366,6 +441,7 @@ try {
     if (!wanted.length) continue;
     const server = await startServer(PORT, scratch, data !== "empty", (dir) => {
       if (data === "code") addCodeWorkspace(dir, path.join(scratch, "code-page"));
+      else if (data === "fixtures") withRepo(dir);
     });
     const browser = await Browser.launch(CDP_PORT);
     try {
