@@ -790,6 +790,7 @@ mod tests {
     fn deleting_asks_twice_then_goes_home(cx: &mut TestAppContext) {
         let data_env = std::cell::RefCell::new(None);
         let folder_dir = tempfile::tempdir().unwrap();
+        std::fs::write(folder_dir.path().join("keep.txt"), "mine\n").unwrap();
         let cwd = folder_dir.path().to_string_lossy().into_owned();
         let rig = rig(cx, |env| {
             let config = fstack_core::WorkspaceConfig {
@@ -815,6 +816,7 @@ mod tests {
             Route::Workspace(made.id)
         });
         let existing = data_env.take().unwrap();
+        let saved = fstack_core::workspace_file(rig._data.path(), &existing.id);
         rig.window
             .update(cx, |shell, window, cx| {
                 shell.open_workspace_form(Some(existing), window, cx);
@@ -823,9 +825,22 @@ mod tests {
             .unwrap();
         cx.run_until_parked();
         assert_eq!(backend::workspaces(&rig.env).len(), 1, "the first press only asks");
+        // The runtime writes a new workspace within a quarter of a second, on a thread of its own.
+        for _ in 0..100 {
+            if saved.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(saved.exists(), "the workspace is kept as a file in the data folder");
         rig.window.update(cx, |shell, _, cx| shell.ask_delete(cx)).unwrap();
         cx.run_until_parked();
         assert!(backend::workspaces(&rig.env).is_empty());
+        assert!(!saved.exists(), "the workspace's file in the data folder goes");
+        assert!(
+            folder_dir.path().join("keep.txt").exists(),
+            "and nothing in its folder does"
+        );
         rig.window
             .read_with(cx, |shell, _| {
                 assert_eq!(shell.route, Route::Home);
