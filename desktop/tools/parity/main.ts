@@ -304,6 +304,11 @@ export const TAB_SCENARIOS: Scenario[] = [
   tab("tabs-graph", "?graph=true"),
   tab("tabs-graph-node", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(1) button" }]),
   tab("tabs-graph-stale", "?graph=true", [{ wait: 800 }, { click: "aside ul li:nth-child(3) button" }]),
+  // The update bar over a workspace page that has its tabs open.
+  (() => {
+    const base = tab("update-tabs", "?file=web%2Fcart.ts", [{ wait: 400 }]);
+    return { ...base, page: (t: Text) => ({ ...base.page(t), release: READY }) };
+  })(),
 ];
 SCENARIOS.push(...TAB_SCENARIOS);
 
