@@ -218,6 +218,13 @@ impl Shell {
         }
     }
 
+    /// Puts the open create dialog on one of its steps, for a snapshot.
+    pub fn form_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(form) = &self.form {
+            form.update(cx, |form, cx| form.script(step, window, cx));
+        }
+    }
+
     /// Presses Delete on the open form once: it now asks to be pressed again.
     pub fn ask_delete(&mut self, cx: &mut Context<Self>) {
         if let Some(form) = &self.form {
@@ -1278,9 +1285,9 @@ mod tests {
                 }
             }
             // The picker shows this computer's own folders, which are no place for a monkey.
-            shell.update(&mut vcx, |shell, cx| {
-                if let Some(form) = &shell.form {
-                    form.update(cx, |form, _| form.picker = None);
+            vcx.update(|window, cx| {
+                if let Some(form) = shell.read(cx).form.clone() {
+                    form.update(cx, |form, cx| form.leave_folders(window, cx));
                 }
             });
             for ws in backend::workspaces(&lab.env) {

@@ -163,17 +163,10 @@ fn card_grid(ui: &Ui, cards: Vec<AnyElement>) -> Div {
         }))
 }
 
-/// The AI the user talks to, and the CLIs the team may use.
-pub fn ai_choice(
-    ui: &Ui,
-    form: &WorkspaceDefaults,
-    on: OnChange,
-    window: &mut Window,
-    cx: &mut App,
-) -> impl IntoElement {
+/// The cards of the AI the user talks to.
+pub fn main_ai(ui: &Ui, main: AgentKind, on: &OnChange, window: &mut Window, cx: &mut App) -> Div {
     let tk = ui.tk;
-    let main = form.orchestrator.agent;
-    let talk = AgentKind::ALL.map(|a| {
+    let cards = AgentKind::ALL.map(|a| {
         let on = on.clone();
         card(
             ui,
@@ -202,6 +195,20 @@ pub fn ai_choice(
         .child(agent_name(a))
         .into_any_element()
     });
+    card_grid(ui, cards.into())
+}
+
+/// The AI the user talks to, and the CLIs the team may use.
+pub fn ai_choice(
+    ui: &Ui,
+    form: &WorkspaceDefaults,
+    on: OnChange,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
+    let tk = ui.tk;
+    let main = form.orchestrator.agent;
+    let talk = main_ai(ui, main, &on, window, cx);
     let team = AgentKind::ALL.map(|a| {
         let is_main = main == a;
         let on_list = form.agents.clone();
@@ -258,7 +265,7 @@ pub fn ai_choice(
                     .flex()
                     .flex_col()
                     .gap(ui.r(0.5))
-                    .child(card_grid(ui, talk.into()))
+                    .child(talk)
                     .child(hint(ui, ui.t("form.aiHint"))),
             ),
         )

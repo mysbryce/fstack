@@ -181,6 +181,11 @@ pub fn folders(env: &Env, dir: &str) -> Result<FolderList, Failure> {
     Ok(env.runtime.folders(dir)?)
 }
 
+/// Makes the folder `name` in `dir` and gives its path.
+pub fn make_folder(env: &Env, dir: &str, name: &str) -> Result<String, Failure> {
+    Ok(env.runtime.make_folder(dir, name)?)
+}
+
 /// The workspace's events, the snapshot first. The channel closes when the workspace is deleted.
 pub fn subscribe(env: &Env, id: &str) -> Result<UnboundedReceiver<StreamEvent>, Failure> {
     Ok(env.runtime.subscribe(id)?)

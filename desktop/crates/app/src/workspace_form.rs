@@ -3,7 +3,7 @@
 use crate::backend::{self, Env, Failure};
 use crate::fields::{
     AgentEdit, AgentRow, AgentSlot, Change, FullAccess, Limits, Models, OnAgent, OnChange, agent_fields, ai_choice,
-    limit_fields, permission_choice,
+    limit_fields, main_ai, permission_choice,
 };
 use crate::folder_picker::{FolderPicker, Picked, unquote};
 use crate::prefs;
@@ -36,8 +36,24 @@ struct Member {
     shared: SharedVisibility,
 }
 
+/// What the dialog shows: one of the steps that make a workspace, or every setting at once, as an edit does.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug)]
+pub(crate) enum Step {
+    Name,
+    Ai,
+    Folder,
+    All,
+}
+
 pub struct WorkspaceForm {
     env: Env,
+    step: Step,
+    /// Which way the last step came in from: 1 the right, -1 the left, 0 before the first.
+    from: f32,
+    /// Holds the keys on a step that has no box to type in.
+    focus: FocusHandle,
+    /// The folder browser of the folder step.
+    folder: Option<Entity<FolderPicker>>,
     existing: Option<Workspace>,
     config: WorkspaceConfig,
     name: Entity<InputState>,
@@ -125,6 +141,13 @@ impl WorkspaceForm {
         let name = text_box(window, cx, t("form.namePh"), &config.name);
         let cwd = text_box(window, cx, "F:\\Workspace\\my-app".into(), &config.cwd);
         // Explorer's "Copy as path" wraps the path in quotes.
+        // Next waits for a name.
+        cx.subscribe(&name, |_, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        })
+        .detach();
         cx.subscribe_in(&cwd, window, |_, state, event: &InputEvent, window, cx| {
             if matches!(event, InputEvent::Change) {
                 let text = state.read(cx).value().to_string();
@@ -163,7 +186,11 @@ impl WorkspaceForm {
             .unwrap_or_default();
         autofocus(&name, window, cx);
         WorkspaceForm {
-            advanced: existing.is_some(),
+            advanced: true,
+            step: if existing.is_some() { Step::All } else { Step::Name },
+            from: 0.,
+            focus: cx.focus_handle(),
+            folder: None,
             env,
             existing,
             config,
@@ -181,6 +208,94 @@ impl WorkspaceForm {
             error: None,
             picker: None,
         }
+    }
+
+    pub(crate) fn go(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
+        self.from = if step > self.step { 1. } else { -1. };
+        self.step = step;
+        self.error = None;
+        self.folder = (step == Step::Folder).then(|| self.folder_step(window, cx));
+        if matches!(step, Step::Name | Step::All) {
+            autofocus(&self.name, window, cx);
+        } else {
+            window.focus(&self.focus, cx);
+        }
+        cx.notify();
+    }
+
+    /// The step after a name or an AI, once there is a name.
+    fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.step {
+            Step::Name if self.name.read(cx).value().trim().is_empty() => {}
+            Step::Name => self.go(Step::Ai, window, cx),
+            Step::Ai => self.go(Step::Folder, window, cx),
+            Step::Folder | Step::All => {}
+        }
+    }
+
+    /// The folder browser, at the folder chosen before, or where the newest workspace's folder is.
+    fn folder_step(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<FolderPicker> {
+        let mut start = self.cwd.read(cx).value().trim().to_owned();
+        if start.is_empty() || backend::folders(&self.env, &start).is_err() {
+            self.cwd.update(cx, |s, cx| s.set_value("", window, cx));
+            let newest = backend::workspaces(&self.env).into_iter().next();
+            start = newest
+                .and_then(|w| {
+                    Some(
+                        std::path::Path::new(&w.config.cwd)
+                            .parent()?
+                            .to_string_lossy()
+                            .into_owned(),
+                    )
+                })
+                .unwrap_or_default();
+        }
+        let (env, name) = (self.env.clone(), self.name.read(cx).value());
+        let picker = cx.new(|cx| FolderPicker::step(env, &start, &name, window, cx));
+        cx.subscribe_in(&picker, window, |this, _, event: &Picked, window, cx| {
+            if let Picked::Folder(path) = event {
+                this.cwd.update(cx, |s, cx| s.set_value(path.clone(), window, cx));
+                this.error = None;
+                cx.notify();
+            }
+        })
+        .detach();
+        picker
+    }
+
+    /// Closes what shows this computer's own folders, where a test that presses at random must not go.
+    #[cfg(test)]
+    pub(crate) fn leave_folders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.picker = None;
+        if self.step == Step::Folder {
+            self.go(Step::Ai, window, cx);
+        }
+    }
+
+    /// Puts the dialog on a step for a snapshot, as Next would, already in place.
+    pub(crate) fn script(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.name.update(cx, |s, cx| s.set_value("Online store", window, cx));
+        self.go(
+            match step {
+                "ai" => Step::Ai,
+                "all" => Step::All,
+                _ => Step::Folder,
+            },
+            window,
+            cx,
+        );
+        if step == "naming"
+            && let Some(folder) = &self.folder
+        {
+            folder.update(cx, |f, cx| f.name_folder(window, cx));
+        }
+        if step == "chosen"
+            && let Some(folder) = self.folder.clone()
+        {
+            let long = std::path::absolute("crates/app/src/workspace").unwrap_or_default();
+            folder.update(cx, |f, cx| f.go(&long.to_string_lossy(), window, cx));
+        }
+        self.from = 0.;
     }
 
     /// The model box of one choice, which the model list's "type my own" shows.
@@ -470,6 +585,199 @@ impl WorkspaceForm {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         agent_fields(ui, spec, catalog, &self.config.agents, self.on_agent(slot, cx))
+    }
+
+    /// A step of a new workspace: what is asked, and what to answer it with.
+    fn step_body(
+        &self,
+        ui: &Ui,
+        catalog: &Catalog,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (SharedString, SharedString, Div) {
+        let tk = ui.tk;
+        match self.step {
+            Step::Name => (
+                ui.t("form.stepName"),
+                ui.t("form.desc"),
+                field(
+                    ui,
+                    ui.t("form.name"),
+                    Some(ui.t("form.nameHint")),
+                    TextField::new(ui, "ws-name", &self.name),
+                ),
+            ),
+            Step::Ai => (
+                ui.t("form.stepAi"),
+                ui.t("form.aiHint"),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(ui.r(1.25))
+                    .child(main_ai(
+                        ui,
+                        self.orchestrator.config.agent,
+                        &self.on_change(cx),
+                        window,
+                        cx,
+                    ))
+                    .child(self.orchestrator_model(ui, catalog, cx)),
+            ),
+            Step::Folder | Step::All => {
+                let cwd = self.cwd.read(cx).value();
+                let line = div().flex().items_center().gap(ui.r(0.375)).text(ui, Size::Sm);
+                (
+                    ui.t("form.stepFolder"),
+                    ui.t("form.stepFolderHint"),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(ui.r(0.75))
+                        .children(self.folder.clone())
+                        .child(if cwd.is_empty() {
+                            line.text_color(tk.muted_foreground)
+                                .child(icon("circle-dashed", ui.r(1.), tk.muted_foreground))
+                                .child(ui.t("form.noFolder"))
+                        } else {
+                            line.child(icon("folder-open", ui.r(1.), tk.foreground))
+                                .child(ui.t("form.worksIn"))
+                                .child(
+                                    // The end of a long path says which folder it is.
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis_start()
+                                        .mono(ui, Size::Sm)
+                                        .child(cwd),
+                                )
+                        }),
+                )
+            }
+        }
+    }
+
+    /// The dialog of a new workspace, a step at a time.
+    fn steps(&self, ui: &Ui, catalog: &Catalog, dialog: Dialog, window: &mut Window, cx: &mut Context<Self>) -> Dialog {
+        let tk = ui.tk;
+        let (title, about, body) = self.step_body(ui, catalog, window, cx);
+        let at = self.step as usize;
+        let bars = [Step::Name, Step::Ai, Step::Folder].map(|s| {
+            div()
+                .h(ui.r(0.25))
+                .w(ui.r(2.))
+                .rounded_full()
+                .bg(if s <= self.step { tk.foreground } else { tk.border })
+        });
+        let body = div()
+            .relative()
+            .track_focus(&self.focus)
+            // Enter goes on from the name, a typed model, and a step that holds the keys itself.
+            .when(self.step != Step::Folder, |d| {
+                d.on_action(cx.listener(|this, _: &Enter, window, cx| this.next(window, cx)))
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "enter" && this.focus.is_focused(window) {
+                            this.next(window, cx);
+                        }
+                    }))
+            })
+            .flex()
+            .flex_col()
+            .gap(ui.r(1.25))
+            // Every step is as tall, so that Next stays under the pointer.
+            .min_h(ui.r(24.5))
+            .child(dialog_header(ui, title, about, Some(Size::Lg)))
+            .child(body);
+        // The test scheduler would never go idle while a frame is asked for.
+        #[cfg(not(test))]
+        let body = if self.from == 0. {
+            body.into_any_element()
+        } else {
+            let from = ui.r(1.5) * self.from;
+            body.with_animation(
+                ("form-step", at),
+                Animation::new(std::time::Duration::from_millis(260)).with_easing(ease_out_quint()),
+                move |d, t| d.opacity(t).left(from * (1. - t)),
+            )
+            .into_any_element()
+        };
+        let back = [None, Some(Step::Name), Some(Step::Ai)][at.min(2)];
+        let footer = dialog_footer(ui)
+            .items_center()
+            .justify_between()
+            .child(self.back_button(ui, back, cx))
+            .child(if self.step == Step::Folder {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(ui.r(1.))
+                    .child(
+                        div()
+                            .id("form-advanced")
+                            .debug_selector(|| "form-advanced".into())
+                            .text(ui, Size::Sm)
+                            .underline()
+                            .cursor_pointer()
+                            .hover(move |s| s.text_color(tk.muted_foreground))
+                            .on_click(cx.listener(|this, _, window, cx| this.go(Step::All, window, cx)))
+                            .child(ui.t("form.advanced")),
+                    )
+                    .child(
+                        div().debug_selector(|| "workspace-save".into()).child(
+                            Button::new("workspace-save", ui)
+                                .disabled(self.cwd.read(cx).value().is_empty())
+                                .on_click(cx.listener(|this, _, _, cx| this.save(cx)))
+                                .child(ui.t("form.create")),
+                        ),
+                    )
+                    .into_any_element()
+            } else {
+                div()
+                    .debug_selector(|| "form-next".into())
+                    .child(
+                        Button::new("form-next", ui)
+                            .disabled(self.name.read(cx).value().trim().is_empty())
+                            .on_click(cx.listener(|this, _, window, cx| this.next(window, cx)))
+                            .child(ui.t("form.next")),
+                    )
+                    .into_any_element()
+            });
+        dialog
+            .max_w(36.)
+            .child(div().flex().gap(ui.r(0.375)).children(bars))
+            .child(body)
+            .children(self.refusal(ui))
+            .child(footer)
+    }
+
+    fn back_button(&self, ui: &Ui, to: Option<Step>, cx: &mut Context<Self>) -> AnyElement {
+        let Some(to) = to else {
+            return div().into_any_element();
+        };
+        div()
+            .debug_selector(|| "form-back".into())
+            .child(
+                Button::new("form-back", ui)
+                    .variant(Variant::Ghost)
+                    .on_click(cx.listener(move |this, _, window, cx| this.go(to, window, cx)))
+                    .child(icon("arrow-left", ui.r(1.), ui.tk.foreground))
+                    .child(ui.t("form.back")),
+            )
+            .into_any_element()
+    }
+
+    /// Why the workspace was not saved.
+    fn refusal(&self, ui: &Ui) -> Option<Div> {
+        self.error.as_ref().map(|err| {
+            div()
+                .rounded(ui.radius(1.4))
+                .bg(ui.tk.muted)
+                .px(ui.r(0.75))
+                .py(ui.r(0.5))
+                .text(ui, Size::Sm)
+                .child(err.text(ui.locale))
+        })
     }
 
     fn orchestrator_model(&self, ui: &Ui, catalog: &Catalog, cx: &mut Context<Self>) -> impl IntoElement {
@@ -821,6 +1129,13 @@ impl Render for WorkspaceForm {
         let catalog = cx.global::<Models>().0.clone();
         let this = cx.entity();
         let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(FormEvent::Closed));
+        let dialog = Dialog::new(ui, "workspace", close).max_h(0.9);
+        if self.step != Step::All {
+            return div()
+                .absolute()
+                .inset_0()
+                .child(self.steps(ui, &catalog, dialog, window, cx));
+        }
 
         let identity = div()
             .flex()
@@ -914,7 +1229,7 @@ impl Render for WorkspaceForm {
             .child(identity)
             .child(div().mt(-ui.r(0.75)).child(hint(ui, ui.t("form.folderHint"))))
             .child(ai_choice(ui, &defaults, on_change, window, cx))
-            .child(
+            .children(editing.then(|| {
                 div().flex().child(
                     div()
                         .id("advanced-toggle")
@@ -931,8 +1246,8 @@ impl Render for WorkspaceForm {
                         } else {
                             "form.advanced"
                         })),
-                ),
-            )
+                )
+            }))
             .children(advanced);
         let footer = dialog_footer(ui)
             .items_center()
@@ -948,16 +1263,15 @@ impl Render for WorkspaceForm {
                     }))
                     .into_any_element()
             } else {
-                div().into_any_element()
+                self.back_button(ui, Some(Step::Folder), cx)
             })
             .child(
                 Button::new("workspace-save", ui)
                     .on_click(cx.listener(|this, _, _, cx| this.save(cx)))
                     .child(ui.t(if editing { "common.save" } else { "form.create" })),
             );
-        let dialog = Dialog::new(ui, "workspace", close)
+        let dialog = dialog
             .max_w(42.)
-            .max_h(0.9)
             .child(dialog_header(
                 ui,
                 ui.t(if editing { "form.titleEdit" } else { "form.titleNew" }),
@@ -965,15 +1279,7 @@ impl Render for WorkspaceForm {
                 Some(Size::Lg),
             ))
             .child(form)
-            .children(self.error.as_ref().map(|err| {
-                div()
-                    .rounded(ui.radius(1.4))
-                    .bg(tk.muted)
-                    .px(ui.r(0.75))
-                    .py(ui.r(0.5))
-                    .text(ui, Size::Sm)
-                    .child(err.text(ui.locale))
-            }))
+            .children(self.refusal(ui))
             .child(footer);
         div()
             .absolute()
@@ -987,7 +1293,7 @@ impl Render for WorkspaceForm {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{AgentEdit, Change, Env, Permission, Slot, WorkspaceForm, prefs};
+    use super::{AgentEdit, Change, Env, Permission, Slot, Step, WorkspaceForm, prefs};
     use crate::fields::FullAnswer;
     use gpui_kit::{AppContext as _, TestAppContext};
 
@@ -1004,7 +1310,7 @@ mod tests {
         // The box is drawn only on the advanced part, once "type my own" is chosen; it must be on screen to take typing.
         window
             .update(cx, |form, window, cx| {
-                form.advanced = true;
+                form.step = Step::All;
                 form.orchestrator.typing = true;
                 crate::ui::autofocus(&form.orchestrator.model, window, cx);
                 cx.notify();
@@ -1096,6 +1402,9 @@ mod tests {
     #[gpui_kit::test]
     fn a_folder_with_a_space_in_its_name_can_be_typed(cx: &mut TestAppContext) {
         let (window, _env, _data) = open(cx);
+        window
+            .update(cx, |form, window, cx| form.go(Step::All, window, cx))
+            .unwrap();
         let typed = |cx: &mut TestAppContext, text: &str| {
             window
                 .update(cx, |form, window, cx| crate::ui::autofocus(&form.cwd, window, cx))
@@ -1116,10 +1425,66 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_workspace_is_made_in_three_steps_in_a_new_folder(cx: &mut TestAppContext) {
+        let (window, env, data) = open(cx);
+        let step = |cx: &mut TestAppContext| {
+            cx.run_until_parked();
+            window.read_with(cx, |form, _| form.step).unwrap()
+        };
+        cx.simulate_keystrokes(window.into(), "enter");
+        assert_eq!(step(cx), Step::Name, "it waits for a name");
+        cx.simulate_input(window.into(), "Shop: one");
+        cx.simulate_keystrokes(window.into(), "enter");
+        assert_eq!(step(cx), Step::Ai);
+        cx.simulate_keystrokes(window.into(), "enter");
+        assert_eq!(step(cx), Step::Folder);
+
+        let cwd = |cx: &mut TestAppContext| window.read_with(cx, |form, cx| form.collect(cx).cwd).unwrap();
+        assert_eq!(cwd(cx), "", "where the browser starts is not a choice");
+        let folder = window.read_with(cx, |form, _| form.folder.clone()).unwrap().unwrap();
+        let root = data.path().to_string_lossy().into_owned();
+        let name = |cx: &mut TestAppContext| {
+            window
+                .update(cx, |_, window, cx| {
+                    folder.update(cx, |f, cx| {
+                        f.go(&root, window, cx);
+                        f.name_folder(window, cx);
+                    })
+                })
+                .unwrap();
+            cx.run_until_parked();
+        };
+        name(cx);
+        cx.simulate_keystrokes(window.into(), "escape");
+        cx.run_until_parked();
+        assert_eq!(cwd(cx), root);
+        assert!(!data.path().join("Shop one").exists(), "Escape left only the name box");
+        name(cx);
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        let made = data.path().join("Shop one");
+        assert!(made.is_dir());
+        assert_eq!(cwd(cx), made.to_string_lossy());
+
+        // The choices stay when a step is seen again.
+        for to in [Step::Ai, Step::Name, Step::Folder, Step::All, Step::Folder] {
+            window.update(cx, |form, window, cx| form.go(to, window, cx)).unwrap();
+            assert_eq!(step(cx), to);
+        }
+        assert_eq!(cwd(cx), made.to_string_lossy());
+        window.update(cx, |form, _, cx| form.save(cx)).unwrap();
+        let saved = crate::backend::workspaces(&env);
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].config.name, "Shop: one");
+        assert_eq!(saved[0].config.cwd, made.to_string_lossy());
+    }
+
+    #[gpui_kit::test]
     fn enter_in_a_one_line_box_saves_the_form(cx: &mut TestAppContext) {
         let (window, env, data) = open(cx);
         window
             .update(cx, |form, window, cx| {
+                form.go(Step::All, window, cx);
                 let folder = data.path().to_string_lossy().into_owned();
                 form.cwd.update(cx, |s, cx| s.set_value(folder, window, cx));
             })
@@ -1139,7 +1504,7 @@ mod tests {
             .update(cx, |form, window, cx| {
                 let folder = data.path().to_string_lossy().into_owned();
                 form.set_texts("Shop", &folder, window, cx);
-                form.advanced = true;
+                form.step = Step::All;
                 form.instructions.update(cx, |s, cx| s.focus(window, cx));
                 cx.notify();
             })
@@ -1161,7 +1526,7 @@ mod tests {
         let (window, _env, _data) = open(cx);
         window
             .update(cx, |form, window, cx| {
-                form.advanced = true;
+                form.step = Step::All;
                 form.edit(Slot::Orchestrator, AgentEdit::Typing(true), window, cx);
             })
             .unwrap();

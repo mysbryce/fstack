@@ -20,6 +20,19 @@ fn is_dir(p: &Path) -> bool {
     fs::metadata(p).is_ok_and(|m| m.is_dir())
 }
 
+/// Marked hidden in File Explorer, such as AppData and the old names that lead to it.
+fn hidden(entry: &fs::DirEntry) -> bool {
+    #[cfg(windows)]
+    return entry
+        .metadata()
+        .is_ok_and(|m| std::os::windows::fs::MetadataExt::file_attributes(&m) & 2 != 0);
+    #[cfg(not(windows))]
+    {
+        let _ = entry;
+        false
+    }
+}
+
 /// The folders inside `dir` (the home folder when empty), for picking a workspace folder. Hidden and system folders
 /// ($Recycle.Bin and the like) are left out. None when `dir` is not a folder that can be read.
 pub fn list_folders(dir: &str) -> Option<FolderList> {
@@ -35,7 +48,7 @@ pub fn list_folders(dir: &str) -> Option<FolderList> {
             let name = e.file_name().into_string().ok()?;
             // A link counts when it leads to a folder.
             let folder = e.file_type().ok()?.is_dir() || (e.file_type().ok()?.is_symlink() && is_dir(&e.path()));
-            (folder && !name.starts_with(['.', '$'])).then_some(name)
+            (folder && !name.starts_with(['.', '$']) && !hidden(&e)).then_some(name)
         })
         .collect();
     names.sort_by(|a, b| compare_base_numeric(a, b));
@@ -58,6 +71,31 @@ pub fn list_folders(dir: &str) -> Option<FolderList> {
         dirs: names,
         truncated,
     })
+}
+
+/// Why `make_folder` made none.
+#[derive(Debug)]
+pub enum MakeError {
+    /// Not one plain folder name, which could also lead out of the folder it is for.
+    Name,
+    Exists,
+    Io(std::io::Error),
+}
+
+/// Makes the folder `name` in `dir` and gives its path.
+pub fn make_folder(dir: &str, name: &str) -> Result<String, MakeError> {
+    let name = name.trim();
+    let odd = |c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c);
+    // Windows drops a dot at the end, which would make a folder of another name.
+    if name.is_empty() || name.ends_with('.') || name.contains(odd) {
+        return Err(MakeError::Name);
+    }
+    let path = Path::new(dir).join(name);
+    fs::create_dir(&path).map_err(|e| match e.kind() {
+        ErrorKind::AlreadyExists => MakeError::Exists,
+        _ => MakeError::Io(e),
+    })?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// The type an image file is served as; only these, so the page never loads a script from the folder.
@@ -316,6 +354,21 @@ pub fn read_image(cwd: &Path, rel: &str) -> Option<Image> {
 mod tests {
     use super::*;
     use crate::testing::{git as g, link_dir, write};
+
+    #[test]
+    fn a_new_folder_is_made_only_under_a_name_that_stays_in_its_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_string_lossy().into_owned();
+        let made = make_folder(&dir, " ร้านค้า 1 ").unwrap();
+        assert!(Path::new(&made).is_dir() && made.ends_with("ร้านค้า 1"));
+        assert_eq!(list_folders(&dir).unwrap().dirs, ["ร้านค้า 1"]);
+        assert!(matches!(make_folder(&dir, "ร้านค้า 1"), Err(MakeError::Exists)));
+        for name in ["", " ", ".", "..", "a/b", "..\\a", "C:", "a.", "a?"] {
+            assert!(matches!(make_folder(&dir, name), Err(MakeError::Name)), "{name:?}");
+        }
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+        assert!(matches!(make_folder("Z:/no/such", "a"), Err(MakeError::Io(_))));
+    }
 
     #[tokio::test]
     async fn listing_ignored_entries_reading_and_paths_that_lead_out() {
