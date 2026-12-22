@@ -445,7 +445,10 @@ fn unpack(zip: &Path, to: &Path) -> Result<(), Box<dyn Error>> {
     let mut archive = zip::ZipArchive::new(File::open(zip)?)?;
     for name in FILES {
         let mut entry = archive.by_name(name).map_err(|e| format!("{name}: {e}"))?;
-        io::copy(&mut entry, &mut File::create(to.join(name))?)?;
+        let mut file = File::create(to.join(name))?;
+        io::copy(&mut entry, &mut file)?;
+        // On the disk before it takes the place of the program that runs.
+        file.sync_all()?;
     }
     Ok(())
 }
