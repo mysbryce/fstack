@@ -44,6 +44,7 @@ pub fn raw(env: &Env, id: &str, path: &str) -> Result<Image, Failure> {
 mod tests {
     use super::{FILE_CHANGED, complete, file, save_file};
     use crate::backend::{Env, create};
+    use crate::testing::SERVERS;
     use fstack_core::{AgentConfig, AgentKind, Permission, WorkspaceConfig};
     use std::path::Path;
     use std::time::Duration;
@@ -133,6 +134,7 @@ mod tests {
             eprintln!("skipped: no TypeScript 7 (`tsc --lsp`) in a node_modules above this program");
             return;
         }
+        let _running = SERVERS.read().await;
         let scratch = tempfile::tempdir().unwrap();
         let (env, id) = shop(&scratch);
         let opened = file(&env, &id, "web/cart.ts").unwrap();
@@ -181,6 +183,7 @@ mod tests {
             eprintln!("skipped: rust-analyzer is not installed (rustup's shim answers, the component is missing)");
             return;
         }
+        let _running = SERVERS.read().await;
         let scratch = tempfile::tempdir().unwrap();
         let (env, id) = shop(&scratch);
         let opened = file(&env, &id, "src/lib.rs").unwrap();

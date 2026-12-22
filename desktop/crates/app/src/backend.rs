@@ -344,6 +344,7 @@ impl<T: Send + 'static> Answer<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::SERVERS;
     use fstack_core::{AgentConfig, AgentKind, Permission, SharedVisibility};
 
     fn config(cwd: &Path) -> WorkspaceConfig {
@@ -395,6 +396,7 @@ mod tests {
 
         delete(&env, &made.id).unwrap();
         assert!(workspaces(&env).is_empty());
+        let _alone = SERVERS.blocking_write();
         shutdown(env.runtime);
     }
 
@@ -447,6 +449,7 @@ mod tests {
             "err.allow"
         );
         assert!(workspaces(&env).is_empty());
+        let _alone = SERVERS.blocking_write();
         shutdown(env.runtime);
     }
 
@@ -469,6 +472,7 @@ mod tests {
         let env = env(&data);
         let failure = Failure::from(env.runtime.delete("nope").unwrap_err());
         assert_eq!(failure.key, "err.noWorkspace");
+        let _alone = SERVERS.blocking_write();
         shutdown(env.runtime);
     }
 }
