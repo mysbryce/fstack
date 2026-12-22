@@ -257,19 +257,25 @@ impl Render for TabStrip {
                         .group_hover(group.clone(), |s| s.opacity(1.))
                         .hover(|s| s.bg(tk.accent).text_color(tk.foreground))
                         .on_click(cx.listener(move |this, _, _, cx| this.close(x.clone(), cx)))
+                        .relative()
+                        // Both are always there and one is clear: GPUI panics on a hover that takes a part out or puts it in.
                         .when(dirty, |d| {
                             d.child(
                                 div()
+                                    .absolute()
+                                    .inset_0()
+                                    .m_auto()
                                     .size(ui.r(0.5))
                                     .rounded_full()
                                     .bg(tk.muted_foreground)
-                                    .group_hover(group.clone(), |s| s.hidden()),
+                                    .group_hover(group.clone(), |s| s.opacity(0.)),
                             )
                         })
                         .child(
                             div()
+                                .debug_selector(|| "cross".into())
                                 .flex()
-                                .when(dirty, |d| d.hidden().group_hover(group.clone(), |s| s.flex()))
+                                .when(dirty, |d| d.opacity(0.).group_hover(group.clone(), |s| s.opacity(1.)))
                                 .child(icon("x", ui.r(0.75), tk.muted_foreground)),
                         ),
                 )
@@ -398,5 +404,33 @@ mod tests {
             [own],
             "the cross closes a tab with nothing to lose"
         );
+    }
+
+    #[gpui_kit::test]
+    fn the_dot_of_a_tab_with_edits_not_saved_turns_into_a_cross_under_the_pointer(cx: &mut TestAppContext) {
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        testing::init(cx);
+        let tabs = cx.new(|_| Tabs::new(None));
+        let file = Tab::file(&ws.id, "a.ts");
+        let draft = Draft {
+            text: "x".into(),
+            mtime: 1.,
+        };
+        tabs.update(cx, |t, cx| {
+            t.go(file.clone(), None, cx);
+            t.set_draft(&file, Some(draft), cx);
+        });
+        let env = lab.env.clone();
+        let window = cx.add_window(|_, cx| TabStrip::new(env, tabs, cx));
+        let mut vcx = VisualTestContext::from_window(*window.deref(), cx);
+        vcx.run_until_parked();
+        for x in [30., 85., 400., 85.] {
+            vcx.simulate_mouse_move(point(px(x), px(16.)), None, Modifiers::none());
+            vcx.run_until_parked();
+        }
+        let cross = vcx.debug_bounds("cross").unwrap().center();
+        vcx.simulate_click(cross, Modifiers::none());
+        assert_eq!(window.read_with(&vcx, |s, _| s.ask.clone()).unwrap(), Some(file));
     }
 }
