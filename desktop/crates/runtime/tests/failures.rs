@@ -762,3 +762,20 @@ fn what_the_roster_fixes_wins_over_the_dispatch_and_the_rest_is_still_per_turn()
     assert_eq!(after(&calls[1].args, "--effort"), Some("low"), "{:?}", calls[1].args);
     assert!(!has(&calls[2].args, "--effort"), "{:?}", calls[2].args);
 }
+
+#[test]
+fn a_workspace_file_that_cannot_be_read_is_named_and_left_as_it_is_while_the_others_open() {
+    let mut lab = Lab::new(json!([]));
+    lab.start();
+    let ws = lab.create(json!({}));
+    lab.stop();
+    let bad = lab.data.join("workspaces").join("bad.json");
+    std::fs::write(&bad, r#"{ "workspace": "#).unwrap();
+    lab.start();
+    let ids: Vec<String> = lab.rt().workspaces().into_iter().map(|w| w.id).collect();
+    assert_eq!(ids, [ws.id]);
+    let unread = &lab.rt().unread;
+    assert!(unread.len() == 1 && unread[0].contains("bad.json"), "{unread:?}");
+    lab.stop();
+    assert_eq!(std::fs::read_to_string(&bad).unwrap(), r#"{ "workspace": "#);
+}

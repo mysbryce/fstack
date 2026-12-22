@@ -398,7 +398,7 @@ impl Shell {
                     .min_h_0()
                     .overflow_y_scroll()
                     .px(list_pad)
-                    .when(self.workspaces.is_empty(), |d| {
+                    .when(self.workspaces.is_empty() && self.env.runtime.unread.is_empty(), |d| {
                         d.child(
                             div()
                                 .px(ui.r(0.75))
@@ -408,7 +408,16 @@ impl Shell {
                                 .child(ui.t("nav.empty")),
                         )
                     })
-                    .children(items),
+                    .children(items)
+                    .children(self.env.runtime.unread.iter().map(|err| {
+                        let text = ui.tp("nav.unread", &[("message", err.as_str().into())]);
+                        div()
+                            .px(ui.r(0.75))
+                            .py(ui.r(0.5))
+                            .text(ui, Size::Xs)
+                            .text_color(tk.bad)
+                            .child(crate::thai::breakable(&text).into_owned())
+                    })),
             )
             .child(
                 div().p(ui.r(0.75)).pb(ui.r(0.75) + ui.strut(2.6)).child(

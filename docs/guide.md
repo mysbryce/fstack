@@ -417,7 +417,7 @@ Each line is a plain command and its arguments: parentheses, `*`, `;`, `&`, `|`,
 
 Everything fstack keeps is in its data folder: `%APPDATA%\fstack` on Windows, or the folder that `FSTACK_DATA` names.
 
-- `workspaces/*.json`: workspaces and their history. Deleting a workspace removes only that file, never anything in its folder.
+- `workspaces/*.json`: workspaces and their history. Deleting a workspace removes only that file, never anything in its folder. A file that cannot be read is named in the sidebar and left as it is.
 - `providers.json`: the providers with their API keys. `api-sessions/`: the api agent's conversations.
 - `prefs.json`: the choices made in Settings. `tabs.json`: the open tabs.
 - `cli-commands.json`: the command names claude last reported in each folder, for the composer menu.

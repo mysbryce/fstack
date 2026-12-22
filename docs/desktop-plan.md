@@ -31,7 +31,7 @@ desktop/
     app/            the `fstack` binary: every window, pane and dialog; theme/fstack.json (the page's tokens), fonts/ (the embedded fonts)
   fixtures/         recorded CLI output, golden outputs of the TypeScript functions, and data/, a synthetic FSTACK_DATA folder
   tools/
-    snapshot/       the snapshot tool: a view to a PNG, offscreen (`cargo run -p fstack-snapshot -- workspaces out.png --theme dark --data <folder>`)
+    snapshot/       the snapshot tool: a view to a PNG, offscreen (`cargo run -p fstack-snapshot -- home out.png --theme dark --data <folder>`)
     fonts.py        the static fonts in app/fonts/, cut from the variable ones (`python desktop/tools/fonts.py`, needs fonttools and brotli)
     smoke.ps1       runs the real `fstack.exe` on a hidden Win32 desktop and saves its window as a PNG
     release.ps1     builds `fstack.exe` and `fgraph.exe` in release mode, zips them with a `.sha256`; `-Publish` uploads both to an existing release
