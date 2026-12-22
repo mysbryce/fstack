@@ -1,6 +1,4 @@
 node_modules
-dist
 /data
-*.tsbuildinfo
 .claude/
 desktop/target/

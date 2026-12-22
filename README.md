@@ -7,7 +7,7 @@ A desktop app that runs the `claude`, `codex` and `agy` CLIs as one team. Each w
 - File tabs with an editor that completes from language servers, and a code graph of the workspace.
 - Thai and English UI.
 
-The desktop app is written in Rust (GPUI), with no webview. It does what the web app below does: [docs/guide.md](docs/guide.md) is the spec for both, and says where the desktop app differs. Only Windows x64 is built and released so far.
+It is written in Rust (GPUI), with no webview, and opens no port. [docs/guide.md](docs/guide.md) says how it behaves. Only Windows x64 is built and released so far.
 
 ## Install
 
@@ -15,7 +15,7 @@ Needs at least one of the three CLIs installed and logged in, or an OpenAI-compa
 
 1. Download `fstack-windows-x64.zip` from the newest release on the [releases page](https://github.com/mysbryce/fstack/releases) that has it. Its `.sha256` file is beside it; `Get-FileHash fstack-windows-x64.zip -Algorithm SHA256` gives the hash to compare.
 2. Unzip it into a folder you can write to, since an update replaces the files there. The zip holds `fstack.exe` and `fgraph.exe`: keep them together, because `fgraph.exe` is the code graph command that sessions run.
-3. Run `fstack.exe`.
+3. Run `fstack.exe`. It is not code-signed, so Windows may show "Windows protected your PC" the first time: More info, then Run anyway.
 
 ## Build from source
 
@@ -35,14 +35,14 @@ cargo build --release -p fstack-app -p fstack-folder --bin fstack --bin fgraph
 
 Workspaces and their history (`workspaces/`), `providers.json`, the api agent's conversations (`api-sessions/`) and `prefs.json`, the app's preferences, are kept in `%APPDATA%\fstack`. Set `FSTACK_DATA` to use another folder.
 
-The files are the web app's, field for field, so a clone's `data/` carries over with its workspaces, providers and history: start the app with `FSTACK_DATA` set to that folder.
+fstack was a web app before its first release. The `data/` folder of a clone from then holds the same files, so its workspaces, providers and history carry over: start the app with `FSTACK_DATA` set to that folder, or copy what is in it to `%APPDATA%\fstack`.
 
 ```
 $env:FSTACK_DATA = "C:\path\to\fstack\data"
 .\fstack.exe
 ```
 
-Set it as a user environment variable for it to hold when the app is started from a shortcut. Preferences do not carry over, since the web app keeps them in the browser. Do not run both apps on one data folder at once: neither locks it.
+Set it as a user environment variable for it to hold when the app is started from a shortcut. Do not run two copies of fstack on one data folder at once: neither locks it.
 
 ## The CLIs
 
@@ -62,30 +62,13 @@ Settings > General > Check for updates turns the check off. It is on by default;
 
 ## Language servers
 
-Completion in the editor comes from a language server for the file's kind. The release does not hold TypeScript's server or pyright, so the app looks for them:
+Completion in the editor comes from a language server for the file's kind. fstack ships none and runs the ones it finds on your PATH:
 
-- TypeScript and JavaScript: TypeScript 7's own server, `node_modules/@typescript/typescript-win32-x64/lib/tsc.exe`, in the folder that holds `fstack.exe` or any folder above it. `npm install typescript@7` in one of those folders puts it there, and so does `bun install` in a clone that a build from source sits in.
-- Python: `pyright-langserver` on the PATH (the `pyright` package from npm provides it).
-- Rust, Go, C and C++, Java, C#, Kotlin, Swift, Dart, Lua, PHP and Ruby: `rust-analyzer`, `gopls`, `clangd`, `jdtls`, `csharp-ls`, `kotlin-language-server`, `sourcekit-lsp`, `dart`, `lua-language-server`, `intelephense` and `solargraph`, on the PATH.
+- TypeScript and JavaScript: `tsc` of TypeScript 7 or newer, `npm install -g typescript`.
+- Python: `pyright-langserver`, `npm install -g pyright`.
+- Rust, Go, C and C++, Java, C#, Kotlin, Swift, Dart, Lua, PHP and Ruby: `rust-analyzer`, `gopls`, `clangd`, `jdtls`, `csharp-ls`, `kotlin-language-server`, `sourcekit-lsp`, `dart`, `lua-language-server`, `intelephense` and `solargraph`.
 
 A file with no server found completes from the words already in it. A server installed while fstack runs is used after fstack restarts.
-
-## The web app
-
-The first fstack, a local web app, is still in this repository (`client/` and `server/`) and still runs. It stays until it is removed.
-
-Needs [Bun](https://bun.com) 1.5 or newer, and the same CLIs or a provider as above.
-
-```
-git clone --recursive https://github.com/mysbryce/fstack
-cd fstack
-bun install
-bun start
-```
-
-Open http://localhost:4317. The server listens on 127.0.0.1 only; `PORT` changes the port. `bun run dev` serves the source with hot reload. It keeps its data in the clone's `data/` folder.
-
-When a newer release is out on GitHub, the page shows a notice with an Update button that updates the clone and restarts the server (see Updates in the guide). The check asks `api.github.com` and sends nothing about you; turn it off in Settings.
 
 ## Docs
 

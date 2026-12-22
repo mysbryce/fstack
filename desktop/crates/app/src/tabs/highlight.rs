@@ -553,7 +553,7 @@ fn fill(out: &mut Vec<(Range<usize>, Tone)>, range: Range<usize>, tone: Tone, te
 }
 
 impl Tone {
-    /// The name the theme's `highlight.syntax` has its color under: `tools/theme.ts` sets these from the page's `--code-*`.
+    /// The name the theme's `highlight.syntax` has its color under (theme/fstack.json).
     fn name(self) -> &'static str {
         match self {
             Tone::Keyword => "keyword",

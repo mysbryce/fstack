@@ -1,4 +1,4 @@
-//! The GitHub Releases check and self-update of the desktop app (`server/update/` is the Bun app's).
+//! The GitHub Releases check and self-update.
 //!
 //! # The API
 //!
@@ -43,7 +43,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use swap::{Failure, Moved, STAGE};
 
-/// The version of this build: the workspace's, which a test keeps equal to `package.json`'s.
+/// The version of this build: the `version` in desktop/Cargo.toml, which must equal the release's tag.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const CACHE: Duration = Duration::from_secs(3600);
@@ -469,12 +469,6 @@ mod tests {
     use crate::testing::{Server, release, zip_of};
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
-
-    #[test]
-    fn the_version_is_the_one_in_package_json() {
-        let package: Value = serde_json::from_str(include_str!("../../../../package.json")).unwrap();
-        assert_eq!(package["version"], VERSION);
-    }
 
     #[test]
     fn every_message_resolves_in_both_languages() {

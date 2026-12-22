@@ -1,12 +1,12 @@
-//! Renders one of the app's screens to a PNG without showing a window, for looking at UI work and comparing it with the
-//! page.
+//! Renders one of the app's screens to a PNG without showing a window, for looking at UI work and comparing it with
+//! what it was.
 //!
 //! The window is created hidden and never shown, so nothing appears on the desktop or takes focus. GPUI's D3D11 renderer
 //! draws the frame to a texture, which is read back (`Window::render_to_image`, behind GPUI's `test-support` feature).
 //!
 //!     snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WxH] [--text-size s|m|l|xl]
 //!                                 [--data folder] [--home folder] [--scroll id=px] [--open id] [--keys k,k] [--hover x,y]
-//!     snapshot compare <page.png> <app.png> <out.png>      page | app | difference, and the share of pixels that differ
+//!     snapshot compare <before.png> <after.png> <out.png>  before | after | difference, and the share that differs
 //!     snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]
 //!     snapshot ink <in.png> <x> <y> <w> <h>                  the rows and columns that have ink in a box
 //!     snapshot edges <in.png> <x> <y0> <y1>                  the rows where one column of pixels changes colour
@@ -20,8 +20,6 @@
 //! to find, so the model lists are the same every time; it writes only the `bin` and `offline` folders there.
 
 mod compare;
-mod measure;
-mod specimen;
 
 use fstack_app::backend::Env;
 use fstack_app::prefs::{Prefs, TextSize, ThemePref};
@@ -48,11 +46,8 @@ struct Args {
     hover: Option<Point<Pixels>>,
 }
 
-/// The tool's own screen: text in every font, for checking them against the browser (see specimen.html).
-const SPECIMEN: &str = "specimen";
-
 const USAGE: &str = "usage: snapshot <screen> <out.png> [--theme light|dark] [--locale en|th] [--size WIDTHxHEIGHT] \
-[--text-size s|m|l|xl] [--data folder] [--home folder] [--scroll id=px] [--open id] [--keys k,k] [--hover x,y]\n       snapshot compare <page.png> <app.png> <out.png>\n       \
+[--text-size s|m|l|xl] [--data folder] [--home folder] [--scroll id=px] [--open id] [--keys k,k] [--hover x,y]\n       snapshot compare <before.png> <after.png> <out.png>\n       \
 snapshot crop <in.png> <out.png> <x> <y> <w> <h> [zoom]";
 
 fn parse_size(text: &str) -> Option<Size<Pixels>> {
@@ -125,9 +120,9 @@ fn parse() -> Result<Args, String> {
         }
     }
     let [screen, out] = <[String; 2]>::try_from(positional).map_err(|_| USAGE.to_string())?;
-    if screen != SPECIMEN && !fstack_app::SCREENS.contains(&screen.as_str()) {
+    if !fstack_app::SCREENS.contains(&screen.as_str()) {
         return Err(format!(
-            "no screen {screen}; the screens are {SPECIMEN}, {}",
+            "no screen {screen}; the screens are {}",
             fstack_app::SCREENS.join(", ")
         ));
     }
@@ -220,11 +215,7 @@ fn render(args: Args) -> ExitCode {
                 ..Default::default()
             };
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-                let view = if screen == SPECIMEN {
-                    cx.new(|_| specimen::Specimen).into()
-                } else {
-                    fstack_app::screen(&screen, env, window, cx).expect("the screen name was checked")
-                };
+                let view = fstack_app::screen(&screen, env, window, cx).expect("the screen name was checked");
                 cx.new(|_| Holder(view))
             });
             cx.spawn(async move |cx| {
@@ -353,7 +344,6 @@ fn main() -> ExitCode {
         Some("crop") => compare::crop(&words[1..]),
         Some("ink") => compare::ink(&words[1..]),
         Some("edges") => compare::edges(&words[1..]),
-        Some("measure") => measure::run(&words[1..]),
         _ => match parse() {
             Ok(args) => render(args),
             Err(message) => {

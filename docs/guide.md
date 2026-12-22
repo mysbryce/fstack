@@ -95,7 +95,7 @@ A worker that still fails is reported to whoever messaged it, with the kind of f
 
 ### Hang watch
 
-There is no timeout: tests and builds may run for a long time. Instead, when a running CLI has printed no text, reasoning or tool call for 45 seconds, the app checks it every 15 seconds. It reads the CLI's process tree (`Get-CimInstance Win32_Process` on Windows, `ps` elsewhere; the desktop app reads the system's process list itself), measures its CPU use and scans its latest plain output. Heartbeats such as claude's `tool_progress` do not count as output.
+There is no timeout: tests and builds may run for a long time. Instead, when a running CLI has printed no text, reasoning or tool call for 45 seconds, the app checks it every 15 seconds. It reads the CLI's process tree, measures its CPU use and scans its latest plain output. Heartbeats such as claude's `tool_progress` do not count as output.
 
 | State                 | Meaning                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
@@ -122,7 +122,7 @@ A roster member can be set to always or never see it. Otherwise the orchestrator
 
 Replies stream into the feed as the CLI writes them. While a session works, its card shows the elapsed time, the latest tool call, and the model's reasoning when the CLI exposes it (`claude` thinking, `codex` reasoning summaries; `agy` does not stream its reasoning). The reasoning is open while the model thinks and folds itself away when the answer starts to stream; the process details open themselves when the session is waiting for input or may be stuck. Open or shut either one yourself in between. Token counts from each CLI's own report appear per session and for the whole workspace.
 
-The feed follows what arrives while you are within 80 px of its bottom; scrolling further up leaves it where you are, and scrolling back down to within 80 px follows again. While it follows, it stays at the bottom when the composer grows a line or the window gets shorter. Opening a fold, or the text you were typing in the composer, is not lost by scrolling away and back. The desktop app builds only the rows in view and a few beyond them, so a long history costs a frame about what a short one does. Text in the feed can be selected with the mouse in the page, as in any web page. In the desktop app that works on the words of replies, notices and your own messages and on code: drag to select, double-click for a word, triple-click for the whole paragraph or code block, Ctrl+C to copy (Cmd+C on macOS), and a click anywhere else in the feed to let go. A selection can run across paragraphs and rows that were drawn a moment ago; the numbers under a notice, tool lines and report values are not selectable there yet.
+The feed follows what arrives while you are within 80 px of its bottom; scrolling further up leaves it where you are, and scrolling back down to within 80 px follows again. While it follows, it stays at the bottom when the composer grows a line or the window gets shorter. Opening a fold, or the text you were typing in the composer, is not lost by scrolling away and back. Only the rows in view and a few beyond them are built, so a long history costs a frame about what a short one does. The words of replies, notices and your own messages, and code, can be selected with the mouse: drag to select, double-click for a word, triple-click for the whole paragraph or code block, Ctrl+C to copy (Cmd+C on macOS), and a click anywhere else in the feed to let go. A selection can run across paragraphs and rows that were drawn a moment ago; the numbers under a notice, tool lines and report values are not selectable there yet.
 
 ### Task board
 
@@ -177,11 +177,11 @@ codex and agy can generate images, claude and api cannot. The preamble says so w
 
 Turn on "Review before dispatch" in a workspace's settings to approve the orchestrator's work before it goes out. Each orchestrator reply that contains dispatches, a plan or a shared-context change is checked as a whole, then held: a card above the composer shows every dispatch with the agent, model and effort that would run (roster values applied; "default" where the CLI picks), whether that worker would see the shared context, the brief, and the plan and shared text. Nothing in it has happened yet, and the orchestrator takes no new turn while it waits.
 
-Approve sends all of it, exactly as shown, and each approved message runs with the agent, model, effort and shared-context choice on the card even if settings change before its turn starts; if the worker's agent changes before then, that message is dropped and the orchestrator is told. If settings changed since the card appeared, the batch is checked again first: when it no longer fits (say the worker now runs on another CLI), nothing is sent and the orchestrator gets the reasons; when it still fits but something else would run, nothing is sent and the card comes back with the new values for another look. Messages approved with different settings run as separate turns. Reject changes nothing and tells the orchestrator, with your note if you wrote one. A held batch and each decision are written to disk at once, so a reload or a server restart neither loses the batch nor lets it be approved twice.
+Approve sends all of it, exactly as shown, and each approved message runs with the agent, model, effort and shared-context choice on the card even if settings change before its turn starts; if the worker's agent changes before then, that message is dropped and the orchestrator is told. If settings changed since the card appeared, the batch is checked again first: when it no longer fits (say the worker now runs on another CLI), nothing is sent and the orchestrator gets the reasons; when it still fits but something else would run, nothing is sent and the card comes back with the new values for another look. Messages approved with different settings run as separate turns. Reject changes nothing and tells the orchestrator, with your note if you wrote one. A held batch and each decision are written to disk at once, so a restart neither loses the batch nor lets it be approved twice.
 
 ### Token budget
 
-A workspace can have a token budget (settings). Usage is input tokens, cached ones counted once as part of input, plus output tokens, across every session. At 80% the feed gets one note. At 100% no new turn starts, retries and fallbacks included: the workspace pauses and queued messages stay queued. A user message alone does not get past it, and the pause banner says so. Resume runs exactly one more turn; raise the budget for more. That extra turn lapses once usage is under the budget again or the budget changes. The 80% note is written once per budget, also across server restarts. A turn already running when the budget runs out finishes, so usage can end up a little over. A turn that was still getting ready (reading git, loading the model list) when another one used up the budget goes back to the queue instead of starting.
+A workspace can have a token budget (settings). Usage is input tokens, cached ones counted once as part of input, plus output tokens, across every session. At 80% the feed gets one note. At 100% no new turn starts, retries and fallbacks included: the workspace pauses and queued messages stay queued. A user message alone does not get past it, and the pause banner says so. Resume runs exactly one more turn; raise the budget for more. That extra turn lapses once usage is under the budget again or the budget changes. The 80% note is written once per budget, also across restarts. A turn already running when the budget runs out finishes, so usage can end up a little over. A turn that was still getting ready (reading git, loading the model list) when another one used up the budget goes back to the queue instead of starting.
 
 The header shows a meter with usage against the budget; without a budget it shows the token totals.
 
@@ -230,7 +230,7 @@ Right-click a file or folder (or press the menu key) to put its path in the mess
 
 ### Tabs and the editor
 
-The middle of the page holds tabs, as in a code editor: one for each workspace you open and one for each file you open from it. They stay open across reloads. The cross or a middle click closes a tab; a dot in place of the cross marks a file with unsaved edits, and closing it asks first, as does leaving the page (in the desktop app, closing the window).
+The middle of the page holds tabs, as in a code editor: one for each workspace you open and one for each file you open from it. They stay open across restarts. The cross or a middle click closes a tab; a dot in place of the cross marks a file with unsaved edits, and closing it asks first, as does closing the window.
 
 A file tab shows images as they are and binary files as a note. A text file opens in fstack's own editor: line numbers, highlighting by extension, Tab and Shift+Tab to indent or outdent the lines a selection touches (in the file's own indent), a new line keeping the indent of the one above, and completion (arrows to move, Enter or Tab to take one, Escape to close). Ctrl+S or Save writes the file. Lines keep the file's line endings. Escape then Tab moves focus out of the editor.
 
@@ -238,8 +238,8 @@ Completion comes from the language server for the file's kind, the program a cod
 
 | Files                                       | Language server                                      |
 | ------------------------------------------- | ---------------------------------------------------- |
-| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` ... | TypeScript 7's own (`tsc --lsp`), comes with fstack  |
-| `.py` `.pyi`                                | pyright, comes with fstack                           |
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` ... | TypeScript 7's own (`npm install -g typescript`)     |
+| `.py` `.pyi`                                | pyright (`npm install -g pyright`)                   |
 | `.rs`                                       | rust-analyzer (`rustup component add rust-analyzer`) |
 | `.go`                                       | gopls                                                |
 | `.c` `.h` `.cpp` `.hpp` ...                 | clangd                                               |
@@ -252,9 +252,7 @@ Completion comes from the language server for the file's kind, the program a cod
 | `.php`                                      | intelephense                                         |
 | `.rb`                                       | solargraph                                           |
 
-fstack runs one server per workspace folder and kind of file, started when an editor first takes focus and stopped after 10 idle minutes, so later completions come from memory: TypeScript answers in a few milliseconds. While a word grows, its menu is filtered from the last answer without asking again. A kind of file with no server installed completes from the words already in the file. A server installed while fstack runs is used after fstack restarts.
-
-The desktop app finds TypeScript's server in a `node_modules` above the program and the others on the PATH, pyright included; its release zip holds neither, so until they are installed those files complete from the words in the file.
+fstack ships none of these: it runs the ones it finds on your PATH, `tsc` for TypeScript, where a version before 7 has no server in it. It runs one server per workspace folder and kind of file, started when an editor first takes focus and stopped after 10 idle minutes, so later completions come from memory: TypeScript answers in a few milliseconds. While a word grows, its menu is filtered from the last answer without asking again. A kind of file with no server installed completes from the words already in the file. A server installed while fstack runs is used after fstack restarts.
 
 A save goes through only if the file is as it was when the edits began. If an agent or another program changed it since, the tab says so and offers to save over it or to drop the edits. Files over 300 KB, or not UTF-8 text, open read only.
 
@@ -277,15 +275,15 @@ fgraph check                       which nodes' lines are gone
 
 The preambles tell every session to look in the graph before reading files, and, when its permission lets it edit, to add or update the nodes for code it writes and run `fgraph check` before it ends a turn that changed files. The orchestrator also gives workers the nodes and lines a task touches. `fgraph` works outside fstack too: it finds the graph from the folder it runs in.
 
-Each span keeps the text of its first and last line. When lines move, after every turn and every save in the editor, fstack finds them again by that text and saves the new line numbers. A span whose first line or file is gone is stale: `fgraph` and the page mark it in amber until a session points it at the right lines or removes it.
+Each span keeps the text of its first and last line. When lines move, after every turn and every save in the editor, fstack finds them again by that text and saves the new line numbers. A span whose first line or file is gone is stale: `fgraph` and the graph tab mark it in amber until a session points it at the right lines or removes it.
 
 The network button in the Files tab opens the graph in a tab: drag to move, scroll to zoom, click a node for its knowledge, lines and links, and click a span to open the file at that line. The search box keeps nodes whose name, files or knowledge hold every word.
 
 ### Alerts
 
-When something needs you while the tab is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the tab title counts it, like `(2) my workspace · fstack`. Each failure alerts, also one that happened while the page was disconnected. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the tab clears the count and closes the desktop notifications. Desktop notifications are off until you turn them on in General, which is when the browser asks for permission. They carry only the workspace name and the reason, never message text.
+When something needs you while the window is in the background (the team finished, a worker reported blocked or failed, a CLI may be waiting for input or went quiet, a session errored, the workspace paused, a batch waits for review), the window title counts it, like `(2) my workspace · fstack`, and so does the taskbar button, as a red badge over the app's icon (the number up to 9, then `9+`) that stays until you look at the window. Each failure alerts. "Finished" is left out while something raised during that busy stretch is still unseen, or a batch waits for review. Looking at the window clears the count and closes the notifications. The count is for the workspace that is open.
 
-The desktop app counts in the same places with its own words. The window title carries the count, and so does the taskbar button, as a red badge over the app's icon (the number up to 9, then `9+`) that stays until you look at the window: a flash has no number, and Windows lets a window flash only once. The notifications are Windows toasts, off until you turn them on in General, one per workspace that is replaced as more arrives, and a click on one brings the window forward. The rules are the page's, applied to the workspace that is open.
+Desktop notifications are Windows toasts, off until you turn them on in General. There is one per workspace, replaced as more arrives, and a click on it brings the window forward. They carry only the workspace name and the reason, never message text.
 
 ## Composer
 
@@ -306,12 +304,12 @@ Limit: the codex plugin mention syntax comes from the codex binary and is untest
 
 `api` is fstack's own small agent. It runs a model from a provider the user adds under Settings > Providers, so a workspace can use any service with an OpenAI-compatible `/chat/completions` endpoint (a local server or a hosted one) beside the three CLIs. It is the one place fstack calls a model API itself; the Claude API is never one of them.
 
-- **A provider** has a name, a base URL (the part before `/chat/completions`, usually ending in `/v1`) and an optional API key, sent as `Authorization: Bearer`. The key is stored on the server in `data/providers.json` as plain text and never sent back to the page; leaving the field blank when editing keeps it.
+- **A provider** has a name, a base URL (the part before `/chat/completions`, usually ending in `/v1`) and an optional API key, sent as `Authorization: Bearer`. The key is stored in `providers.json` in the data folder as plain text and never shown again; leaving the field blank when editing keeps it.
 - **Models**: a provider lists its models by the ID the provider expects, each with an optional display name. Model fields show them as `Provider · Model` and store them as `<provider id>/<model id>`; an empty model means the first model of the first provider.
 - **Efforts** are named per model, each with a JSON object merged into every request at that effort, such as `{"reasoning_effort":"high"}` or `{"temperature":0.2,"max_tokens":8000}`. A new effort starts as `{"reasoning_effort":"<name>"}`. A key set to `null` is left out of the request. A model with no efforts sends only what the provider defaults to.
-- **A turn** runs as its own process (`server/agents/api/main.ts`), so stop, the hang watch, retries, fallbacks and usage work as they do for a CLI. It streams the reply, runs the tool calls the model asks for, and loops until the model answers without one. The system prompt is short: the tools, a few guidelines, the workspace's `AGENTS.md`, its skills in `.agents/skills/`, the date and the folder.
+- **A turn** runs as its own process (`fstack api-turn`), so stop, the hang watch, retries, fallbacks and usage work as they do for a CLI. It streams the reply, runs the tool calls the model asks for, and loops until the model answers without one. The system prompt is short: the tools, a few guidelines, the workspace's `AGENTS.md`, its skills in `.agents/skills/`, the date and the folder.
 - **Tools** follow the permission: read only gets `read`, `grep`, `find` and `ls`; edit files adds `write` and `edit`, and `shell` when the workspace lists allowed commands, which it then runs only if a command starts with a listed one and has no `;`, `&`, `|`, `<`, `>`, backtick, `$`, parentheses or braces; full adds `shell` for any command and lets paths leave the workspace folder. Otherwise a path outside the folder, through a link or not, is refused. `shell` runs PowerShell on Windows and `sh` elsewhere, with a time limit.
-- **History** for each conversation is kept in `data/api-sessions/<id>.json`; the session's ID is that file's name, so later turns continue it and rotation starts a new one.
+- **History** for each conversation is kept in `api-sessions/<id>.json` in the data folder; the session's ID is that file's name, so later turns continue it and rotation starts a new one.
 
 api has no slash commands, and images attached to a message do not reach it. Its `read` tool shows an image file (png, jpg, gif or webp, up to 5 MB) to the model as a message after the tool results. A model that refuses images, by answering a request that carries them with a client error other than 401, 403, 404, 408, 409 or 429, is asked once more with a note in place of each image, and gets notes instead of images for the rest of the turn. When no provider is set up, the orchestrator's preamble says api cannot run and a dispatch to it is refused.
 
@@ -323,7 +321,7 @@ api has no slash commands, and images attached to a message do not reach it. Its
 - `vidder` looks inside a video: its details, frames and contact sheets over the whole video or a window, and scene cuts, written to `.fstack/vidder/` in the workspace. A model that sees images opens the frames with its own image tool; one that does not runs `describe.py`, a small local vision model (Qwen3-VL-2B) that answers in text.
 - `audier` turns speech in an audio or video file into a timestamped transcript, or subtitles, with Whisper models through faster-whisper, and maps where the sound is silent, quiet or loud. It runs `large-v3-turbo` on an NVIDIA GPU and `small` on a CPU.
 
-vidder and audier are Python scripts run with `uv run`, which installs what each needs on first use; the models download once to the Hugging Face cache. Nothing leaves the machine. A session runs them only with Full permission, or with `uv run` in the workspace's allowed commands. audier's faster-whisper is bundled as a git submodule in `skills/audier/vendor/`, so clone fstack with `--recursive` or run `git submodule update --init`. An install copies a skill without git metadata or a bundled project's tests, benchmarks and docker files.
+vidder and audier are Python scripts run with `uv run`, which installs what each needs on first use; the models download once to the Hugging Face cache. Nothing leaves the machine. A session runs them only with Full permission, or with `uv run` in the workspace's allowed commands. The skills are embedded in the program. audier's faster-whisper is a git submodule in `skills/audier/vendor/`, so to build from source, clone fstack with `--recursive` or run `git submodule update --init`. An install copies a skill without git metadata or a bundled project's tests, benchmarks and docker files.
 
 ### Learned skills
 
@@ -337,60 +335,34 @@ The command needs the edit or full permission, since the session writes the skil
 
 ## Settings and languages
 
-The Settings button at the bottom of the sidebar opens a page of its own (`/settings/general`) with three tabs:
+The Settings button at the bottom of the sidebar opens a page of its own with four tabs:
 
 - **General**: language, desktop alerts and the check for updates.
 - **Appearance**: theme and text size.
-- **Providers**: the model providers the api agent can use (see API agent). These are stored on the server.
+- **Providers**: the model providers the api agent can use (see API agent).
 - **New workspaces**: what a new workspace starts with: the main AI, the allowed CLIs, permission level, token budget, most workers and review. The create form starts from these and can still change them; existing workspaces stay as they are.
 
-The other tabs are stored in the browser.
+Providers are kept in `providers.json` and the other tabs' choices in `prefs.json`, both in the data folder (see Data).
 
-The desktop app has the same four tabs. It keeps their choices, which the page keeps in the browser, in `prefs.json` in its data folder (see Data), and its own words say "saved on this computer" where the page says "in this browser" or "on the server". A control's `title`, the note the page's browser shows when the pointer rests on it, is a small popover in the app. Tab reaches the buttons, selects, pills, form cards and the sidebar and settings links, with a ring on the one that has focus; the arrow keys move within a group of pills and down a select's list, Enter takes the item the list is on, and Escape closes the list or a dialog.
+Tab reaches the buttons, selects, pills, form cards and the sidebar and settings links, with a ring on the one that has focus; the arrow keys move within a group of pills and down a select's list, Enter takes the item the list is on, and Escape closes the list or a dialog. A small popover says what a control does when the pointer rests on it.
 
-All UI text lives in `shared/locales/`, one file per language, and `shared/i18n.ts` picks one. To add a language, copy `locales/en.ts` and translate it, then in `i18n.ts` add its code to `LOCALES`, a name to `LOCALE_NAMES`, a tag to `LOCALE_TAGS`, and the dictionary to `messages`. Each dictionary is typed by the keys of `th.ts`: the type check fails until every key is translated. The server stores system notices as keys, so old history shows in whatever language is selected.
+All UI text lives in `desktop/crates/core/locales.json`, with one block per language. To add a language, copy the `en` block and translate it, then add the language to `Locale` in `desktop/crates/core/src/locale.rs`. A test fails until every language has every key. System notices are stored as keys, so old history shows in whatever language is selected.
 
 ## Updates
 
-fstack looks for a newer release on GitHub. The page asks the server when it opens and then every 24 hours while it stays open. The server asks `api.github.com` (`GET /repos/mysbryce/fstack/releases/latest`, with `Accept: application/vnd.github+json` and `User-Agent: fstack`, nothing about you) and keeps the answer for an hour, so any number of pages cost one request an hour. A release that does not exist yet (404) or a check that fails gives no notice: a failure is one line in the server log, and the server does not ask again before the hour is up.
+fstack looks for a newer release on GitHub when its window opens and once a day while it stays open. It asks `api.github.com` (`GET /repos/mysbryce/fstack/releases/latest`, with `Accept: application/vnd.github+json` and `User-Agent: fstack`, nothing about you) and keeps the answer for an hour. A release that does not exist yet (404) or a check that fails gives no notice: a failure is one line in the log, and fstack does not ask again before the hour is up.
 
-"Check for updates" in Settings, General turns the check off. It is on by default. With it off the page never calls `/api/update`, so fstack makes no network call of its own.
+"Check for updates" in Settings, General turns the check off. It is on by default. With it off, fstack makes no network call of its own.
 
-The release's tag, `v0.2.0` without its `v`, is compared as semver with `version` in `package.json`. When it is newer, a slim bar at the top of every page says "fstack 0.2.0 is out", with:
+The release's tag, `v0.2.0` without its `v`, is compared as semver with the app's own version, the `version` in `desktop/Cargo.toml`. When it is newer, a slim bar above everything, Settings included, says "fstack 0.2.0 is out", with:
 
-- **What's new**: the release notes, as Markdown, in a dialog.
-- **Update**: updates this copy and restarts the server (below). When it cannot, the bar shows the reason instead of the button.
-- A close button. The closed version is kept in the browser's preferences: the bar stays away for that version and comes back for the next.
-
-`GET /api/update` returns `current`, `latest`, `available`, `notes`, `url`, `canUpdate`, `reason` (in the page's language) and `phase` (the step an update is on, or null).
+- **What's new**: the release notes, as Markdown, in a dialog, with a link to the release.
+- **Update**: updates the app and restarts it (below). When it cannot, the bar shows the reason instead of the button.
+- A close button. The bar stays away for that version and comes back for the next.
 
 ### Updating
 
-`POST /api/update` goes through the same local-only guard as every other POST. It refuses, with the reason as the error, when:
-
-- fstack is not a git clone: its folder is not the top of a git repository, or the repository has no `origin`;
-- the working tree has changes, anything `git status --porcelain` lists;
-- HEAD is not an ancestor of the release's tag, that is, the copy has commits the release does not have. The tag is only known after step 1, so this refusal comes after the fetch;
-- any session in any workspace is running a turn. Stop them first.
-
-Otherwise it runs, in order:
-
-1. `git fetch --tags origin`
-2. a fast-forward to the tag: `git merge --ff-only` on a branch, `git checkout --detach` on a detached HEAD
-3. `git submodule update --init --recursive`
-4. `bun install`
-
-If step 2, 3 or 4 fails, fstack goes back to the commit it started from with `git reset --hard` (safe: the tree was clean), runs `git submodule update --init --recursive` again, runs `bun install` again if that was the step that failed, and answers with the error, the last lines of the failing command's output. If going back fails too, the error says so and names the commands to run by hand. Nothing is changed by a failed step 1.
-
-Then it restarts. It writes every workspace's saved state, starts the same server again (the same `bun`, flags, script, arguments, folder, environment and so the same `PORT`) as a detached process with no console window, and exits. At start the server retries its port for about 15 seconds, so the new one waits for the old one to let go of it. A session's saved state is what the new server loads, as after any stop.
-
-The page covers the screen with the steps while this runs and cannot be closed. Once the server answers again with the new version, the page reloads. If it has not answered in two minutes, the dialog says so and the server has to be started by hand (`bun start`). A release that breaks the server on start cannot be rolled back by the updater, which has already gone: `git checkout <old tag>` and `bun install` bring the old version back.
-
-On Windows, checked with Bun 1.5: the restarted server survives the old one's exit and opens no window; and git and `bun install` can replace files while the server runs, under `client/` too, also with `bun run dev` watching them and a native `.node` file loaded. Only renaming `client/` or `client/src` yourself is refused (Access denied) while `bun run dev` runs. `bun start` holds none of this.
-
-### Updating the desktop app
-
-The desktop app asks for the same release, the same way (the check is kept for an hour, and a failed check gives no notice), and compares its tag with the app's own version, the `version` in `desktop/Cargo.toml`. It updates itself from the release's Windows build: `fstack-windows-x64.zip`, which holds `fstack.exe` and `fgraph.exe`, and `fstack-windows-x64.zip.sha256` beside it. It refuses, and shows the reason instead of the Update button, when:
+fstack updates itself from the release's Windows build: `fstack-windows-x64.zip`, which holds `fstack.exe` and `fgraph.exe`, and `fstack-windows-x64.zip.sha256` beside it. It refuses, and shows the reason instead of the Update button, when:
 
 - the release has no zip and checksum, or lists them anywhere but on the release's own GitHub address;
 - any session in any workspace is running a turn. Stop them first. This is asked again once the download is done.
@@ -404,22 +376,21 @@ Otherwise it runs, in order:
 
 If step 1, 2 or 3 fails, the files are as they were (a failed swap puts back the ones it had moved) and the error names the step. If the new program cannot start in step 4, the files are put back too, and a window opens that says why, since the one that ran the update has closed; closing it ends the program. If going back fails, the error names the `.old` files to rename by hand. At every start the program deletes the `.old` files and `fstack-update/` beside it, waiting up to 5 seconds for the old program to exit. A release that breaks on start cannot be rolled back by the updater, which has already gone: unpack the old release's zip over the folder.
 
-The notice in the app is the page's: a bar above everything, including Settings, with "What's new" (the release notes and a link to the release) and either Update or the reason it cannot. It asks when the window opens and once a day while it stays open, only while "Check for updates" is on, and the X hides the bar for that release until a newer one comes. Update opens a dialog that ticks the four steps above (download, check, replace, restart) and cannot be closed while it runs. When it succeeds the window closes by itself and the new program opens in its place. When it fails the dialog says why and the check is asked again when it closes.
+Update opens a dialog that ticks the four steps above (download, check, replace, restart) and cannot be closed while it runs. When it succeeds the window closes by itself and the new program opens in its place. When it fails the dialog says why and the check is asked again when it closes.
 
 `fstack update --check` prints what the update notice shows as one line of JSON, and `fstack update --apply` updates and restarts, with no window. They are for the checks of an update (below), and do not see turns that another fstack runs.
 
 ### Cutting a release
 
-The version users run is the `version` in `package.json` at the tag, so it must equal the tag.
+The version users run is the `version` in `desktop/Cargo.toml` at the tag, so it must equal the tag.
 
-1. Set `version` in `package.json` to the new number, commit it, and push.
-2. Tag that commit `vX.Y.Z` (semver, with the `v`) and push the tag: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
-3. Publish the release for the tag, with notes written as Markdown: `gh release create vX.Y.Z --title "fstack X.Y.Z" --notes-file notes.md`. A draft or a pre-release is not the "latest release" GitHub reports, so it reaches no one.
-
-The desktop app's version is the `version` in `desktop/Cargo.toml`, which must equal `package.json`'s (a test checks it), so set both in step 1. Once the release exists, add the desktop app's Windows build to it:
-
-4. `powershell -File desktop/tools/release.ps1 -Tag vX.Y.Z -Publish` builds `fstack.exe` and `fgraph.exe` in release mode, zips them as `fstack-windows-x64.zip` with its `.sha256` in `desktop/target/dist` (`-Out <folder>` puts them elsewhere), and runs `gh release upload` for both to the existing release. It refuses when the tag is not `v` and the version. Without `-Publish` it only builds, and `-DryRun` prints the `gh` commands instead of running them.
-5. To try an update before publishing, build two versions with `-Out` (for the second, set both versions one higher and do not commit that), then run `bun desktop/tools/update-e2e.ts <old folder> <new folder> <new version>`. It updates the old program to the new one against a stand-in releases server on 127.0.0.1, and also tries a bad checksum, a swap that fails, and the clean-up at the next start. No window opens. `bun desktop/tools/update-gui-e2e.ts <old folder> <new folder> <new version>` runs the same two builds through the real window, on a hidden desktop that nothing shows on: the notice appears, `desktop/tools/update-gui.ps1` presses Update, the old window closes and the new program opens its window without the notice.
+1. Set `version` in `desktop/Cargo.toml` to the new number, run `cargo check` in `desktop/` so that `Cargo.lock` follows, commit both, and push.
+2. Build it with `powershell -File desktop/tools/release.ps1`. It builds `fstack.exe` and `fgraph.exe` in release mode and zips them as `fstack-windows-x64.zip` with its `.sha256` in `desktop/target/dist` (`-Out <folder>` puts them elsewhere).
+3. Try it. Build a second copy with the version one higher (do not commit that) and another `-Out`, then run `node desktop/tools/update-e2e.ts <old folder> <new folder> <new version>` (Node 24 or newer). It updates the old program to the new one against a stand-in releases server on 127.0.0.1, and also tries a bad checksum, a swap that fails, and the clean-up at the next start. No window opens. `node desktop/tools/update-gui-e2e.ts <old folder> <new folder> <new version>` runs the same two builds through the real window, on a hidden desktop that nothing shows on: the notice appears, `desktop/tools/update-gui.ps1` presses Update, the old window closes and the new program opens its window without the notice.
+4. Tag the commit `vX.Y.Z` (semver, with the `v`) and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. Make the release as a draft, with notes written as Markdown: `gh release create vX.Y.Z --draft --title "fstack X.Y.Z" --notes-file notes.md`. A draft or a pre-release is not the "latest release" GitHub reports, so it reaches no one yet.
+6. Add the build from step 2 with `powershell -File desktop/tools/release.ps1 -Tag vX.Y.Z -Publish`, which builds again and uploads the zip and its checksum. It refuses when the tag is not `v` and the version. `-DryRun` prints the `gh` commands instead of running them.
+7. Publish it: `gh release edit vX.Y.Z --draft=false`. From then on, every fstack that checks is offered it.
 
 ## Permissions
 
@@ -443,6 +414,14 @@ Each line is a plain command and its arguments: parentheses, `*`, `;`, `&`, `|`,
 
 ## Data
 
-Workspaces and their history are stored in `data/workspaces/*.json`. Deleting a workspace removes only that file, never anything in its folder. `data/cli-commands.json` keeps the command names claude last reported in each folder, for the composer menu. Attached files stay in each workspace folder under `.fstack/attachments/`, which `.fstack/.gitignore` keeps out of git; the code graph in `.fstack/graph/` goes in. `data/bin/` holds the `fgraph` command that sessions run. `data/providers.json` holds the providers with their API keys, and `data/api-sessions/` the api agent's conversations.
+Everything fstack keeps is in its data folder: `%APPDATA%\fstack` on Windows, or the folder that `FSTACK_DATA` names.
 
-The desktop app keeps the same files, field for field, in its data folder: `%APPDATA%\fstack` on Windows, or the folder that `FSTACK_DATA` names (a clone's `data/`, to carry its workspaces over). Its preferences, which the page keeps in the browser, are `prefs.json` there. Do not run both apps on one data folder at once: neither locks it.
+- `workspaces/*.json`: workspaces and their history. Deleting a workspace removes only that file, never anything in its folder.
+- `providers.json`: the providers with their API keys. `api-sessions/`: the api agent's conversations.
+- `prefs.json`: the choices made in Settings. `tabs.json`: the open tabs.
+- `cli-commands.json`: the command names claude last reported in each folder, for the composer menu.
+- `bin/`: the `fgraph` command that sessions run.
+
+Attached files stay in each workspace folder under `.fstack/attachments/`, which `.fstack/.gitignore` keeps out of git; the code graph in `.fstack/graph/` goes in.
+
+fstack was a web app before its first release. Its `data/` folder holds the same files, so naming that folder in `FSTACK_DATA`, or copying what is in it to `%APPDATA%\fstack`, carries its workspaces over. Do not run two copies of fstack on one data folder at once: neither locks it.

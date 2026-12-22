@@ -172,7 +172,7 @@ A skill an agent drafts from the user's past chats with /learn-my-flow, describi
 The message box, with menus for fstack's commands and the target CLI's commands and skills.
 
 **Tab**:
-A workspace or one of its files, open in the middle of the page. Tabs stay open across reloads.
+A workspace or one of its files, open in the middle of the page. Tabs stay open across restarts.
 _Avoid_: page, window (and keep apart from the right rail's Team, Tasks, Files and Git, which are its panels)
 
 **Draft**:
