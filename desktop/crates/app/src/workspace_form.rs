@@ -290,7 +290,12 @@ impl WorkspaceForm {
     fn edit(&mut self, slot: Slot, edit: AgentEdit, window: &mut Window, cx: &mut Context<Self>) {
         let row = self.slot(slot);
         match edit {
-            AgentEdit::Typing(on) => row.typing = on,
+            AgentEdit::Typing(on) => {
+                row.typing = on;
+                if on {
+                    autofocus(&row.model, window, cx);
+                }
+            }
             AgentEdit::Config(config) => {
                 let changed_agent = config.agent != row.config.agent;
                 row.config = config;
@@ -961,7 +966,7 @@ impl Render for WorkspaceForm {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{Env, WorkspaceForm, prefs};
+    use super::{AgentEdit, Env, Slot, WorkspaceForm, prefs};
     use gpui_kit::TestAppContext;
 
     #[gpui_kit::test]
@@ -1099,6 +1104,26 @@ mod tests {
         assert_eq!(
             window.read_with(cx, |form, cx| form.collect(cx).instructions).unwrap(),
             "a\nb"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn choosing_to_type_a_model_puts_the_caret_in_its_box(cx: &mut TestAppContext) {
+        let (window, _env, _data) = open(cx);
+        window
+            .update(cx, |form, window, cx| {
+                form.advanced = true;
+                form.edit(Slot::Orchestrator, AgentEdit::Typing(true), window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        cx.simulate_input(window.into(), "my-model");
+        cx.run_until_parked();
+        assert_eq!(
+            window
+                .read_with(cx, |form, cx| form.collect(cx).orchestrator.model)
+                .unwrap(),
+            "my-model"
         );
     }
 }
