@@ -5,7 +5,7 @@ use super::file_icon::file_icon;
 use super::model::{Tab, Tabs};
 use crate::backend::{self, Env};
 use crate::ui::{
-    Button, Dialog, Size, Tip, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
+    Button, Dialog, HoverIf, Size, Tip, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
 };
 use fstack_core::Workspace;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -197,10 +197,8 @@ impl Render for TabStrip {
                         // `shadow-[inset_0_2px_0_var(--foreground)]`: a bar along the top, inside the border.
                         .child(div().absolute().top_0().left_0().right_0().h(px(2.)).bg(tk.foreground))
                 })
-                .when(!on, |d| {
-                    d.text_color(tk.muted_foreground)
-                        .hover(|s| s.bg(tk.accent.opacity(0.6)).text_color(tk.foreground))
-                })
+                .when(!on, |d| d.text_color(tk.muted_foreground))
+                .hover_if(!on, |s| s.bg(tk.accent.opacity(0.6)).text_color(tk.foreground))
                 .child(
                     div()
                         .id(SharedString::from(format!("tab-{i}-link")))
@@ -254,9 +252,9 @@ impl Render for TabStrip {
                         .rounded(ui.radius(0.6))
                         .text_color(tk.muted_foreground)
                         .cursor_pointer()
-                        .when(!(on || dirty), |d| {
-                            d.opacity(0.).group_hover(group.clone(), |s| s.opacity(1.))
-                        })
+                        .when(!(on || dirty), |d| d.opacity(0.))
+                        // Under no condition, as with `hover_if`.
+                        .group_hover(group.clone(), |s| s.opacity(1.))
                         .hover(|s| s.bg(tk.accent).text_color(tk.foreground))
                         .on_click(cx.listener(move |this, _, _, cx| this.close(x.clone(), cx)))
                         .when(dirty, |d| {

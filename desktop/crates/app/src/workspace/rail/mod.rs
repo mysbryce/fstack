@@ -18,7 +18,7 @@ use crate::backend::{self, Answer, Env, Failure};
 use crate::tabs::path_menu::{Insert, path_menu, prompt_path};
 use crate::ui::ContextMenu;
 use crate::ui::MenuRow;
-use crate::ui::{Size, Tw, Ui, on_answer, ring_shadow};
+use crate::ui::{HoverIf, Size, Tw, Ui, on_answer, ring_shadow};
 use fstack_core::{GitOp, WorkspaceChanges};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -686,10 +686,8 @@ impl Render for Rail {
                             .h(ui.r(2.))
                             .text(&ui, Size::Sm)
                             .cursor_pointer()
-                            .when(!selected, |d| {
-                                d.text_color(tk.muted_foreground)
-                                    .hover(move |s| s.text_color(tk.foreground))
-                            })
+                            .when(!selected, |d| d.text_color(tk.muted_foreground))
+                            .hover_if(!selected, move |s| s.text_color(tk.foreground))
                             .when(selected, |d| {
                                 d.bg(tk.background)
                                     .semibold()

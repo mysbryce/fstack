@@ -5,7 +5,8 @@ use crate::fields::Models;
 use crate::settings::{Settings, Tab};
 use crate::tabs::{Mount, Tab as PageTab, TabStrip, Tabs, TabsEvent};
 use crate::ui::{
-    BtnSize, Button, Dialog, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
+    BtnSize, Button, Dialog, HoverIf, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon,
+    ring_shadow,
 };
 use crate::update::{Ready, UpdateNotice};
 use crate::workspace::{Composer, Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
@@ -366,7 +367,7 @@ impl Shell {
                             ring_shadow(1., tk.border),
                         ])
                     })
-                    .when(!active, |d| d.hover(move |s| s.bg(tk.accent).text_color(tk.foreground)))
+                    .hover_if(!active, move |s| s.bg(tk.accent).text_color(tk.foreground))
                     .on_click(cx.listener(move |this, _, _, cx| this.open(&id, cx)))
                     .children(keyed.then(|| crate::ui::ring_2(ui, ui.radius(1.4), 0.)))
                     .child(agent_mark(

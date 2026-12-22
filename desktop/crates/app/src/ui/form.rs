@@ -293,10 +293,20 @@ pub fn pill(
         .py(ui.r(0.375))
         .text(ui, Size::Sm)
         .when(chosen, |d| d.bg(tk.foreground).text_color(tk.background))
-        .when(!chosen, |d| d.hover(move |s| s.bg(tk.accent)))
+        .hover_if(!chosen, move |s| s.bg(tk.accent))
         .children(focused.then(|| super::ring_2(ui, px(9999.), 1.)))
         .child(text)
 }
+
+/// `hover:` on an element that has it only at times. GPUI follows the pointer only while an element has a hover style: under
+/// a `when`, an item selected under the pointer would come back lit when another one is selected.
+pub trait HoverIf: InteractiveElement + Sized {
+    fn hover_if(self, on: bool, style: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
+        self.hover(move |s| if on { style(s) } else { s })
+    }
+}
+
+impl<T: InteractiveElement + Sized> HoverIf for T {}
 
 /// What Radix's dialog does on open: the first text box takes focus, with what is in it selected.
 pub fn autofocus(state: &Entity<InputState>, window: &mut Window, cx: &mut App) {
@@ -310,12 +320,51 @@ pub fn autofocus(state: &Entity<InputState>, window: &mut Window, cx: &mut App) 
 
 #[cfg(test)]
 mod tests {
-    use super::{Ui, pill};
+    use super::{HoverIf as _, Ui, pill};
     use gpui_kit::{
-        Context, FocusHandle, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window,
-        div, px,
+        Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers, ParentElement, Render, Styled,
+        TestAppContext, VisualTestContext, Window, div, point, px,
     };
     use std::ops::Deref;
+
+    /// An item 20px high that is wider under the pointer, unless it is selected.
+    struct Item {
+        selected: bool,
+    }
+
+    impl Render for Item {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .id("item")
+                .debug_selector(|| "item".into())
+                .w(px(100.))
+                .h(px(20.))
+                .hover_if(!self.selected, |s| s.w(px(200.)))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn an_item_the_pointer_left_while_it_was_selected_is_not_lit_after(cx: &mut TestAppContext) {
+        let window = cx.add_window(|_, _| Item { selected: false });
+        let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        vcx.run_until_parked();
+        let select = |cx: &mut VisualTestContext, selected| {
+            window
+                .update(cx, |item, _, cx| {
+                    item.selected = selected;
+                    cx.notify();
+                })
+                .unwrap();
+            cx.run_until_parked();
+            cx.debug_bounds("item").unwrap().size.width
+        };
+        vcx.simulate_mouse_move(point(px(10.), px(10.)), None, Modifiers::none());
+        assert_eq!(select(vcx, false), px(200.));
+        assert_eq!(select(vcx, true), px(100.));
+        vcx.simulate_mouse_move(point(px(10.), px(300.)), None, Modifiers::none());
+        // One frame, as when the mouse is kept still: a second one would put it right.
+        assert_eq!(select(vcx, false), px(100.));
+    }
 
     struct Row([FocusHandle; 2]);
 

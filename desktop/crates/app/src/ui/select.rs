@@ -1,6 +1,6 @@
 //! `components/ui/select.tsx`: the trigger the page draws, and a list under it.
 
-use super::{Size, Tip as _, Tw, Ui, agent_mark, icon};
+use super::{HoverIf as _, Size, Tip as _, Tw, Ui, agent_mark, icon};
 use fstack_core::AgentKind;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -170,15 +170,15 @@ impl RenderOnce for Select {
             .children(keyboard_focus.then(|| super::focus_ring(ui, ui.radius(1.))))
             .whitespace_nowrap()
             .when(self.disabled, |d| d.opacity(0.5))
+            .hover_if(!self.disabled, move |s| {
+                s.bg(if tk.dark {
+                    tk.input.opacity(0.5)
+                } else {
+                    transparent_black()
+                })
+            })
             .when(!self.disabled, |d| {
                 d.cursor_pointer()
-                    .hover(move |s| {
-                        s.bg(if tk.dark {
-                            tk.input.opacity(0.5)
-                        } else {
-                            transparent_black()
-                        })
-                    })
                     .on_click({
                         let (open, pointed, on_change, values, scroll) = (
                             open.clone(),

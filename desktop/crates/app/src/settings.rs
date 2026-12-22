@@ -5,7 +5,9 @@ use crate::fields::{Change, Limits, OnChange, ai_choice, limit_fields, permissio
 use crate::prefs::{self, TextSize, ThemePref};
 use crate::providers::{self, ProviderEvent, ProviderForm};
 use crate::shell::{Route, Shell};
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, hint_relaxed, icon, legend, pill, ring_shadow};
+use crate::ui::{
+    BtnSize, Button, HoverIf, ScrollY, Size, Tw, Ui, Variant, hint_relaxed, icon, legend, pill, ring_shadow,
+};
 use fstack_core::{Locale, Provider};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -382,7 +384,7 @@ impl Settings {
                         ring_shadow(1., tk.border),
                     ])
                 })
-                .when(!active, |d| d.hover(move |s| s.bg(tk.accent).text_color(tk.foreground)))
+                .hover_if(!active, move |s| s.bg(tk.accent).text_color(tk.foreground))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.show(tab, cx);
                     this.shell
