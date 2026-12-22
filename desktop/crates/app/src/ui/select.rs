@@ -124,6 +124,11 @@ impl RenderOnce for Select {
         let pointed = window.use_keyed_state(SharedString::from(format!("{}-pointed", self.id)), cx, |_, _| {
             None::<usize>
         });
+        let scroll = window.use_keyed_state(SharedString::from(format!("{}-scroll", self.id)), cx, |_, _| {
+            ScrollHandle::new()
+        });
+        let scroll = scroll.read(cx).clone();
+        let chosen_at = self.options.iter().position(|o| o.value == self.value);
         let is_open = *open.read(cx);
         // Radix moves the focus into the list it opens, so a text box that had it lets go. The trigger's handle stands in for
         // the list, and takes the focus when a list starts open (a click or a key has given it already).
@@ -175,8 +180,13 @@ impl RenderOnce for Select {
                         })
                     })
                     .on_click({
-                        let (open, pointed, on_change, values) =
-                            (open.clone(), pointed.clone(), on_change.clone(), values.clone());
+                        let (open, pointed, on_change, values, scroll) = (
+                            open.clone(),
+                            pointed.clone(),
+                            on_change.clone(),
+                            values.clone(),
+                            scroll.clone(),
+                        );
                         move |click, window, cx| {
                             // Enter or Space on an open list takes the item the arrows are on, as Radix's does.
                             let at = *pointed.read(cx);
@@ -188,6 +198,7 @@ impl RenderOnce for Select {
                                 on_change(&values[at], window, cx);
                                 return;
                             }
+                            scroll.scroll_to_item(chosen_at.unwrap_or(0));
                             pointed.update(cx, |p, _| *p = None);
                             open.update(cx, |o, cx| {
                                 *o = !*o;
@@ -196,8 +207,7 @@ impl RenderOnce for Select {
                         }
                     })
                     .on_key_down({
-                        let (open, pointed, values, value) =
-                            (open.clone(), pointed.clone(), values.clone(), value.clone());
+                        let (open, pointed, scroll, n) = (open.clone(), pointed.clone(), scroll.clone(), values.len());
                         move |event, _, cx| {
                             let down = match event.keystroke.key.as_str() {
                                 "escape" if *open.read(cx) => {
@@ -215,18 +225,19 @@ impl RenderOnce for Select {
                             cx.stop_propagation();
                             if !*open.read(cx) {
                                 pointed.update(cx, |p, _| *p = None);
+                                scroll.scroll_to_item(chosen_at.unwrap_or(0));
                                 open.update(cx, |o, cx| {
                                     *o = true;
                                     cx.notify();
                                 });
                                 return;
                             }
-                            let n = values.len();
-                            let at = pointed
-                                .read(cx)
-                                .or_else(|| values.iter().position(|v| *v == value))
-                                .unwrap_or(0);
+                            if n == 0 {
+                                return;
+                            }
+                            let at = pointed.read(cx).or(chosen_at).unwrap_or(0).min(n - 1);
                             let next = if down { (at + 1) % n } else { (at + n - 1) % n };
+                            scroll.scroll_to_item(next);
                             pointed.update(cx, |p, cx| {
                                 *p = Some(next);
                                 cx.notify();
@@ -251,7 +262,7 @@ impl RenderOnce for Select {
             let height_of = |o: &SelectOption| (if o.mono { Size::Xs } else { Size::Sm }).leading(ui.rem) + ui.r(0.5);
             // Radix's item-aligned popup: it is set so that the chosen item's text lies over the trigger's, and the list
             // grows up and down from there. Items are as tall as their line plus py-1.
-            let chosen_at = self.options.iter().position(|o| o.value == value).unwrap_or(0);
+            let chosen_at = chosen_at.unwrap_or(0);
             let above: Pixels = self.options[..chosen_at].iter().map(height_of).sum();
             let chosen_middle = above + self.options.get(chosen_at).map(height_of).unwrap_or_default() / 2.;
             let trigger_height = ui.r(2.);
@@ -276,6 +287,10 @@ impl RenderOnce for Select {
                 };
                 div()
                     .id(SharedString::from(format!("{}-item-{i}", self.id)))
+                    .debug_selector({
+                        let id = self.id.clone();
+                        move || format!("{id}-item-{i}")
+                    })
                     .relative()
                     .flex()
                     .w_full()
@@ -334,6 +349,7 @@ impl RenderOnce for Select {
                             .min_w(ui.r(9.).max(width - inset))
                             .max_h(window.viewport_size().height - px(20.))
                             .overflow_y_scroll()
+                            .track_scroll(&scroll)
                             .rounded(ui.radius(1.))
                             .bg(tk.popover)
                             .text_color(tk.foreground)
@@ -482,5 +498,49 @@ mod tests {
         vcx.run_until_parked();
         assert!(vcx.debug_bounds("pick-list").is_some(), "the list is down");
         assert!(!box_has_focus(vcx, window), "the box does not keep the focus");
+    }
+
+    /// A select of `n` options, the first of them chosen.
+    struct Long(usize);
+
+    impl Render for Long {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let ui = Ui::new(window, cx);
+            let options = (0..self.0)
+                .map(|i| SelectOption::new(format!("v{i}"), format!("option {i}")))
+                .collect();
+            div()
+                .size(px(300.))
+                .child(Select::new(&ui, "pick", "v0", options, |_, _, _| {}))
+        }
+    }
+
+    fn long(cx: &mut TestAppContext, n: usize) -> (gpui_kit::WindowHandle<Long>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(move |_, _| Long(n));
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.run_until_parked();
+        cx.update(|window, cx| window.focus_next(cx));
+        (window, cx)
+    }
+
+    #[gpui_kit::test]
+    fn the_arrows_bring_an_option_past_the_end_of_the_list_into_view(cx: &mut TestAppContext) {
+        let (_, cx) = long(cx, 200);
+        press(cx, "down");
+        let list = cx.debug_bounds("pick-list").expect("the list is down");
+        press(cx, "up");
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let last = cx.debug_bounds("pick-item-199").expect("the last option");
+        assert!(
+            last.top() >= list.top() && last.bottom() <= list.bottom(),
+            "{last:?} in {list:?}"
+        );
     }
 }
