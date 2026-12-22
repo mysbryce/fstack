@@ -94,6 +94,11 @@ const SAMPLE_NOTES: &str = "## What's new\n\n- The window title and the taskbar 
 /// Fired by a dialog when it is done.
 struct Closed;
 
+/// Fired when an update is in place: the window has to close for the new program to start.
+pub struct Ready;
+
+impl EventEmitter<Ready> for UpdateNotice {}
+
 pub struct UpdateNotice {
     env: Env,
     info: Option<Info>,
@@ -197,9 +202,12 @@ impl UpdateNotice {
                 }
                 cx.background_executor().timer(LOOK).await;
             };
-            this.update_in(cx, |notice, window, cx| {
+            this.update(cx, |notice, cx| {
                 if let Some(run) = notice.run.clone() {
-                    run.update(cx, |run, cx| run.done(result, window, cx));
+                    run.update(cx, |run, cx| run.done(result, cx));
+                }
+                if cx.has_global::<Restart>() {
+                    cx.emit(Ready);
                 }
             })
             .ok();
@@ -250,6 +258,13 @@ impl UpdateNotice {
         })
         .detach();
         self.run = Some(run);
+    }
+
+    /// Takes the steps off the window, for edits to be saved before the restart. The bar then offers no second update.
+    pub fn wait(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.run = None;
+        self.check(window, cx);
+        cx.notify();
     }
 
     /// The release the bar speaks of, when it shows: newer than this program, and not one the user hid.
@@ -439,9 +454,9 @@ impl Run {
         }
     }
 
-    /// The answer: on success the new files are in place, and the window closes so that the program can save, stop and
-    /// start the new one.
-    fn done(&mut self, result: Result<Applied, UpdateError>, window: &mut Window, cx: &mut Context<Self>) {
+    /// The answer: on success the new files are in place, and the shell closes the window (`Ready`) so that the program can
+    /// save, stop and start the new one.
+    fn done(&mut self, result: Result<Applied, UpdateError>, cx: &mut Context<Self>) {
         match result {
             Ok(applied) => {
                 self.state = State::Going(Phase::Restart);
@@ -450,7 +465,6 @@ impl Run {
                     Err(err) => err,
                     Ok(never) => match never {},
                 }))));
-                window.remove_window();
             }
             Err(err) => self.state = State::Failed(err.message(prefs::get(cx).locale)),
         }
