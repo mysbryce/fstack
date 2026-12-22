@@ -179,6 +179,7 @@ pub struct Menu {
 pub fn panel(ui: &Ui, menu: &Menu, cx: &Context<Composer>) -> impl IntoElement {
     let tk = ui.tk;
     let mut rows = div().flex().flex_col();
+    let mut down = ui.steps();
     for (i, item) in menu.items.iter().enumerate() {
         if i == 0 || menu.items[i - 1].group != item.group {
             rows = rows.child(
@@ -193,6 +194,8 @@ pub fn panel(ui: &Ui, menu: &Menu, cx: &Context<Composer>) -> impl IntoElement {
             );
         }
         let active = i == menu.shown;
+        // py-1.5 around a name of text-[0.8125rem], then the gap-0.5 and a line of text-xs.
+        let row = down.next(2.05 + if item.description.is_empty() { 0. } else { 1.125 });
         rows = rows.child(
             div()
                 .id(("composer-opt", i))
@@ -200,6 +203,7 @@ pub fn panel(ui: &Ui, menu: &Menu, cx: &Context<Composer>) -> impl IntoElement {
                 .flex_col()
                 .gap(ui.r(0.125))
                 .w_full()
+                .h(row)
                 .rounded(ui.radius(1.))
                 .px(ui.r(0.625))
                 .py(ui.r(0.375))
