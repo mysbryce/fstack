@@ -2,77 +2,25 @@
 // --apply`, asks a stand-in releases server on 127.0.0.1 (FSTACK_RELEASES_URL), downloads, checks the SHA-256, swaps
 // its files and starts the new program, which says its version. Also: a bad checksum, a swap that fails and goes back,
 // and the old files that the next start deletes.
-//   bun desktop/tools/update-e2e.ts <old folder> <new folder> <new version>
+//   node desktop/tools/update-e2e.ts <old folder> <new folder> <new version>
 // Each folder is what `release.ps1 -Out <folder>` wrote: fstack-windows-x64.zip and its .sha256. See guide.md, "Cutting a
 // release", for how two versions are built.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ZIP, check, finish, powershell, releases, sha, start, unzip } from "./update-standin.ts";
 
 const [oldDir, newDir, newVersion] = process.argv.slice(2);
 if (!oldDir || !newDir || !newVersion) {
-  console.error("usage: bun desktop/tools/update-e2e.ts <old folder> <new folder> <new version>");
+  console.error("usage: node desktop/tools/update-e2e.ts <old folder> <new folder> <new version>");
   process.exit(2);
 }
-const ZIP = "fstack-windows-x64.zip";
 const FILES = ["fstack.exe", "fgraph.exe"];
 const scratch = mkdtempSync(join(tmpdir(), "fstack-update-e2e-"));
 
-let failures = 0;
-function check(name: string, ok: boolean, detail = "") {
-  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok || !detail ? "" : `\n       ${detail}`}`);
-  if (!ok) failures++;
-}
-
-const sha = (file: string) => new Bun.CryptoHasher("sha256").update(readFileSync(file)).digest("hex");
 const sums = (dir: string) => FILES.map((f) => sha(join(dir, f)));
 
-/** A hidden PowerShell. */
-function powershell(script: string) {
-  return Bun.spawn(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
-    stdout: "pipe",
-    stderr: "pipe",
-    stdin: "ignore",
-    windowsHide: true,
-  });
-}
-
-async function unzip(zip: string, to: string) {
-  const p = powershell(`Expand-Archive -LiteralPath '${zip}' -DestinationPath '${to}' -Force`);
-  if ((await p.exited) !== 0) throw new Error(`could not unpack ${zip}: ${await new Response(p.stderr).text()}`);
-}
-
-// What the stand-in serves: the new release, unless a scenario changes it.
-const mode = { status: 200, badSum: false, foreign: false };
-const seen: string[] = [];
-const agents = new Set<string>();
-const server = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  fetch(req) {
-    const { pathname, origin } = new URL(req.url);
-    seen.push(pathname);
-    agents.add(req.headers.get("user-agent") ?? "");
-    const base = mode.foreign ? "http://127.0.0.2:9" : origin;
-    if (pathname === "/latest") {
-      if (mode.status !== 200) return new Response("", { status: mode.status });
-      return Response.json({
-        tag_name: `v${newVersion}`,
-        body: "Notes of the new release",
-        html_url: `https://github.com/mysbryce/fstack/releases/tag/v${newVersion}`,
-        assets: [ZIP, `${ZIP}.sha256`].map((name) => ({ name, browser_download_url: `${base}/dl/${name}` })),
-      });
-    }
-    const name = pathname.replace("/dl/", "");
-    if (pathname.startsWith("/dl/") && [ZIP, `${ZIP}.sha256`].includes(name)) {
-      if (mode.badSum && name.endsWith(".sha256")) return new Response(`${"0".repeat(64)}  ${ZIP}\n`);
-      return new Response(Bun.file(join(newDir, name)));
-    }
-    return new Response("", { status: 404 });
-  },
-});
-if (server.port === 4317) throw new Error("the stand-in landed on fstack's port");
-const releases = `http://127.0.0.1:${server.port}/latest`;
+const { url, mode, seen, agents, stop } = await releases(newDir, newVersion, "Notes of the new release");
 
 /** A copy of the old release's files, as a user has them unpacked. */
 async function install(name: string) {
@@ -81,18 +29,14 @@ async function install(name: string) {
   return dir;
 }
 
-async function fstack(dir: string, args: string[], env: Record<string, string> = {}) {
-  const p = Bun.spawn([join(dir, "fstack.exe"), ...args], {
-    env: { ...process.env, FSTACK_DATA: join(scratch, "data"), FSTACK_RELEASES_URL: releases, ...env },
-    stdout: "pipe",
-    stderr: "pipe",
-    stdin: "ignore",
-    windowsHide: true,
-  });
-  // The restarted program shares these pipes, so they close when it ends too.
-  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
-  return { code: await p.exited, out, err };
-}
+/** Runs the program to its end. A restarted one shares its pipes, so they close when that ends too. */
+const fstack = (dir: string, args: string[], env: Record<string, string> = {}) =>
+  start(join(dir, "fstack.exe"), args, {
+    ...process.env,
+    FSTACK_DATA: join(scratch, "data"),
+    FSTACK_RELEASES_URL: url,
+    ...env,
+  }).done;
 
 const lines = (text: string) => text.split(/\r?\n/).filter(Boolean);
 /** The JSON lines `update --check` printed, in order. */
@@ -104,7 +48,7 @@ const infos = (text: string) =>
 async function until(ok: () => boolean, ms = 15_000) {
   for (const start = Date.now(); Date.now() - start < ms;) {
     if (ok()) return true;
-    await Bun.sleep(100);
+    await new Promise((r) => setTimeout(r, 100));
   }
   return false;
 }
@@ -245,10 +189,11 @@ try {
     const dir = await install("locked");
     // A handle that denies delete and rename, as a scanner has: the same as a failed step of the swap.
     const holder = powershell(
+      "-Command",
       `$f = [IO.File]::Open('${join(dir, "fgraph.exe")}', 'Open', 'Read', 'Read'); 'locked'; Start-Sleep -Seconds 60`,
     );
-    const reader = holder.stdout.getReader();
-    check("fgraph.exe is held open", new TextDecoder().decode((await reader.read()).value).includes("locked"));
+    const said = await new Promise((r) => holder.child.stdout.once("data", r));
+    check("fgraph.exe is held open", String(said).includes("locked"));
     const r = await fstack(dir, ["update", "--apply"]);
     check(
       "a swap that fails is rolled back and says so",
@@ -259,8 +204,8 @@ try {
     check("with no .old file or stage left", left(dir).length === 0, left(dir).join(", "));
     const info = infos((await fstack(dir, ["update", "--check"])).out)[0];
     check("the old program still runs", info.current !== newVersion, JSON.stringify(info));
-    holder.kill();
-    await holder.exited;
+    holder.child.kill();
+    await holder.done;
     const retry = await fstack(dir, ["update", "--apply"]);
     check(
       "and the update works once nothing holds the file",
@@ -297,15 +242,14 @@ try {
     );
   }
   // Nothing was left running: a window would have needed a process.
-  const running = powershell(`@(Get-Process | Where-Object { $_.Path -like '${scratch}*' }).Count`);
-  check("no program from the test is still running", (await new Response(running.stdout).text()).trim() === "0");
+  const running = powershell("-Command", `@(Get-Process | Where-Object { $_.Path -like '${scratch}*' }).Count`);
+  check("no program from the test is still running", (await running.done).out.trim() === "0");
 } finally {
-  await server.stop(true);
+  stop();
   try {
     rmSync(scratch, { recursive: true, force: true });
   } catch {
     console.log(`left ${scratch}`);
   }
 }
-console.log(failures ? `${failures} failed` : "all passed");
-process.exit(failures ? 1 : 0);
+finish();

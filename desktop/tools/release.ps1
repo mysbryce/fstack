@@ -7,11 +7,11 @@ param([string]$Out, [string]$Tag, [switch]$Publish, [switch]$DryRun)
 $ErrorActionPreference = "Stop"
 $desktop = Split-Path -Parent $PSScriptRoot
 $version = [regex]::Match((Get-Content "$desktop\Cargo.toml" -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
-$package = (Get-Content "$desktop\..\package.json" -Raw | ConvertFrom-Json).version
-# The updater compares the tag with the version the program was built as, and the Bun app with package.json.
-if ($version -ne $package) { throw "desktop/Cargo.toml has version $version but package.json has $package" }
+# The build embeds skills/ as it is on disk, and audier needs its submodule.
+if (-not (Test-Path "$desktop\..\skills\audier\vendor\faster-whisper\faster_whisper")) { throw "run: git submodule update --init" }
 if ($Publish) {
   if (-not $Tag) { throw "-Publish needs -Tag vX.Y.Z" }
+  # The updater compares the tag with the version the program was built as.
   if ($Tag -ne "v$version") { throw "the tag is $Tag but the version is $version" }
 }
 

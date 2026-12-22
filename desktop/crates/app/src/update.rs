@@ -201,8 +201,7 @@ impl UpdateNotice {
         .detach();
     }
 
-    /// Puts the notice in the state the snapshot tool `step` names (`update-bar`, `-busy`, `-notes`, `-run`, `-failed`), the
-    /// release being the one the page's side is given too (`desktop/tools/parity/main.ts`).
+    /// Puts the notice in the state the snapshot tool `step` names (`update-bar`, `-busy`, `-notes`, `-run`, `-failed`).
     pub fn script(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
         let locale = prefs::get(cx).locale;
         let can_update = step != "update-busy";

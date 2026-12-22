@@ -1,8 +1,8 @@
 # The Rust desktop app
 
-fstack moves to one native desktop app written only in Rust: the runtime, the agents, the folder tools and the UI (GPUI). It replaces the Bun server and the React page once it does everything [guide.md](guide.md) describes. Until then both live in this repository and the Bun app stays the one people use.
+fstack was a local web app: a Bun server and a React page. It became one native desktop app written only in Rust, the runtime, the agents, the folder tools and the UI (GPUI), in the phases below. All of them are done.
 
-This file is the plan and its progress. Whoever finishes a phase ticks it here in the same change.
+This file is the record of that move: what was decided, how the two were compared, and what each phase found, which is still worth reading before work in the same place. The web app and the scripts that compared the two were removed at the end, and are in the git history up to `8071ac3`. Where a section names `client/`, `server/`, `shared/`, Bun, "the page" or a script that is no longer in `desktop/tools/`, look there.
 
 ## Decisions
 
@@ -22,28 +22,23 @@ desktop/
   Cargo.toml        the workspace, with versions pinned
   rustfmt.toml      max_width = 120
   crates/
-    core/           types (the JSON of shared/types.ts), locales (locales.json, from shared/locales), data folder, saving and loading
-    agents/         protocol.ts (preambles, reply blocks), cli.ts, commands.ts, skills.ts, learn.ts
+    core/           types, locales (locales.json), data folder, saving and loading
+    agents/         the preambles and reply blocks, the CLIs' command lines, / commands, skills
     api/            the api agent: providers, the request loop, its tools
     folder/         files, git, changes and baseline, the code graph and fgraph, language servers
     runtime/        workspaces, sessions, routing, turns, board, review, team, checks, failures, the hang watch
     updater/        the GitHub Releases check and self-update
     app/            the `fstack` binary: every window, pane and dialog; theme/fstack.json (the page's tokens), fonts/ (the embedded fonts)
-  fixtures/         JSON both apps must read the same way, and golden outputs of the TypeScript functions; data/ is a synthetic FSTACK_DATA folder
-  tools/            scripts that write fixtures and assets from the page's code (they go when the Bun app goes), and the headless checks:
-    theme.ts        client/src/index.css to app/theme/fstack.json (`bun desktop/tools/theme.ts`; a test keeps the two in step)
-    locales.ts      shared/locales/*.ts to core/locales.json (`bun desktop/tools/locales.ts`; a test keeps the two in step)
-    fixtures.ts     writes fixtures/ with the TypeScript writers (`bun desktop/tools/fixtures.ts`; a test keeps the two in step)
-    fonts.py        the page's font files to the static fonts in app/fonts/ (`python desktop/tools/fonts.py`, needs fonttools and brotli)
-    snapshot/       the snapshot tool: a view to a PNG, offscreen (`cargo run -p fstack-snapshot -- workspaces out.png --theme dark --data desktop/fixtures/data`); specimen.html is the page's side of the font check
-    icons.ts        the lucide icons the page uses to app/icons/
-    parity/         the side-by-side run: the page in the headless shell against the snapshot tool, per screen, theme and language (`bun desktop/tools/parity/main.ts --out <dir> [--only a,b] [--looks light:en,dark:th]`)
+  fixtures/         recorded CLI output, golden outputs of the TypeScript functions, and data/, a synthetic FSTACK_DATA folder
+  tools/
+    snapshot/       the snapshot tool: a view to a PNG, offscreen (`cargo run -p fstack-snapshot -- workspaces out.png --theme dark --data <folder>`)
+    fonts.py        the static fonts in app/fonts/, cut from the variable ones (`python desktop/tools/fonts.py`, needs fonttools and brotli)
     smoke.ps1       runs the real `fstack.exe` on a hidden Win32 desktop and saves its window as a PNG
     release.ps1     builds `fstack.exe` and `fgraph.exe` in release mode, zips them with a `.sha256`; `-Publish` uploads both to an existing release
-    update-e2e.ts   an update from one local test release to the next, on a stand-in releases API (`bun desktop/tools/update-e2e.ts <old> <new> <version>`)
+    update-e2e.ts   an update from one local test release to the next, on a stand-in releases API; update-gui-e2e.ts does it through the window
 ```
 
-The `fstack` binary also answers the subcommands that the Bun app runs as separate scripts: `fstack fgraph ...` (the command sessions run) and `fstack api-turn ...` (one `api` agent turn as its own process, so stop, the hang watch, retries and usage work as for a CLI).
+The `fstack` binary also answers subcommands: `fstack fgraph ...` (the command sessions run) and `fstack api-turn ...` (one `api` agent turn as its own process, so stop, the hang watch, retries and usage work as for a CLI).
 
 The async runtime is tokio, on its own threads; GPUI's executors run the UI. Processes go through `tokio::process`, with the whole tree killed (`taskkill /T /F` on Windows), as `killTree` does.
 
@@ -57,8 +52,6 @@ The async runtime is tokio, on its own threads; GPUI's executors run the UI. Pro
    How it runs on Windows: the snapshot tool opens a hidden window (`show: false`, `focus: false`), sizes it, draws a frame and reads the D3D11 texture back with `Window::render_to_image` (gpui-kit's `test-support` feature), so nothing is shown or presented. The page side is `chrome-headless-shell.exe` from Playwright (`--force-device-scale-factor=1 --window-size=W,H --screenshot=out.png URL`). `smoke.ps1` is the check that the real binary starts: it runs it on a hidden desktop made with `CreateDesktopW` and captures it with `PrintWindow`. The specimen (`tools/snapshot/specimen.html` and its view) matches the page to within 3 px of width on 450 px lines; what remains is Chrome's text rasterization and its rounding of line heights.
 
 5. **The guide.** The last phase walks `guide.md` section by section in the desktop app.
-
-The check for desktop work is `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`, run in `desktop/`. `bun run check` must stay green too.
 
 ## Phases
 
@@ -77,7 +70,7 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - [x] **10. Tabs.** The tab strip, file view, the code editor with LSP completion and the line-range menu, the graph view. _Done when_ editing, saving and completing a TypeScript and a Rust file works with their language servers, and the tabs and editor match the page side by side.
 - [x] **11. Alerts.** The attention count in the window title and taskbar, native notifications with the same rules and the same off-by-default. _Done when_ each alert in the guide fires once and clears when seen.
 - [x] **12. Updates.** The desktop updater (check, download, SHA-256, swap the binary, restart), the update notice, and a local release script that builds the Windows zip and publishes it with `gh release`. _Done when_ an update from one local test release to the next works end to end.
-- [ ] **13. Parity and switch-over.** Walk the guide in the desktop app and close every gap. Then the README and AGENTS.md describe the desktop app, and the Bun app and `desktop/tools/` are removed. _Done when_ the guide holds in the desktop app; the removal waits for the user's go-ahead.
+- [x] **13. Parity and switch-over.** Walk the guide in the desktop app and close every gap. Then the README and AGENTS.md describe the desktop app, and the Bun app and `desktop/tools/` are removed. _Done when_ the guide holds in the desktop app; the removal waits for the user's go-ahead.
 
 ## What Phase 0 found about GPUI on Windows
 
@@ -195,13 +188,5 @@ Each phase is one branch and one PR (`desktop/phase-N-name`), with Conventional 
 - **Selecting text.** GPUI has no selectable text, so `workspace/select.rs` does it for the feed. The feed draws only the rows in view, so a position is a row, a block in it and a byte of the block's text, which outlives the frame. A copy holds only what was drawn: rows scrolled past quickly are left out.
 - **Tests.** The page hears the runtime on a 50 ms timer. A view test that draws straight after a change paints the state from before it: use the rig's `show`, which lets the events in first. Calling `.tip()` twice on one element panics, in debug builds only.
 - **What GPUI cannot do.** The blur behind a dialog; Chrome's glyph antialiasing; and a fractional line height, so long wrapped text and the editor drift by a pixel every few lines at the other text sizes.
+- **The last comparison, before the web app went.** All 14 scenarios of `fixtures/runtime` left the same events and the same saved workspace in both runtimes. Of the 73 screens, the mean share of pixels that differ was 2.27% at the default text size, and 3.65%, 4.35% and 3.75% at small, large and extra large.
 - **Left for later.** The provider dialog scrolls whole, where the page keeps its footer in view. Number fields have no spinner arrows. At extra large, the feed lacks the page's horizontal scrollbar.
-
-## Working rules for each phase
-
-- Read AGENTS.md, GLOSSARY.md and the guide sections the phase covers, then the TypeScript you port. Port behaviour, not line by line: idiomatic Rust, but the same names from the glossary.
-- Comments say why, in one line, as in the TypeScript.
-- Every UI string is a locale key. Build each view from the React component it replaces: same structure, same Tailwind values turned into the same pixels.
-- Test headless only: no window, browser or console may appear on the user's screen.
-- Pin crate versions in the workspace `Cargo.toml`. Add a crate only where it replaces real work.
-- Leave the Bun app working. A fix found while porting goes to both apps, or to the Bun app with a note here.

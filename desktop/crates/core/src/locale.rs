@@ -1,5 +1,4 @@
-//! UI text for every language, as `shared/i18n.ts` has it. `locales.json` is written from `shared/locales/*.ts` by
-//! `desktop/tools/locales.ts`, so the TypeScript files stay the one source until the Bun app goes.
+//! UI text for every language, from `locales.json`.
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -7,7 +6,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::LazyLock;
 
-/// A language. To add one: add it to `shared/i18n.ts`, rerun the locales tool, and add it here.
+/// A language. To add one: add it to `locales.json`, and add it here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Locale {
     Th,

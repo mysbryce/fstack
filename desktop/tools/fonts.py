@@ -1,4 +1,4 @@
-"""Builds the fonts the desktop app embeds, from the @fontsource packages the page uses.
+"""Builds the fonts the app embeds, from the @fontsource packages.
 
 GPUI on Windows (DirectWrite) cannot set variation axes, and it falls back only to system fonts, so the page's CSS font
 stack (Google Sans Flex, then Sarabun for Thai) becomes one static family per weight: the variable font cut at that
@@ -15,8 +15,10 @@ spacing, so those headings get `fstack Sans Tight <size>`: SemiBold with every a
     python desktop/tools/fonts.py [--force]
 
 Writes desktop/crates/app/fonts/*.ttf and their licenses; a font that is already there is kept unless `--force` (a build
-stamps the time into the file, so a rebuild changes every font). Needs `bun install` first (the sources are in
-node_modules).
+stamps the time into the file, so a rebuild changes every font). The sources are npm packages; at the top of the repo:
+
+    npm install --no-save --no-package-lock @fontsource-variable/google-sans-flex@5.3.5 \
+        @fontsource-variable/jetbrains-mono@5.3.1 @fontsource/sarabun@5.3.1
 """
 
 import math
@@ -168,7 +170,7 @@ def tighten(path: Path) -> None:
 
 def main() -> None:
     if not NODE.exists():
-        sys.exit("node_modules is missing: run `bun install` first")
+        sys.exit("node_modules is missing: run the npm install above first")
     force = "--force" in sys.argv
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as t:

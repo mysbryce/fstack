@@ -1,11 +1,11 @@
-//! The icons the app draws: the page's lucide icons and agent marks, written by `tools/icons.ts` and embedded here.
+//! The icons the app draws, lucide's and the agent marks, embedded from the icons folder.
 
 use gpui_kit::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 
 macro_rules! icons {
     ($($name:literal),* $(,)?) => {
-        /// Keep in step with ICONS in tools/icons.ts (a test checks the folder).
+        /// One for each file of the icons folder (a test checks it).
         const ICONS: &[(&str, &str)] = &[$(
             (concat!("icons/", $name, ".svg"), include_str!(concat!("../icons/", $name, ".svg"))),
         )*];
