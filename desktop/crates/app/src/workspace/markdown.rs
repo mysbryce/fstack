@@ -335,13 +335,13 @@ fn heading_px(e: f32, depth: u8) -> f32 {
 
 /// Margins in whole pixels that keep the running total of the fractional ones: 11.25px four times is 11, 12, 11, 11.
 #[derive(Default)]
-struct Spread {
+pub(crate) struct Spread {
     exact: f32,
     given: f32,
 }
 
 impl Spread {
-    fn next(&mut self, margin: f32) -> f32 {
+    pub(crate) fn next(&mut self, margin: f32) -> f32 {
         self.exact += margin;
         let whole = (self.exact + 0.5).floor() - self.given;
         self.given += whole;
