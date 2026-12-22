@@ -102,11 +102,18 @@ _Avoid_: todo list, backlog
 One item on the task board, owned by at most one worker.
 
 **Code graph**:
-A map of the workspace's code that sessions keep as they work: named nodes, what each is, where it is, and what it links to.
+A map of the workspace's code: its symbols, read from the code itself, and the nodes sessions add as they work.
 _Avoid_: knowledge base, index, memory
 
+**Symbol**:
+One definition in the code, such as a function, method or type, or a whole file, with what it calls and what uses it.
+
 **Node**:
-One named part of the code in the code graph, such as a feature, module, flow or API.
+One named part of the code in the code graph, such as a feature, module, flow or API, that a session wrote.
+
+**Group**:
+Symbols and nodes that use each other more than they use the rest of the code.
+_Avoid_: community, cluster
 
 **Knowledge**:
 One thing known about a node: what it does, why, or what to watch for when changing it.

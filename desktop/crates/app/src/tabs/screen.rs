@@ -2,6 +2,7 @@
 //! in the state a person leaves it after typing, a save that was refused or a right-click.
 
 use super::TabBody;
+use super::graph_view::Graph;
 use super::model::Tab;
 use crate::backend::{self, Env};
 use crate::shell::{Route, Shell};
@@ -19,7 +20,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         "tabs-file-rs-edited" => Tab::file(ws, "src/lib.rs"),
         "tabs-conflict" => Tab::file(ws, "tsconfig.json"),
         "tabs-graph" | "tabs-graph-node" | "tabs-graph-stale" | "tabs-graph-many" | "tabs-graph-search"
-        | "tabs-graph-long" => Tab::graph(ws),
+        | "tabs-graph-symbol" | "tabs-graph-long" => Tab::graph(ws),
         _ => Tab::file(ws, "web/cart.ts"),
     };
     let tabs = shell.read(cx).tabs();
@@ -125,38 +126,41 @@ fn act(name: &str, step: u32, env: &Env, cwd: &str, body: &Entity<TabBody>, wind
         }
         (
             "tabs-graph" | "tabs-graph-node" | "tabs-graph-stale" | "tabs-graph-many" | "tabs-graph-search"
-            | "tabs-graph-long",
+            | "tabs-graph-symbol" | "tabs-graph-long",
             _,
             _,
             Some(graph),
         ) => {
-            let nodes = cx.foreground_executor().block_on(backend::graph(env, CODE_WORKSPACE));
-            // As the list reads them: the first is a plain node, the third "checkout", stale and linked to a node that is gone.
-            let pick = match name {
-                "tabs-graph-node" => 0,
-                "tabs-graph-stale" => 2,
-                _ => usize::MAX,
-            };
-            let mut picked = nodes.as_ref().ok().and_then(|n| n.get(pick).map(|n| n.name.clone()));
+            let read = cx.foreground_executor().block_on(backend::graph(env, CODE_WORKSPACE));
+            // The first is a plain node, the third "checkout", stale and linked to a node that is gone.
+            let nodes: Vec<String> = read
+                .iter()
+                .flat_map(|(n, _)| n.iter().map(|n| n.name.clone()))
+                .collect();
             // The graph with sixty-seven nodes: a search narrows the list, and the long one is picked from what is left.
             let query = match name {
-                "tabs-graph-search" => "sku",
+                "tabs-graph-search" => "cart",
                 "tabs-graph-long" => "breakdown",
                 _ => "",
             };
-            if name == "tabs-graph-long" {
-                picked = nodes
-                    .as_ref()
-                    .ok()
-                    .and_then(|n| n.iter().find(|n| n.name.contains(query)).map(|n| n.name.clone()));
+            let picked = match name {
+                "tabs-graph-node" => nodes.first().cloned(),
+                "tabs-graph-stale" => nodes.get(2).cloned(),
+                "tabs-graph-long" => nodes.iter().find(|n| n.contains(query)).cloned(),
+                "tabs-graph-symbol" => Some("Cart".to_owned()),
+                _ => None,
+            };
+            if step == 0 {
+                graph.update(cx, |g, cx| {
+                    g.set_graph(read.map(Graph::new), cx);
+                    if !query.is_empty() {
+                        g.search(query, window, cx);
+                    }
+                });
+                // The search box tells of its words once this step is over, and that lets go of what was picked.
+                return false;
             }
-            graph.update(cx, |g, cx| {
-                g.set_nodes(nodes, cx);
-                if !query.is_empty() {
-                    g.search(query, window, cx);
-                }
-                g.select(picked.as_deref(), cx);
-            });
+            graph.update(cx, |g, cx| g.select(picked.as_deref(), cx));
             // The page's list item took the click, and the focus with it.
             if name == "tabs-graph-long" {
                 window.blur(cx);

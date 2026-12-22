@@ -13,5 +13,6 @@ pub mod graph;
 pub mod job;
 mod js;
 pub mod lsp;
+pub mod symbols;
 #[cfg(test)]
 mod testing;

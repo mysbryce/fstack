@@ -21,7 +21,7 @@
 //! | `GET /commands`, `POST /files`          | `commands`, `attach`                                             |
 //! | `GET /changes`, `/diff`, `POST /baseline` | `changes`, `diff`, `reset_baseline`                            |
 //! | `GET /tree`, `/file`, `PUT /file`       | `tree`, `file`, `save_file`                                      |
-//! | `POST /complete`, `GET /graph`, `/raw`  | `complete`, `graph`, `raw`                                       |
+//! | `POST /complete`, `GET /graph`, `/raw`  | `complete`, `graph`, `symbols`, `raw`                            |
 //! | `/git`, `/git/show`                     | `git`, `git_show`, `git_op`                                      |
 //! | `POST /review`                          | `review`                                                         |
 //! | `/skills`                               | `skills`, `install_skill`                                        |
@@ -71,6 +71,7 @@ use fstack_core::{
 };
 use fstack_folder::files::{Image, Listing, WriteError};
 use fstack_folder::git::Shown;
+use fstack_folder::symbols::CodeMap;
 use routing::wake_retry;
 use serde_json::Value;
 use state::{Shared, Ws, blank, now_ms};
@@ -374,6 +375,15 @@ impl Runtime {
             .on(async move { tokio::task::spawn_blocking(move || fstack_folder::graph::load_graph(&cwd, false)).await })
             .await;
         read.map_err(ApiError::server)?.map_err(ApiError::server)
+    }
+
+    /// The symbols of the workspace's code, read from its files.
+    pub async fn symbols(&self, id: &str) -> Reply<CodeMap> {
+        let (_, cwd) = self.cwd(id)?;
+        let read = self
+            .on(async move { tokio::task::spawn_blocking(move || fstack_folder::symbols::read(&cwd)).await })
+            .await;
+        read.map_err(ApiError::server)
     }
 
     /// An image of the folder, for the preview.

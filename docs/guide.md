@@ -269,14 +269,21 @@ Right-click in the editor for the same menu as the file tree. With text selected
 
 ### Code graph
 
-The code graph is a map of the workspace's code that sessions keep as they work, so the next session (or the same one after its context was compacted) finds where a feature lives and what it does without reading the whole folder. Each node is a named part of the code, such as a feature, module, flow or API: what is known about it (one or more pieces of knowledge), the lines it covers (one span per file), and the nodes it links to. A node is a file in `.fstack/graph/<name>.json` in the workspace folder, so it goes into git with the code.
+The code graph is a map of the workspace's code, so a session (or the same one after its context was compacted) finds where a feature lives, what it does and what a change to it touches without reading the whole folder. It has two layers:
 
-Sessions read and write it with the `fgraph` command, which fstack puts first on each session's PATH:
+- **Symbols** come from the code itself: every function, method, type and file, with its signature, the comment above it, what it calls, which types it uses and every place that uses it. fstack parses the files each time it is asked, on this machine, so there is nothing to build, nothing is saved and nothing goes stale. It reads Rust, TypeScript and JavaScript (with JSX), Python, Go, Java, C, C++, C#, PHP, Ruby, Lua and Luau, in the files git knows (or all of them outside git), and skips files over 1 MB and minified ones.
+- **Nodes** are what sessions add: a named part of the code, such as a feature, module, flow or API, with what is known about it (one or more pieces of knowledge), the lines it covers (one span per file), and the nodes it links to. A node is a file in `.fstack/graph/<name>.json` in the workspace folder, so it goes into git with the code.
+
+A call is matched with its definition by what the code says: the type before the name, the type a variable, field or return value is given, and the imports. When that leaves more than one candidate, fstack links none, and says how many calls to that name it could not place.
+
+Sessions read and write the graph with the `fgraph` command, which fstack puts first on each session's PATH:
 
 ```
-fgraph find cart discount          nodes that match the words, best first
-fgraph show cart-total             one node: where, what it is, links to and from
-fgraph file src/cart.ts 12         nodes that cover that file, or that line of it
+fgraph find cart discount          nodes and symbols that match the words, best first
+fgraph show Cart.total             one symbol: signature, what it calls and uses, and what uses it, with lines
+fgraph show src/cart.ts:12         the same for the symbol at that line
+fgraph show cart-total             one node: where, what it is, its symbols, links to and from
+fgraph file src/cart.ts            a file's nodes and symbols in order; with a line, those at that line
 fgraph add cart-total --file src/cart.ts --lines 5-20 --know "Sums the cart" --link discount
 fgraph rm cart-total --know 2      drop a piece of knowledge, a --file or a --link; no flags drops the node
 fgraph check                       which nodes' lines are gone
@@ -286,7 +293,9 @@ The preambles tell every session to look in the graph before reading files, and,
 
 Each span keeps the text of its first and last line. When lines move, after every turn and every save in the editor, fstack finds them again by that text and saves the new line numbers. A span whose first line or file is gone is stale: `fgraph` and the graph tab mark it in amber until a session points it at the right lines or removes it.
 
-The network button in the Files tab opens the graph in a tab: drag to move, scroll to zoom, click a node for its knowledge, lines and links, and click a span to open the file at that line. The search box keeps nodes whose name, files or knowledge hold every word.
+The network button in the Files tab opens the graph in a tab. Code that uses itself more than it uses the rest is a group, drawn as a circle with the name of the file or folder most of it is in; lines between circles say which groups use each other, and closer up each link is a line. A dot is a function, a type, a file (told apart by color) or a node, larger the more links it has. Tests are left out of the picture, and so are the symbols with the fewest links past 2,500; search finds both.
+
+Drag to move, scroll to zoom, point at a dot for its name, and click it for its details: the signature, where it is (click to open the file at that line), what sessions know of it, what uses it, what it calls, and the tests that use it, each a click away. The search box lists the nodes and symbols that hold every word in their name, file, signature or knowledge. With nothing picked, the side lists the nodes and the groups: click a group to go to it.
 
 ### Alerts
 

@@ -248,10 +248,10 @@ Messages start with [from NAME]; [from user] is the person running the workspace
 A [shared context] block, when you get one, is the agreed state of the work. Only the orchestrator changes it: if something in it is wrong or missing, tell the orchestrator."#;
 
 const GRAPH: &str = r#"
-Code graph. The folder keeps a map of its code in .fstack/graph: named nodes, each with what it is and does, the file lines it covers and links to related nodes. Look there before you search the tree:
-- fgraph find WORDS lists the nodes that match with their files and lines. fgraph show NODE gives one node whole. fgraph file PATH lists the nodes in a file."#;
+Code graph. fgraph knows every function and type in the folder, with what calls what, read from the code itself. On top of that sessions keep named nodes in .fstack/graph: what a part of the code is and does, the file lines it covers and links to related nodes. Look there before you search or read the tree:
+- fgraph find WORDS lists the nodes and symbols that match with their files and lines. fgraph show NAME gives one whole: a node, or a symbol with its signature, what it calls and every place that uses it; give PATH:LINE when a name is taken twice. fgraph file PATH outlines a file."#;
 
-const GRAPH_EDIT: &str = r#"- When you write or change code, keep the graph true, so the next session finds its way without reading everything: fgraph add NODE --file PATH --lines FROM-TO --know "what it is, what it does, what to know before changing it" --link OTHER. Repeat a flag to give more. add merges into the node, and a span replaces the node's span in that file. Make one node per part someone would look for: a feature, a module, a flow, an API.
+const GRAPH_EDIT: &str = r#"- When you write or change code, keep the graph true, so the next session finds its way without reading everything: fgraph add NODE --file PATH --lines FROM-TO --know "what it is, what it does, what to know before changing it" --link OTHER. Repeat a flag to give more. add merges into the node, and a span replaces the node's span in that file. Make one node per part someone would look for: a feature, a module, a flow, an API. A single function needs none: say in a node what its code does not.
 - fgraph rm NODE --know N, --file PATH or --link OTHER takes off what no longer holds; fgraph rm NODE removes the node.
 - Before you end a turn that changed files, run fgraph check and fix each node it lists."#;
 

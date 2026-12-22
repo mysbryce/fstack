@@ -98,6 +98,52 @@ pub fn make_folder(dir: &str, name: &str) -> Result<String, MakeError> {
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Files under `dir`, relative to it: git's list where there is one, so ignored files stay out.
+pub fn list_files(dir: &Path) -> Vec<String> {
+    let mut git = std::process::Command::new("git");
+    git.args(["ls-files", "-co", "--exclude-standard", "-z"])
+        .current_dir(dir)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000); // CREATE_NO_WINDOW
+    if let Ok(out) = git
+        .output()
+        .map_err(drop)
+        .and_then(|o| o.status.success().then_some(o).ok_or(()))
+    {
+        return String::from_utf8_lossy(&out.stdout)
+            .split('\0')
+            .filter(|f| !f.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
+    // No git here, or no repository: walk the folder instead.
+    fn walk(dir: &Path, rel: &str, files: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir.join(rel)) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            if files.len() >= 100_000 {
+                return;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name == ".git" || name == "node_modules" {
+                continue;
+            }
+            let r = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => walk(dir, &r, files),
+                Ok(t) if t.is_file() => files.push(r),
+                _ => {}
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(dir, "", &mut files);
+    files
+}
+
 /// The type an image file is served as; only these, so the page never loads a script from the folder.
 fn image_type(file: &Path) -> Option<&'static str> {
     let ext = file.extension()?.to_str()?.to_lowercase();
