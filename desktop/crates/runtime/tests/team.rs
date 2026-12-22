@@ -509,7 +509,7 @@ fn forty_workers() -> serde_json::Value {
         { "for": "claude", "match": ["[from user]\nbuild it"], "reply": format!("Starting 40 workers.\n{dispatches}") },
         { "for": "claude", "match": ["[from user]\ngo on"], "reply": "Carrying on." },
         { "for": "claude", "match": ["[from w00]"], "reply": "All 40 are done." },
-        { "for": "codex", "match": ["[from orchestrator]"], "reply": REPORT, "delay_ms": 4000 },
+        { "for": "codex", "match": ["[from orchestrator]"], "reply": REPORT, "delay_ms": 10000 },
     ])
 }
 
