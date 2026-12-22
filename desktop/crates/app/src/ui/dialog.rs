@@ -24,6 +24,8 @@ pub struct Dialog {
     max_w: f32,
     /// `max-h-[90dvh] overflow-y-auto`: the box never grows past this share of the window, and scrolls past it.
     max_h: Option<f32>,
+    /// How much taller the box is than the page's, whose line heights keep their fractions.
+    over: f32,
     /// The `X` in the corner: `showCloseButton`.
     close_button: bool,
     on_close: Close,
@@ -37,6 +39,7 @@ impl Dialog {
             id: id.into(),
             max_w: 24.,
             max_h: None,
+            over: 0.,
             close_button: true,
             on_close: Rc::new(on_close),
             children: Vec::new(),
@@ -51,6 +54,12 @@ impl Dialog {
 
     pub fn max_h(mut self, share: f32) -> Self {
         self.max_h = Some(share);
+        self
+    }
+
+    /// The page's box is `px` shorter: it is centred, and its text drawn, by the height it has there.
+    pub fn over(mut self, px: f32) -> Self {
+        self.over = px;
         self
     }
 
@@ -80,7 +89,11 @@ impl RenderOnce for Dialog {
         // The browser puts a box centred at a half pixel on the pixel below, GPUI on the one above: place the box from
         // its measured height, one frame late.
         let measured = window.use_keyed_state(SharedString::from(format!("{}-height", self.id)), cx, |_, _| 0f32);
-        let box_height = *measured.read(cx);
+        let mut box_height = *measured.read(cx);
+        // A box at its limit has the limit's height, whatever its lines add up to.
+        if box_height > 0. && self.max_h.is_none_or(|share| box_height < (height * share).floor()) {
+            box_height -= self.over;
+        }
         // Radix puts focus inside a dialog when it opens, so its keys (Escape) reach it. A first field that asked for focus
         // has had it by then (its request was made when the form was built), and keeps it.
         let focus = window.use_keyed_state(SharedString::from(format!("{}-focus", self.id)), cx, |_, cx| {

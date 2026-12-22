@@ -336,16 +336,21 @@ fn heading_px(e: f32, depth: u8) -> f32 {
 /// Margins in whole pixels that keep the running total of the fractional ones: 11.25px four times is 11, 12, 11, 11.
 #[derive(Default)]
 pub(crate) struct Spread {
-    exact: f32,
-    given: f32,
+    /// What the fractions add up to past what was given out. Totals would lose their fractions down a long list.
+    rest: f32,
 }
 
 impl Spread {
     pub(crate) fn next(&mut self, margin: f32) -> f32 {
-        self.exact += margin;
-        let whole = (self.exact + 0.5).floor() - self.given;
-        self.given += whole;
+        self.rest += margin;
+        let whole = (self.rest + 0.5).floor();
+        self.rest -= whole;
         whole
+    }
+
+    /// How far what it gave out is past the fractions' own total: half a pixel at most, either way.
+    pub(crate) fn over(&self) -> f32 {
+        -self.rest
     }
 }
 
@@ -760,6 +765,22 @@ mod tests {
         let mut s = Spread::default();
         let total: f32 = (0..26).map(|_| s.next(4.5)).sum();
         assert_eq!(total, 117.);
+    }
+
+    #[test]
+    fn whole_pixel_heights_stay_within_a_pixel_of_the_page_down_a_long_list() {
+        // A diff line, a history row's second line and a branch's subject.
+        for height in [11f32 * 1.625, 11. * 4. / 3., 11. * 20. / 14.] {
+            let (mut s, mut given) = (Spread::default(), 0f64);
+            for n in 1..=5000 {
+                let whole = s.next(height);
+                assert_eq!(whole.fract(), 0.);
+                given += f64::from(whole);
+                let off = given - f64::from(n) * f64::from(height);
+                assert!(off.abs() < 1., "{height}px is {off}px off after {n}");
+                assert!((f64::from(s.over()) - off).abs() < 0.1);
+            }
+        }
     }
 
     #[test]
