@@ -18,6 +18,8 @@ const MAX_LINES: usize = 2000;
 const MAX_CHARS: usize = 50_000;
 const MAX_FILE: u64 = 2_000_000;
 const MAX_IMAGE: u64 = 5_000_000;
+/// How long a command's last output may take to arrive once it has ended.
+const LAST_OUTPUT: std::time::Duration = std::time::Duration::from_secs(3);
 /// `CREATE_NO_WINDOW`: a child of the app opens no console.
 #[cfg(windows)]
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -820,23 +822,34 @@ async fn run_shell(cwd: &Path, command: &str, seconds: Option<f64>) -> String {
     let out = Arc::new(Mutex::new(Vec::new()));
     let (stdout, stderr) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
     let mut timed_out = false;
-    let wait = async {
-        let limit = async {
-            match seconds {
-                Some(s) => tokio::time::sleep(std::time::Duration::from_secs_f64(s)).await,
-                None => std::future::pending().await,
+    let status = {
+        let mut wait = std::pin::pin!(async {
+            let limit = async {
+                match seconds {
+                    Some(s) => tokio::time::sleep(std::time::Duration::from_secs_f64(s)).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                status = child.wait() => status,
+                () = limit => {
+                    timed_out = true;
+                    kill_tree(&mut child);
+                    child.wait().await
+                }
             }
-        };
+        });
+        let mut drained =
+            std::pin::pin!(async { tokio::join!(drain(stdout, out.clone()), drain(stderr, out.clone())) });
         tokio::select! {
-            status = child.wait() => status,
-            () = limit => {
-                timed_out = true;
-                kill_tree(&mut child);
-                child.wait().await
+            _ = &mut drained => wait.await,
+            status = &mut wait => {
+                // A process the command left running (a dev server) holds the pipes open: the tool does not wait for that one.
+                let _ = tokio::time::timeout(LAST_OUTPUT, drained).await;
+                status
             }
         }
     };
-    let (status, ..) = tokio::join!(wait, drain(stdout, out.clone()), drain(stderr, out.clone()));
     let code = status.ok().and_then(|s| s.code()).unwrap_or(0);
     let text = String::from_utf8_lossy(&out.lock().unwrap()).into_owned();
     let text = if cfg!(windows) { from_clixml(&text) } else { text };
@@ -1167,6 +1180,27 @@ mod tests {
             calls.len(),
             wrong.join("\n")
         );
+    }
+
+    #[test]
+    fn a_process_a_command_leaves_running_does_not_hold_the_tool() {
+        let dir = tmp();
+        let t = toolbox(dir.path(), Permission::Full);
+        let leave = if cfg!(windows) {
+            "Start-Process -NoNewWindow ping '-n 30 127.0.0.1'; 'started'"
+        } else {
+            "sleep 30 & echo started"
+        };
+        let start = std::time::Instant::now();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let out = rt.block_on(text(&t, "shell", json!({ "command": leave })));
+        // Its drop would wait for the read that process still holds up.
+        rt.shutdown_background();
+        assert!(out.contains("started"), "{out}");
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
     }
 
     #[test]
