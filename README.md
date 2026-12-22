@@ -13,9 +13,12 @@ It is written in Rust (GPUI), with no webview, and opens no port. [docs/guide.md
 
 Needs at least one of the three CLIs installed and logged in, or an OpenAI-compatible provider. The video and audio skills also need [uv](https://github.com/astral-sh/uv).
 
-1. Download `fstack-windows-x64.zip` from the newest release on the [releases page](https://github.com/mysbryce/fstack/releases) that has it. Its `.sha256` file is beside it; `Get-FileHash fstack-windows-x64.zip -Algorithm SHA256` gives the hash to compare.
-2. Unzip it into a folder you can write to, since an update replaces the files there. The zip holds `fstack.exe` and `fgraph.exe`: keep them together, because `fgraph.exe` is the code graph command that sessions run.
-3. Run `fstack.exe`. It is not code-signed, so Windows may show "Windows protected your PC" the first time: More info, then Run anyway.
+Take one of the two from the newest release on the [releases page](https://github.com/mysbryce/fstack/releases). They hold the same program and update themselves the same way.
+
+- **Installer**: `fstack-setup-x64.exe`. It installs for your user only, without administrator rights, into `%LOCALAPPDATA%\Programs\fstack` unless you pick another folder, and adds fstack to the Start menu. Uninstall it from Windows' list of apps; your workspaces and settings stay in the data folder.
+- **Portable**: `fstack-windows-x64.zip`. Unzip it into a folder you can write to, since an update replaces the files there, and run `fstack.exe`. Keep `fgraph.exe` beside it: it is the code graph command that sessions run. The `.sha256` file has the zip's hash, to compare with `Get-FileHash fstack-windows-x64.zip -Algorithm SHA256`.
+
+Neither is code-signed, so Windows may show "Windows protected your PC" the first time: More info, then Run anyway.
 
 ## Build from source
 
@@ -29,7 +32,7 @@ cargo build --release -p fstack-app -p fstack-folder --bin fstack --bin fgraph
 
 `fstack.exe` and `fgraph.exe` are in `desktop/target/release`. Build those two packages, not the whole workspace: the snapshot tool in it turns on a test feature that must not reach a release.
 
-`powershell -File desktop/tools/release.ps1` builds the same two files and zips them as `fstack-windows-x64.zip` with its `.sha256`, as a release carries them (see Cutting a release in the guide).
+`powershell -File desktop/tools/release.ps1` builds the same two files and packs them as a release carries them: the zip with its `.sha256`, and the installer (see Cutting a release in the guide).
 
 ## Data folder
 
