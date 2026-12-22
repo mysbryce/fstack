@@ -7,8 +7,8 @@
 //! block's text, so that it outlives the frame it was made in: a row that is built again is the same row.
 // shortcut: a selection reaches the text of blocks that were painted last frame (the rows in view and the overdraw); what
 // the reader scrolled past quickly is left out of the copy. Keep the rows' text beside the list when that is not enough.
-// shortcut: no autoscroll while dragging past the edge, no select-all, and the notices, tool lines and report values are
-// not selectable; a double click takes a run of letters and digits, so a Thai phrase is one word. Add what a reader asks for.
+// shortcut: no autoscroll while dragging past the edge, no select-all, and the numbers under a notice, tool lines and
+// report values are not selectable; a double click takes a run of letters and digits, so a Thai phrase is one word. Add what a reader asks for.
 
 use crate::theme::Tokens;
 use crate::ui::{Lines, LinesLayout};
@@ -486,6 +486,7 @@ impl Element for Scope {
 pub struct Selectable {
     text: SharedString,
     tint: Hsla,
+    seed: u64,
 }
 
 impl Selectable {
@@ -493,7 +494,14 @@ impl Selectable {
         Selectable {
             text: text.into(),
             tint: tint(tk),
+            seed: 0,
         }
+    }
+
+    /// The tie-break of `Lines::dither`, for a run of equal blocks.
+    pub fn dither(mut self, seed: u64) -> Self {
+        self.seed = seed;
+        self
     }
 }
 
@@ -551,7 +559,7 @@ impl Element for Selectable {
             .and_then(Claim::range)
             .map(|(a, b)| (boundary(&self.text, a), boundary(&self.text, b)))
             .filter(|(a, b)| a < b);
-        let mut lines = Lines::new(self.text.clone());
+        let mut lines = Lines::new(self.text.clone()).dither(self.seed);
         if let Some((a, b)) = marked {
             lines = lines.marked(a..b, self.tint);
         }
