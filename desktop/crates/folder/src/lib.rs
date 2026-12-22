@@ -10,6 +10,7 @@ pub mod git;
 #[cfg(test)]
 mod golden;
 pub mod graph;
+pub mod job;
 mod js;
 pub mod lsp;
 #[cfg(test)]

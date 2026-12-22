@@ -1,6 +1,7 @@
 //! Running git: no shell, no console window, no prompts or pagers, and a limit on what it may print and how long it
 //! may take.
 
+use crate::job::Job;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Stdio;
@@ -18,6 +19,8 @@ const BASE: [&str; 6] = [
     "diff.external=",
 ];
 const MAX: usize = 8_000_000;
+/// How long git's last words are waited for once it has ended.
+const LAST_OUTPUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Default)]
 pub struct Run {
@@ -98,6 +101,11 @@ pub async fn git_with(cwd: &Path, args: &[&str], max: usize, timeout: Option<Dur
             };
         }
     };
+    // Only a command that may be stopped: hooks and helpers of one that ends by itself are left alone.
+    let job = timeout.map(|_| Job::new());
+    if let Some(job) = &job {
+        job.add(&child);
+    }
     let (mut stdout, stderr) = (child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
     let said = tokio::spawn(read_all(stderr));
     let mut out = Vec::new();
@@ -115,12 +123,17 @@ pub async fn git_with(cwd: &Path, args: &[&str], max: usize, timeout: Option<Dur
     let timed_out = done.is_none();
     if timed_out {
         // With its hooks and helpers, which would otherwise go on and hold its output open.
-        if let Some(pid) = child.id() {
+        if !job.is_some_and(|job| job.kill())
+            && let Some(pid) = child.id()
+        {
             kill(pid).await;
         }
         let _ = child.kill().await;
     }
-    let mut err = String::from_utf8_lossy(&said.await.unwrap_or_default()).into_owned();
+    // What git wrote is there to read by now: only a process it left running can still hold the pipe open.
+    let said = tokio::time::timeout(LAST_OUTPUT, said).await;
+    let said = said.ok().and_then(Result::ok).unwrap_or_default();
+    let mut err = String::from_utf8_lossy(&said).into_owned();
     let (cut, status) = done.unwrap_or((false, Ok(Default::default())));
     if cut {
         // A character the cut splits is dropped, as the limit is in bytes.
@@ -217,20 +230,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_cut_keeps_whole_characters_and_a_timeout_stops_git() {
+    async fn a_cut_keeps_whole_characters_and_a_failure_says_why() {
         let dir = tempfile::tempdir().unwrap();
         // 3 bytes a letter: a cut at 4 bytes lands inside the second.
         let r = git_with(dir.path(), &["-c", "user.name=ภาษาไทย", "config", "user.name"], 4, None).await;
         assert!(r.cut && r.code == 0 && r.out == "ภ");
         let r = git(dir.path(), &["no-such-command"]).await;
         assert!(r.code != 0 && !r.err.is_empty() && !r.missing);
-        let hang = ["-c", "alias.hang=!sleep 30", "hang"];
+    }
+
+    #[test]
+    fn a_timeout_stops_git_and_what_it_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let hang = ["-c", "alias.hang=!sleep 60", "hang"];
         let from = std::time::Instant::now();
-        let r = git_with(dir.path(), &hang, MAX, Some(Duration::from_millis(300))).await;
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let r = rt.block_on(git_with(dir.path(), &hang, MAX, Some(Duration::from_millis(300))));
         assert!(r.code != 0 && r.err.contains("took longer than 0 s"));
-        assert!(
-            from.elapsed() < Duration::from_secs(20),
-            "what git started is stopped too"
-        );
+        // Waits for the read of git's output, which goes on for as long as a process holds it.
+        drop(rt);
+        assert!(from.elapsed() < Duration::from_secs(30), "`sleep` is still running");
     }
 }

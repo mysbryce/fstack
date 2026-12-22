@@ -561,7 +561,7 @@ impl Runtime {
         self.on(async move { health::check_health(&shared, now).await }).await;
     }
 
-    /// Saves every workspace, stops every CLI with its processes, and ends the language servers. A session that was
+    /// Saves every workspace, stops every CLI with its processes, those it left running too, and ends the language servers. A session that was
     /// running starts again as idle, with a note, when the runtime next starts.
     /// A call another thread still waits on is cut off: a quitting app does not wait for it.
     pub fn shutdown(&self) {
@@ -591,6 +591,7 @@ impl Runtime {
             }
             fstack_folder::lsp::stop_servers().await;
         });
+        self.shared.job.kill_windowless();
         tokio.shutdown_timeout(Duration::from_secs(3));
     }
 }

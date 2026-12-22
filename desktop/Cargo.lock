@@ -2074,6 +2074,7 @@ dependencies = [
  "tokio",
  "url",
  "which",
+ "windows 0.62.2",
 ]
 
 [[package]]

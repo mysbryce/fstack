@@ -111,6 +111,8 @@ For a worker, the orchestrator is told too, once per turn, with the worker's las
 
 A model that thinks for minutes without streaming can look stuck; only `codex` does that today.
 
+What a CLI starts and leaves running, such as a dev server, goes on after its turn. Stopping the turn while it runs ends its whole process tree. When fstack closes, it also ends everything the CLIs left running that shows no window; a browser or an editor that an agent opened stays.
+
 ### Shared context
 
 The shared context is one note every session works from: the goal, decisions, who owns what. You edit it from the panel under the team list. The orchestrator replaces it by writing `<shared>...</shared>` in a reply.

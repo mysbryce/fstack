@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Lab, block_on, notes, said};
+use common::{Lab, alive, block_on, notes, said};
 use fstack_core::{LogKind, Outcome, SessionStatus, TaskStatus};
 use serde_json::json;
 
@@ -406,13 +406,6 @@ fn a_cli_installed_as_a_cmd_shim_is_found_and_run() {
         common::show(&s)
     );
     lab.stop();
-}
-
-fn alive(pid: u32) -> bool {
-    use sysinfo::{ProcessesToUpdate, System};
-    let mut system = System::new();
-    system.refresh_processes(ProcessesToUpdate::Some(&[sysinfo::Pid::from_u32(pid)]));
-    system.process(sysinfo::Pid::from_u32(pid)).is_some()
 }
 
 #[test]

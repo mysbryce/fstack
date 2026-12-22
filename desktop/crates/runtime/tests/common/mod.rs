@@ -191,3 +191,10 @@ pub fn notes<'a>(s: &'a WorkspaceState, key: &str) -> Vec<&'a LogEntry> {
 pub fn path_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
+
+pub fn alive(pid: u32) -> bool {
+    use sysinfo::{ProcessesToUpdate, System};
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::Some(&[sysinfo::Pid::from_u32(pid)]));
+    system.process(sysinfo::Pid::from_u32(pid)).is_some()
+}
