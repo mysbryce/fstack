@@ -16,7 +16,8 @@ pub fn breakable(text: &str) -> Cow<'_, str> {
     }
     let mut out = String::with_capacity(text.len() + text.len() / 4);
     let mut last = 0;
-    for at in WordSegmenter::new_auto(Default::default()).segment_str(text) {
+    // By dictionary, as browsers do: the LSTM model of `new_auto` cuts common words in two.
+    for at in WordSegmenter::new_dictionary(Default::default()).segment_str(text) {
         let inside_thai =
             text[..at].chars().next_back().is_some_and(is_thai) && text[at..].chars().next().is_some_and(is_thai);
         if inside_thai {
@@ -40,6 +41,13 @@ mod tests {
             breakable("Sample docs ภาษาไทย (ok)"),
             "Sample docs ภาษา\u{200B}ไทย (ok)"
         );
+    }
+
+    #[test]
+    fn keeps_the_words_a_browser_keeps_whole() {
+        for word in ["รายการ", "ยกเลิก", "ทั่วไป", "ทำงาน"] {
+            assert_eq!(breakable(word), word);
+        }
     }
 
     #[test]
