@@ -34,10 +34,14 @@ NODE = ROOT / "node_modules"
 OUT = ROOT / "desktop" / "crates" / "app" / "fonts"
 
 WEIGHTS = {400: "Regular", 500: "Medium", 600: "SemiBold"}  # the weights the page uses
-# Font sizes in px the page sets text in (Tailwind text-xs to text-xl and the arbitrary sizes, to the nearest px).
+# Font sizes in px the page sets text in: Tailwind text-xs to text-2xl and the arbitrary sizes at the default 16px root (to
+# the nearest px), then the fractions the same sizes come to at the other text sizes' roots of 14, 18 and 20px.
 SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24]
-# The sizes of `tracking-tight` text (text-[0.9375rem], text-lg, text-2xl), in SemiBold.
-TIGHT_SIZES = [15, 18, 24]
+SIZES += [9.625, 10.5, 11.2, 12.25, 13.125, 15.75, 21]  # 14px
+SIZES += [12.375, 13.5, 14.4, 16.875, 20.25, 27]  # 18px
+SIZES += [13.75, 17.5, 18.75, 22.5, 30]  # 20px
+# The sizes of `tracking-tight` text (text-[0.9375rem], text-lg, text-2xl) at each root, in SemiBold.
+TIGHT_SIZES = [15, 18, 24, 13.125, 15.75, 21, 16.875, 20.25, 27, 18.75, 22.5, 30]
 TIGHT = "fstack Sans Tight"
 TRACKING = 0.025
 

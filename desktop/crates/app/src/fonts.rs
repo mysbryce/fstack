@@ -17,7 +17,12 @@ macro_rules! faces {
         )*];
     };
 }
-faces!(10, 11, 12, 13, 14, 15, 16, 18, 20, 24);
+faces!(
+    10, 11, 12, 13, 14, 15, 16, 18, 20, 24, // the default text size
+    9.625, 10.5, 11.2, 12.25, 13.125, 15.75, 21, // a 14px root
+    12.375, 13.5, 14.4, 16.875, 20.25, 27, // 18px
+    13.75, 17.5, 18.75, 22.5, 30 // 20px
+);
 
 /// The one family of the mono faces.
 pub const MONO: &str = "fstack Mono";
@@ -35,7 +40,7 @@ macro_rules! tight {
         const TIGHT: &[&[u8]] = &[$(include_bytes!(concat!("../fonts/fstack-sans-tight-", $size, "-SemiBold.ttf"))),*];
     };
 }
-tight!(15, 18, 24);
+tight!(15, 18, 24, 13.125, 15.75, 21, 16.875, 20.25, 27, 18.75, 22.5, 30);
 
 pub fn register(cx: &mut App) {
     let faces = SANS
@@ -83,7 +88,6 @@ pub fn metrics(size: f32, mono: bool) -> [(f32, f32); 2] {
 }
 
 /// The family for tight text of `size` px: SemiBold only.
-// shortcut: the tight faces are cut for 15, 18 and 24 px; at another text size the nearest one is a little off.
 pub fn tight(size: f32) -> SharedString {
     format!("fstack Sans Tight {}", nearest(TIGHT_SIZES, size)).into()
 }
@@ -102,8 +106,9 @@ mod tests {
         assert_eq!(sans(12.), "fstack Sans 12");
         assert_eq!(sans(12.9), "fstack Sans 13");
         assert_eq!(sans(16.2), "fstack Sans 16");
-        assert_eq!(sans(40.), "fstack Sans 24");
-        assert_eq!(tight(17.), "fstack Sans Tight 18");
+        assert_eq!(sans(0.875 * 18.), "fstack Sans 15.75");
+        assert_eq!(sans(40.), "fstack Sans 30");
+        assert_eq!(tight(17.), "fstack Sans Tight 16.875");
     }
 
     #[test]
