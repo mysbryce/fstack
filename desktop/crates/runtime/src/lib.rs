@@ -580,7 +580,7 @@ impl Runtime {
         let tokio = self.tokio.take().expect("the runtime runs until it is shut down");
         tokio.block_on(async {
             for pid in pids {
-                spawn::kill(pid).await;
+                fstack_folder::exec::kill(pid).await;
             }
             fstack_folder::lsp::stop_servers().await;
         });

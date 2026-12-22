@@ -130,8 +130,12 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn typescripts_server_completes_the_text_being_edited_in_the_project() {
-        if fstack_folder::lsp::SERVERS[0].command().is_none() {
-            eprintln!("skipped: no TypeScript 7 (`tsc --lsp`) in a node_modules above this program");
+        let installed = fstack_folder::lsp::SERVERS[0]
+            .command()
+            .and_then(|c| std::process::Command::new(&c[0]).arg("--version").output().ok())
+            .is_some_and(|o| o.stdout.starts_with(b"Version 7"));
+        if !installed {
+            eprintln!("skipped: no TypeScript 7 on the PATH (npm install -g typescript)");
             return;
         }
         let _running = SERVERS.read().await;

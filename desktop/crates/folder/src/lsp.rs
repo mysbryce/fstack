@@ -2,7 +2,7 @@
 //! warm between requests and stopped after ten idle minutes.
 
 use crate::collate::compare;
-use crate::exec::command;
+use crate::exec::{command, kill};
 use crate::files::{real, within};
 use fstack_core::{Suggestion, Suggestions};
 use regex::Regex;
@@ -17,28 +17,21 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::ChildStdin;
 use tokio::sync::{Notify, oneshot, watch};
 
-/// How to start a language server.
-enum Start {
-    /// The native TypeScript compiler, which is a language server too. shortcut: found only in a `node_modules` above
-    /// the program, as the app ships none yet; Phase 10 decides how it carries TypeScript's and pyright's servers.
-    Tsc,
-    /// A program the user installed, found on the PATH, with its arguments.
-    Installed(&'static str, &'static [&'static str]),
-}
+/// A program the user installed, found on the PATH, with its arguments.
+struct Installed(&'static str, &'static [&'static str]);
 
 /// A language server, and the language id LSP gives each file extension it answers for.
 pub struct LanguageServer {
     pub name: &'static str,
-    start: Start,
+    start: Installed,
     pub languages: &'static [(&'static str, &'static str)],
 }
-
-use Start::{Installed, Tsc};
 
 pub static SERVERS: [LanguageServer; 13] = [
     LanguageServer {
         name: "typescript",
-        start: Tsc,
+        // TypeScript 7's compiler is a language server too; an older one has no --lsp and ends at once.
+        start: Installed("tsc", &["--lsp", "--stdio"]),
         languages: &[
             ("ts", "typescript"),
             ("mts", "typescript"),
@@ -124,42 +117,13 @@ pub static SERVERS: [LanguageServer; 13] = [
 impl LanguageServer {
     /// The command line, or None when it is not installed.
     pub fn command(&self) -> Option<Vec<String>> {
-        let args = |program: &Path, rest: &[&str]| {
-            std::iter::once(program.to_string_lossy().into_owned())
+        let Installed(bin, rest) = self.start;
+        let program = which::which(bin).ok()?.to_string_lossy().into_owned();
+        Some(
+            std::iter::once(program)
                 .chain(rest.iter().map(|a| (*a).to_owned()))
-                .collect()
-        };
-        match self.start {
-            Installed(bin, rest) => Some(args(&which::which(bin).ok()?, rest)),
-            Tsc => {
-                let (os, arch) = (std::env::consts::OS, std::env::consts::ARCH);
-                let (os, arch) = (
-                    if os == "windows" {
-                        "win32"
-                    } else if os == "macos" {
-                        "darwin"
-                    } else {
-                        os
-                    },
-                    if arch == "x86_64" {
-                        "x64"
-                    } else if arch == "aarch64" {
-                        "arm64"
-                    } else {
-                        arch
-                    },
-                );
-                let bin = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-                let rel = format!("node_modules/@typescript/typescript-{os}-{arch}/lib/{bin}");
-                let found = std::env::current_exe()
-                    .ok()?
-                    .ancestors()
-                    .skip(1)
-                    .map(|d| d.join(&rel))
-                    .find(|p| p.is_file())?;
-                Some(args(&found, &["--lsp", "--stdio"]))
-            }
-        }
+                .collect(),
+        )
     }
 
     fn language(&self, ext: &str) -> Option<&'static str> {
@@ -369,7 +333,13 @@ impl Connection {
         tokio::spawn(async move {
             tokio::select! {
                 _ = child.wait() => {}
-                _ = waiter.kill.notified() => { let _ = child.kill().await; }
+                _ = waiter.kill.notified() => {
+                    // One installed with npm is a .cmd that starts node: ending the .cmd alone leaves the server running.
+                    if let Some(pid) = child.id() {
+                        kill(pid).await;
+                    }
+                    let _ = child.kill().await;
+                }
             }
             let _ = exited_tx.send(true);
             for (_, p) in waiter.pending.lock().unwrap().drain() {
@@ -694,10 +664,47 @@ mod tests {
         );
     }
 
+    fn has_typescript() -> bool {
+        SERVERS[0]
+            .command()
+            .and_then(|c| std::process::Command::new(&c[0]).arg("--version").output().ok())
+            .is_some_and(|o| o.stdout.starts_with(b"Version 7"))
+    }
+
+    /// A server that npm installed: a .cmd which starts the real program.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn stopping_a_server_stops_what_its_shim_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let (shim, pid) = (dir.path().join("server.cmd"), dir.path().join("pid"));
+        let run = "$PID | Out-File -Encoding ascii pid.tmp; Move-Item pid.tmp pid; Start-Sleep 60";
+        std::fs::write(&shim, format!("@powershell -NoProfile -Command \"{run}\"\r\n")).unwrap();
+        let conn = Connection::start(&[shim.to_string_lossy().into_owned()], dir.path(), || {}).unwrap();
+        for _ in 0..200 {
+            if pid.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let started = std::fs::read_to_string(&pid).expect("the shim started its program");
+        conn.kill.notify_one();
+        conn.exited.clone().wait_for(|e| *e).await.unwrap();
+        let filter = format!("PID eq {}", started.trim());
+        let list = command("tasklist")
+            .args(["/FI", &filter, "/NH"])
+            .output()
+            .await
+            .unwrap();
+        assert!(
+            !String::from_utf8_lossy(&list.stdout).contains("powershell"),
+            "still running"
+        );
+    }
+
     #[tokio::test]
     async fn typescripts_own_server_completes_from_the_editors_unsaved_text() {
-        if SERVERS[0].command().is_none() {
-            eprintln!("skipped: no TypeScript 7 in a node_modules above this program");
+        if !has_typescript() {
+            eprintln!("skipped: no TypeScript 7 on the PATH (npm install -g typescript)");
             return;
         }
         let dir = tempfile::tempdir().unwrap();
@@ -712,8 +719,8 @@ mod tests {
 
     #[tokio::test]
     async fn stopping_one_folders_servers_leaves_the_others_completing() {
-        if SERVERS[0].command().is_none() {
-            eprintln!("skipped: no TypeScript 7 in a node_modules above this program");
+        if !has_typescript() {
+            eprintln!("skipped: no TypeScript 7 on the PATH (npm install -g typescript)");
             return;
         }
         let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

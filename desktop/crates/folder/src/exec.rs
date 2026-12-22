@@ -40,6 +40,28 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
     c
 }
 
+/// Stops a process and everything it started: a CLI's tests and dev servers must not outlive its turn, nor a
+/// language server the npm shim that started it.
+pub async fn kill(pid: u32) {
+    #[cfg(windows)]
+    let (program, args) = (
+        "taskkill",
+        ["/pid".to_string(), pid.to_string(), "/T".into(), "/F".into()],
+    );
+    // shortcut: the CLI itself only, with no tree, since Windows is the first target; use a process group on unix.
+    #[cfg(not(windows))]
+    let (program, args) = ("kill", ["-TERM".to_string(), pid.to_string()]);
+    let run = command(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    if let Err(err) = run.await {
+        eprintln!("{program} failed: {err}");
+    }
+}
+
 pub async fn git(cwd: &Path, args: &[&str]) -> Run {
     git_with(cwd, args, MAX, None).await
 }

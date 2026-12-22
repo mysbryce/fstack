@@ -67,29 +67,8 @@ pub fn command(shared: &Shared, bin: &str, cwd: &Path) -> io::Result<Command> {
     Ok(c)
 }
 
-/// Stops a process and everything it started: a CLI's tests and dev servers must not outlive its turn.
-pub async fn kill(pid: u32) {
-    #[cfg(windows)]
-    let (program, args) = (
-        "taskkill",
-        ["/pid".to_string(), pid.to_string(), "/T".into(), "/F".into()],
-    );
-    // shortcut: the CLI itself only, with no tree, since Windows is the first target; use a process group on unix.
-    #[cfg(not(windows))]
-    let (program, args) = ("kill", ["-TERM".to_string(), pid.to_string()]);
-    let run = fstack_folder::exec::command(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    if let Err(err) = run.await {
-        eprintln!("{program} failed: {err}");
-    }
-}
-
 pub fn kill_tree(shared: &Shared, pid: u32) {
-    shared.handle.spawn(kill(pid));
+    shared.handle.spawn(fstack_folder::exec::kill(pid));
 }
 
 /// What a command prints on stdout, within `limit`.
