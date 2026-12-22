@@ -9,6 +9,7 @@ use crate::ui::{
     BtnSize, Button, Dialog, ScrollY, Size, TextField, Tw, Ui, Variant, autofocus, dialog_footer, dialog_header, icon,
     on_answer,
 };
+use crate::workspace::markdown::Spread;
 use fstack_core::{GitBranch, GitOverview, Param};
 use fstack_folder::git::Shown;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -619,6 +620,8 @@ impl Render for ShowDialog {
         let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(ShowEvent::Close));
         let body = match (&self.patch.data, &self.patch.error) {
             (Some(shown), _) => {
+                // `leading-relaxed` at 11px is 17.875px a line, which GPUI rounds: each line's box takes whole pixels that keep the total.
+                let mut spread = Spread::default();
                 let rows = shown
                     .text
                     .split('\n')
@@ -644,7 +647,11 @@ impl Render for ShowDialog {
                             })
                             .when(l.starts_with("@@"), |d| d.text_color(tk.info))
                             .whitespace_nowrap()
-                            .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() })
+                            .child(
+                                div()
+                                    .h(px(spread.next(ui.rem * 0.6875 * 1.625)))
+                                    .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() }),
+                            )
                     });
                 div()
                     .child(

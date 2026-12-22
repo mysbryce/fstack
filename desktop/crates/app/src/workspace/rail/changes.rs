@@ -5,6 +5,7 @@ use super::files::{letter, tone};
 use super::{Loaded, Rail, Target};
 use crate::backend;
 use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, icon, ring_shadow};
+use crate::workspace::markdown::Spread;
 use fstack_core::{DiffLayer, FileChange, FileDiff, GitOp, Param, RepoState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -110,6 +111,9 @@ impl Rail {
         // Staged and unstaged changes are diffed separately, so one cannot hide the other; a single layer needs no heading.
         let headed = data.parts.len() > 1;
         let mut rows: Vec<AnyElement> = Vec::new();
+        // `leading-relaxed` at 11px is 17.875px a line, which GPUI rounds: each line's box takes whole pixels that keep the total.
+        let mut spread = Spread::default();
+        let mut line = || px(spread.next(ui.rem * 0.6875 * 1.625));
         for (n, part) in data.parts.iter().enumerate() {
             if headed {
                 let key = match part.layer {
@@ -127,7 +131,7 @@ impl Rail {
                         .line_height(relative(1.625))
                         .medium()
                         .text_color(tk.muted_foreground)
-                        .child(ui.t(key))
+                        .child(div().h(line()).child(ui.t(key)))
                         .into_any_element(),
                 );
             }
@@ -139,7 +143,7 @@ impl Rail {
                         .text(ui, Size::Rem(0.6875))
                         .line_height(relative(1.625))
                         .text_color(tk.muted_foreground)
-                        .child(ui.t("files.binary"))
+                        .child(div().h(line()).child(ui.t("files.binary")))
                         .into_any_element(),
                 );
             }
@@ -153,7 +157,11 @@ impl Rail {
                         .when(l.starts_with('-'), |d| d.bg(tk.bad.opacity(0.15)))
                         .when(hunk, |d| d.pt(ui.r(0.25)).text_color(tk.info))
                         .whitespace_nowrap()
-                        .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() })
+                        .child(
+                            div()
+                                .h(line())
+                                .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() }),
+                        )
                         .into_any_element(),
                 );
             }
