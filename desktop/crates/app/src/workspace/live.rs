@@ -303,6 +303,8 @@ fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut
                                                 .gap(ui.r(0.25))
                                                 .truncate()
                                                 .mono(ui, Size::Rem(0.6875))
+                                                // The page's mono takes the `text-xs` leading (4/3) around it, not its own 1.6.
+                                                .line_height(relative(4. / 3.))
                                                 .child(
                                                     div()
                                                         .flex_none()
@@ -337,6 +339,8 @@ fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut
                                         .bg(tk.muted)
                                         .p(ui.r(0.5))
                                         .mono(ui, Size::Rem(0.6875))
+                                        // The page's mono takes the `text-xs` leading (4/3) around it, not its own 1.6.
+                                        .line_height(relative(4. / 3.))
                                         .child(output.to_owned()),
                                 )),
                         )
@@ -417,6 +421,8 @@ pub fn live_card(
                     .min_w_0()
                     .truncate()
                     .mono(ui, Size::Rem(0.6875))
+                    // The page's mono takes the `text-xs` leading (4/3) around it, not its own 1.6.
+                    .line_height(relative(4. / 3.))
                     .child(tool.to_owned()),
             )
     });
