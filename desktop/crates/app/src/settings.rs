@@ -347,6 +347,7 @@ impl Settings {
         let tabs = Tab::ALL.map(|tab| {
             let (above, name, below, gap) = (down.next(0.5), down.next(1.25), down.next(0.5), down.next(0.125));
             let active = self.tab == tab;
+            let shell = self.shell.clone();
             let tab_id = SharedString::from(format!("tab-{}", tab.name()));
             let (focus, keyed) = crate::ui::key_focus(tab_id.clone(), true, window, cx);
             div()
@@ -385,12 +386,10 @@ impl Settings {
                     ])
                 })
                 .hover_if(!active, move |s| s.bg(tk.accent).text_color(tk.foreground))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.show(tab, cx);
-                    this.shell
-                        .update(cx, |shell, cx| shell.go(Route::Settings(tab), cx))
-                        .ok();
-                }))
+                // Not a listener: the shell shows the tab here, which it cannot while this view is being updated.
+                .on_click(move |_, _, cx| {
+                    shell.update(cx, |shell, cx| shell.go(Route::Settings(tab), cx)).ok();
+                })
                 .children(keyed.then(|| crate::ui::ring_2(ui, ui.radius(1.4), 0.)))
                 .child(icon(
                     tab.icon(),

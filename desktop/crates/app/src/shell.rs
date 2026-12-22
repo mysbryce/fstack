@@ -45,7 +45,7 @@ pub struct Shell {
     /// The bar that says a newer release is out, over every page.
     update: Entity<UpdateNotice>,
     /// While the window is asked to close with edits not saved: what holds the focus of the question that stops it.
-    leaving: Option<FocusHandle>,
+    leaving: bool,
     /// Tells the open workspace's rail that a file was saved, and which one is on show.
     saves: Option<Subscription>,
 }
@@ -83,7 +83,7 @@ impl Shell {
         let update = cx.new(|_| UpdateNotice::new(env.clone()));
         // The new program starts once this window has closed, whenever that is: edits not saved are asked about first.
         cx.subscribe_in(&update, window, |this, update, _: &Ready, window, cx| {
-            if this.may_close(window, cx) {
+            if this.may_close(cx) {
                 window.remove_window();
             } else {
                 update.update(cx, |notice, cx| notice.wait(window, cx));
@@ -120,19 +120,17 @@ impl Shell {
             home_strip,
             chrome: Default::default(),
             update,
-            leaving: None,
+            leaving: false,
             saves: None,
         }
     }
 
     /// `beforeunload` of tabs.ts: closing the window with edits not saved asks first. True when the window may close now.
-    pub fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub fn may_close(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.tabs.read(cx).has_drafts() {
             return true;
         }
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
-        self.leaving = Some(focus);
+        self.leaving = true;
         cx.notify();
         false
     }
@@ -140,53 +138,41 @@ impl Shell {
     /// Has the window ask `shell` before it closes, as the browser does for a page with edits not saved.
     pub fn ask_before_closing(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let shell = shell.downgrade();
-        window.on_window_should_close(cx, move |window, cx| {
-            shell
-                .update(cx, |shell, cx| shell.may_close(window, cx))
-                .unwrap_or(true)
+        window.on_window_should_close(cx, move |_, cx| {
+            shell.update(cx, |shell, cx| shell.may_close(cx)).unwrap_or(true)
         });
     }
 
     /// The question over the page: lose the edits and close, or go back to them. Escape goes back.
-    fn leave_dialog(&self, ui: &Ui, focus: &FocusHandle, cx: &mut Context<Self>) -> impl IntoElement {
+    fn leave_dialog(&self, ui: &Ui, cx: &mut Context<Self>) -> Dialog {
         let this = cx.entity();
         let stay = move |_: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| {
-                this.leaving = None;
+                this.leaving = false;
                 cx.notify();
             })
         };
-        div()
-            .track_focus(focus)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    this.leaving = None;
-                    cx.notify();
-                }
-            }))
+        Dialog::new(ui, "leave", stay)
+            .child(dialog_header(ui, ui.t("tabs.quit"), ui.t("tabs.unsavedQuit"), None))
             .child(
-                Dialog::new(ui, "leave", stay)
-                    .child(dialog_header(ui, ui.t("tabs.quit"), ui.t("tabs.unsavedQuit"), None))
+                dialog_footer(ui)
+                    .justify_end()
                     .child(
-                        dialog_footer(ui)
-                            .justify_end()
-                            .child(
-                                Button::new("leave-stay", ui)
-                                    .variant(Variant::Outline)
-                                    .pill()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.leaving = None;
-                                        cx.notify();
-                                    }))
-                                    .child(ui.t("common.cancel")),
-                            )
-                            .child(
-                                Button::new("leave-go", ui)
-                                    .pill()
-                                    // Closing the window asks again; removing it does not.
-                                    .on_click(|_, window, _| window.remove_window())
-                                    .child(ui.t("tabs.closeAnyway")),
-                            ),
+                        Button::new("leave-stay", ui)
+                            .variant(Variant::Outline)
+                            .pill()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.leaving = false;
+                                cx.notify();
+                            }))
+                            .child(ui.t("common.cancel")),
+                    )
+                    .child(
+                        Button::new("leave-go", ui)
+                            .pill()
+                            // Closing the window asks again; removing it does not.
+                            .on_click(|_, window, _| window.remove_window())
+                            .child(ui.t("tabs.closeAnyway")),
                     ),
             )
     }
@@ -685,7 +671,7 @@ impl Render for Shell {
             .children(workspace.iter().flat_map(|page| page.read(cx).overlays()))
             .children(self.update.read(cx).overlays())
             .children(self.form.clone())
-            .children(self.leaving.as_ref().map(|focus| self.leave_dialog(&ui, focus, cx)))
+            .children(self.leaving.then(|| self.leave_dialog(&ui, cx)))
     }
 }
 
@@ -698,7 +684,7 @@ mod tests {
     use crate::update::Ready;
     use crate::workspace::RailEvent;
     use fstack_core::Locale;
-    use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext, WindowHandle};
+    use gpui_kit::{AppContext as _, Modifiers, TestAppContext, VisualTestContext, WindowHandle, point, px};
     use std::ops::Deref;
 
     /// A shell over an empty data folder, with a real folder to make workspaces in.
@@ -1070,10 +1056,7 @@ mod tests {
         tabs.update(cx, |t, cx| t.set_draft(&file, Some(draft), cx));
         let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
         assert!(!window.simulate_close(), "edits not saved stop the close");
-        assert!(
-            shell.read_with(cx, |shell, _| shell.leaving.is_some()),
-            "and the question is up"
-        );
+        assert!(shell.read_with(cx, |shell, _| shell.leaving), "and the question is up");
         // The question draws, and Escape goes back to the edits.
         cx.update_window(rig.window.into(), |_, window, cx| {
             window.refresh();
@@ -1082,8 +1065,14 @@ mod tests {
         .unwrap();
         let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
         window.simulate_keystrokes("escape");
-        assert!(shell.read_with(cx, |shell, _| shell.leaving.is_none()));
+        assert!(shell.read_with(cx, |shell, _| !shell.leaving));
         assert!(tabs.read_with(cx, |t, _| t.has_drafts()), "going back loses nothing");
+
+        // It covers the window: a press beside its box goes back too.
+        assert!(!window.simulate_close());
+        window.run_until_parked();
+        window.simulate_click(point(px(20.), px(300.)), Modifiers::none());
+        assert!(shell.read_with(&window, |shell, _| !shell.leaving));
 
         // Saved or dropped, the edits no longer stop it.
         tabs.update(cx, |t, cx| t.set_draft(&file, None, cx));
@@ -1105,7 +1094,7 @@ mod tests {
         notice.update(cx, |_, cx| cx.emit(Ready));
         cx.run_until_parked();
         assert_eq!(cx.windows().len(), 1, "the window waits for the answer");
-        assert!(shell.read_with(cx, |shell, _| shell.leaving.is_some()));
+        assert!(shell.read_with(cx, |shell, _| shell.leaving));
 
         tabs.update(cx, |t, cx| t.set_draft(&file, None, cx));
         notice.update(cx, |_, cx| cx.emit(Ready));

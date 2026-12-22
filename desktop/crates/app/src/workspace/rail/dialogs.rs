@@ -104,7 +104,7 @@ impl Rail {
                     let branch = branch.clone();
                     rail.confirm(
                         text,
-                        "git.merge",
+                        "git.mergeOk",
                         move |rail, window, cx| rail.run_op(fstack_core::GitOp::Merge { branch }, window, cx),
                         window,
                         cx,

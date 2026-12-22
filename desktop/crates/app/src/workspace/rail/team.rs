@@ -487,7 +487,7 @@ impl Rail {
         let text = super::translate_with(cx, "rail.removeConfirm", &[("name", Param::from(name.clone()))]);
         self.confirm(
             text,
-            "rail.remove",
+            "rail.removeOk",
             move |rail, _, cx| {
                 rail.page_do(cx, |page| page.remove_worker(&name));
             },
