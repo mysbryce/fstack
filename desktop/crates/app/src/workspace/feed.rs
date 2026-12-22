@@ -4,6 +4,7 @@
 //! every card on every frame (about 33 ms for 100 dense replies), so the feed is a virtual list: each turn's label, each
 //! card and the cards of the working sessions are rows, and only the rows in view, and a little around them, are built.
 
+use super::flow::Flow;
 use super::format;
 use super::live::{self, live_card};
 use super::markdown::md;
@@ -23,6 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 /// Who a name in the log is: a session on one of the CLIs, the user, or the app itself.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -204,7 +206,7 @@ pub fn shadow_sm() -> Vec<BoxShadow> {
 }
 
 /// The text with its Thai words made breakable, as `Ui::t` gives it.
-fn text(s: &str) -> SharedString {
+pub fn text(s: &str) -> SharedString {
     breakable(s).into_owned().into()
 }
 
@@ -873,10 +875,17 @@ impl Tail {
 /// A session at work, with what its card shows.
 struct Working {
     session: Session,
-    draft: Option<String>,
-    thinking: Option<String>,
+    draft: Option<Flow>,
+    thinking: Option<Flow>,
     health: Option<Health>,
     tool: Option<String>,
+    /// Its turn is over, and the last words of the draft are still to come.
+    ended: bool,
+}
+
+/// The part of a streamed text that is on its card, once there is some.
+fn on_card(flow: &Option<Flow>) -> Option<&str> {
+    flow.as_ref().map(Flow::shown).filter(|text| !text.is_empty())
 }
 
 /// What the rows are built from. It is shared with the list's closure, which GPUI keeps for a frame.
@@ -903,15 +912,34 @@ fn latest_tool(state: &WorkspaceState, s: &Session) -> Option<String> {
     (last.kind == LogKind::Activity && last.at >= s.started_at.unwrap_or(0)).then(|| last.text.clone())
 }
 
-fn working(state: &WorkspaceState, focus: Option<&str>) -> Vec<Working> {
+/// The sessions at work. Their texts go on from where they are in `known`, or are whole when it is not given.
+fn working(state: &WorkspaceState, focus: Option<&str>, mut known: Option<Vec<Working>>) -> Vec<Working> {
+    let going_on = |text: Option<&String>, was: Option<Option<Flow>>| {
+        let text = text?;
+        let Some(was) = was else { return Some(Flow::whole(text)) };
+        let mut flow = was.unwrap_or_default();
+        flow.set(text);
+        Some(flow)
+    };
     live_sessions(state, focus)
         .into_iter()
-        .map(|s| Working {
-            session: s.clone(),
-            draft: state.drafts.get(&s.name).cloned(),
-            thinking: state.thinking.get(&s.name).cloned(),
-            health: state.health.get(&s.name).cloned(),
-            tool: latest_tool(state, s),
+        .map(|s| {
+            let was = known.as_mut().map(|known| {
+                let at = known.iter().position(|w| w.session.name == s.name);
+                at.map_or((None, None), |at| {
+                    let w = known.swap_remove(at);
+                    (w.draft, w.thinking)
+                })
+            });
+            let (draft, thinking) = was.map_or((None, None), |(d, t)| (Some(d), Some(t)));
+            Working {
+                session: s.clone(),
+                draft: going_on(state.drafts.get(&s.name), draft),
+                thinking: going_on(state.thinking.get(&s.name), thinking),
+                health: state.health.get(&s.name).cloned(),
+                tool: latest_tool(state, s),
+                ended: false,
+            }
         })
         .collect()
 }
@@ -1006,8 +1034,8 @@ fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> 
                         ui,
                         &w.session,
                         who,
-                        w.draft.as_deref(),
-                        w.thinking.as_deref(),
+                        on_card(&w.draft),
+                        on_card(&w.thinking),
                         w.health.as_ref(),
                         w.tool.as_deref(),
                         data.now,
@@ -1077,6 +1105,10 @@ pub struct Feed {
     /// What the reader has selected, and the focus that Ctrl+C is heard on once they have.
     select: Selection,
     focus: FocusHandle,
+    /// When the streamed texts were last moved on.
+    flowed: Instant,
+    /// `set` was put off until a turn's last words are out.
+    held: bool,
 }
 
 impl Feed {
@@ -1097,7 +1129,53 @@ impl Feed {
             width: Rc::default(),
             select: Selection::default(),
             focus: cx.focus_handle(),
+            flowed: cx.background_executor().now(),
+            held: false,
         }
+    }
+
+    /// Shows the words that are due by now. Whether any were.
+    fn flow(&mut self, cx: &App) -> bool {
+        let now = cx.background_executor().now();
+        let passed = now - std::mem::replace(&mut self.flowed, now);
+        self.advance(passed)
+    }
+
+    /// Moves the streamed texts on by `passed`. The snapshot tool gives it a minute, to have them whole.
+    pub fn advance(&mut self, passed: Duration) -> bool {
+        let mut moved = false;
+        for w in &mut self.data.borrow_mut().working {
+            for text in [&mut w.draft, &mut w.thinking].into_iter().flatten() {
+                moved |= text.advance(passed, w.ended);
+            }
+        }
+        moved
+    }
+
+    /// Moves the streamed texts on. Whether a `set` that was put off can be done now.
+    pub fn tick(&mut self, cx: &mut Context<Self>) -> bool {
+        let moved = self.flow(cx);
+        if moved {
+            cx.notify();
+        }
+        // The words that came just now are drawn before the reply takes their place.
+        self.held && !moved
+    }
+
+    /// Whether a turn that is over in `state` still has words to show on its card.
+    fn hold(&mut self, state: &WorkspaceState) -> bool {
+        let mut hold = false;
+        for w in &mut self.data.borrow_mut().working {
+            let name = &w.session.name;
+            if let Some(draft) = w.draft.as_mut().filter(|_| !state.drafts.contains_key(name)) {
+                if !std::mem::replace(&mut w.ended, true) {
+                    let mut said = state.log.iter().rev().filter(|e| e.from == *name);
+                    draft.finish(said.find(|e| e.kind == LogKind::Reply).map(|e| e.text.as_str()));
+                }
+                hold |= !draft.done();
+            }
+        }
+        hold
     }
 
     /// Whether the reader is at the bottom, where the feed follows what is added.
@@ -1125,12 +1203,18 @@ impl Feed {
 
     /// What the page knows of the workspace now.
     pub fn set(&mut self, state: &WorkspaceState, focus: Option<&str>, now: u64, cx: &mut Context<Self>) {
+        let moved = self.data.borrow().focus.as_deref() != focus;
+        // The last words come first, then the reply takes the card's place.
+        self.held = !moved && self.hold(state);
+        if self.held {
+            return;
+        }
         let pinned = self.pinned();
         let grew = self.take(&state.log);
-        let moved = self.data.borrow().focus.as_deref() != focus;
         let mut data = self.data.borrow_mut();
         data.sessions.clone_from(&state.sessions);
-        data.working = working(state, focus);
+        let known = std::mem::take(&mut data.working);
+        data.working = working(state, focus, (!moved && !self.sigs.is_empty()).then_some(known));
         data.now = now;
         if grew || moved {
             data.rows = rows_of(build_turns(&shown(&self.log, focus)));
@@ -1200,7 +1284,7 @@ impl Feed {
             .borrow()
             .working
             .iter()
-            .filter_map(|w| w.draft.clone())
+            .filter_map(|w| on_card(&w.draft).map(str::to_owned))
             .collect()
     }
 
@@ -1212,6 +1296,7 @@ impl Feed {
 
 impl Render for Feed {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.flow(cx);
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
         // Rows measured at another size or in another language are measured again.
@@ -2069,7 +2154,6 @@ mod tests {
     #[gpui_kit::test]
     fn each_of_two_quiet_workers_explains_its_state_under_the_pointer(cx: &mut TestAppContext) {
         use fstack_core::HealthState::{Busy, Stalled};
-        use std::time::Duration;
         let mut state = dense_state(0, false);
         for (name, health) in [("tester", Busy), ("designer", Stalled)] {
             let worker = state.sessions.iter_mut().find(|s| s.name == name).unwrap();
@@ -2154,6 +2238,7 @@ mod tests {
             .health
             .insert("tester".into(), health(fstack_core::HealthState::Stalled));
         rig.set(cx, &state);
+        cx.executor().advance_clock(Duration::from_secs(1));
         rig.frame(cx);
         assert!(!fold(cx, "thoughts-tester"));
         assert!(fold(cx, "health-tester"));
@@ -2167,6 +2252,11 @@ mod tests {
         // And with no answer again (a new turn) they open on their own.
         state.drafts.shift_remove("tester");
         shut(cx, false);
+        rig.set(cx, &state);
+        rig.frame(cx);
+        assert!(!fold(cx, "thoughts-tester"), "the last words are still to come");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        rig.frame(cx);
         rig.set(cx, &state);
         rig.frame(cx);
         assert!(fold(cx, "thoughts-tester"));

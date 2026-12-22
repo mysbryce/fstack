@@ -16,6 +16,7 @@ pub struct ScrollY {
     content: AnyElement,
     fill: bool,
     both: bool,
+    tail: bool,
 }
 
 impl ScrollY {
@@ -26,7 +27,14 @@ impl ScrollY {
             content: content.into_any_element(),
             fill: false,
             both: false,
+            tail: false,
         }
+    }
+
+    /// The area stays at its end as the content grows, until the reader scrolls away from it.
+    pub fn tail(mut self, tail: bool) -> Self {
+        self.tail = tail;
+        self
     }
 
     /// `overflow: auto`: the content scrolls sideways too, as wide as it needs and at least as wide as the area. The
@@ -77,6 +85,9 @@ impl RenderOnce for ScrollY {
             // Again when the content grows: a scroll to the end stays there.
             handle.set_offset(point(px(0.), -px(want).min(max.y)));
             window.on_next_frame(|window, _| window.refresh());
+        }
+        if self.tail && -handle.offset().y >= max.y - px(1.) {
+            handle.scroll_to_bottom();
         }
         let bar = |axis, name: &str| Bar::new(ui, format!("{}-{name}", self.id), Rc::new(handle.clone()), axis);
         let scroller = div()

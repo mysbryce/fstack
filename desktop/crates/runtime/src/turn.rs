@@ -614,8 +614,7 @@ fn timer(me: &Weak<Ws>, shared: &Shared, name: &str, launch: u64, thinking: bool
         };
         let event = if thinking {
             p.thinking_timer = None;
-            // The UI shows only the tail; a long chain of thought need not cross the wire each time.
-            let text = tail_chars(&p.thinking, 4000);
+            let text = p.thinking.clone();
             rt.thinking.insert(name.clone(), text.clone());
             StreamEvent::Thinking { name, text }
         } else {
