@@ -1,6 +1,7 @@
 //! `components/ui/dialog.tsx`: the page's modal.
 
 use super::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon};
+use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::component::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -179,7 +180,8 @@ impl RenderOnce for Dialog {
             .bg(tk.background.opacity(VEIL))
             .child(div().absolute().inset_0().bg(hsla(0., 0., 0., 0.1)))
             .occlude()
-            .track_focus(&focus)
+            // Tab stays in the box: what is behind a modal cannot be reached.
+            .focus_trap(SharedString::from(format!("{}-trap", self.id)), &focus)
             .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
             .on_key_down(move |event, window, cx| {
                 if event.keystroke.key == "escape" {
@@ -244,11 +246,11 @@ pub fn dialog_footer(ui: &Ui) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::dialog_footer;
+    use super::{Dialog, dialog_footer};
     use crate::ui::Ui;
     use gpui_kit::{
-        Context, InteractiveElement as _, IntoElement, ParentElement, Render, Styled, TestAppContext,
-        VisualTestContext, Window, div, px, size,
+        AppContext as _, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, VisualTestContext, Window, div, px, size,
     };
     use std::ops::Deref;
 
@@ -262,6 +264,60 @@ mod tests {
                 .size_full()
                 .child(dialog_footer(&ui).child(button("first")).child(button("last")))
         }
+    }
+
+    /// A dialog of two controls over a page with one.
+    struct Modal {
+        handles: [FocusHandle; 3],
+    }
+
+    impl Render for Modal {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let ui = Ui::new(window, cx);
+            let stop = |i: usize| div().id(i).track_focus(&self.handles[i]).size(px(20.));
+            div()
+                .size_full()
+                .child(stop(0))
+                .child(Dialog::new(&ui, "modal", |_, _| {}).child(stop(1)).child(stop(2)))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn tab_stays_in_the_dialog(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let view = std::cell::RefCell::new(None);
+        let window = cx.add_window(|window, cx| {
+            let modal = cx.new(|cx| Modal {
+                handles: [0, 1, 2].map(|_| cx.focus_handle().tab_stop(true)),
+            });
+            view.replace(Some(modal.clone()));
+            gpui_kit::base::Root::new(modal, window, cx)
+        });
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.run_until_parked();
+        let modal = view.take().unwrap();
+        let mut reached = [false; 3];
+        for key in [
+            "tab",
+            "tab",
+            "tab",
+            "tab",
+            "shift-tab",
+            "shift-tab",
+            "shift-tab",
+            "shift-tab",
+        ] {
+            cx.simulate_keystrokes(key);
+            cx.update(|window, cx| {
+                for (i, handle) in modal.read(cx).handles.iter().enumerate() {
+                    reached[i] |= handle.is_focused(window);
+                }
+            });
+        }
+        assert_eq!(reached, [false, true, true]);
     }
 
     #[gpui_kit::test]
