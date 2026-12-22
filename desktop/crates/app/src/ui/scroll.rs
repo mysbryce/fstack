@@ -65,16 +65,16 @@ impl RenderOnce for ScrollY {
         let sideways = self.both && max.x > px(1.);
         // The layout that decides the track's room is last frame's, so a change draws one more frame.
         let now = [max.y, viewport.height, max.x, viewport.width];
-        if *seen.read(cx) != now {
+        let changed = *seen.read(cx) != now;
+        if changed {
             seen.update(cx, |s, _| *s = now);
             window.on_next_frame(|window, _| window.refresh());
         }
-        let applied = window.use_keyed_state(SharedString::from(format!("{}-preset", self.id)), cx, |_, _| false);
         let preset = cx
             .try_global::<ScrollPresets>()
             .and_then(|p| p.0.get(self.id.as_ref()).copied());
-        if let Some(want) = preset.filter(|_| overflow && !*applied.read(cx)) {
-            applied.update(cx, |a, _| *a = true);
+        if let Some(want) = preset.filter(|_| overflow && changed) {
+            // Again when the content grows: a scroll to the end stays there.
             handle.set_offset(point(px(0.), -px(want).min(max.y)));
             window.on_next_frame(|window, _| window.refresh());
         }
