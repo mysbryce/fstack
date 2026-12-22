@@ -138,6 +138,19 @@ impl Toolbox {
         }
     }
 
+    /// `at` for a file to change. Below full permission .git is refused: git would run a hook or a command put there.
+    fn at_to_write(&self, p: Option<&Value>) -> Run<PathBuf> {
+        let file = self.at(p)?;
+        let in_git = |rel: &Path| rel.components().any(|c| c.as_os_str().eq_ignore_ascii_case(".git"));
+        if self.permission != Permission::Full && file.strip_prefix(&self.root).is_ok_and(in_git) {
+            return Err(format!(
+                "{} is in .git, which only git commands may change",
+                js::display(p)
+            ));
+        }
+        Ok(file)
+    }
+
     /// `path` as the tools show it: against the real folder when inside it.
     fn shown(&self, full: &Path) -> String {
         match full.strip_prefix(&self.root) {
@@ -337,7 +350,7 @@ impl Toolbox {
     }
 
     fn write(&self, a: &Value) -> Run<String> {
-        let file = self.at(a.get("path"))?;
+        let file = self.at_to_write(a.get("path"))?;
         let content = str_arg(a.get("content"), "content")?;
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).map_err(|e| fs_err("mkdir", dir, e))?;
@@ -347,7 +360,7 @@ impl Toolbox {
     }
 
     fn edit(&self, a: &Value) -> Run<String> {
-        let file = self.at(a.get("path"))?;
+        let file = self.at_to_write(a.get("path"))?;
         let name = js::display(a.get("path"));
         // Read loosely, the bytes that are not text would be written back as U+FFFD.
         let raw = String::from_utf8(read_file(&file)?)
@@ -1094,6 +1107,29 @@ mod tests {
                 .contains("not in f.txt")
         );
         assert_eq!(fail(json!([])).await, "edits must list at least one {oldText, newText}");
+    }
+
+    #[tokio::test]
+    async fn only_full_permission_changes_a_file_in_git() {
+        let dir = tmp();
+        let hook = dir.path().join(".git").join("hooks").join("pre-commit");
+        std::fs::create_dir_all(dir.path().join(".git")).unwrap();
+        for path in [".git/hooks/pre-commit", "a/../.GIT/hooks/pre-commit"] {
+            let args = json!({ "path": path, "content": "x" });
+            let t = toolbox(dir.path(), Permission::Edit);
+            let err = t.run("write", &args).await.unwrap_err();
+            assert!(err.contains("is in .git"), "{err}");
+        }
+        assert!(!hook.exists());
+        let args = json!({ "path": ".git/hooks/pre-commit", "content": "x" });
+        toolbox(dir.path(), Permission::Full).run("write", &args).await.unwrap();
+        assert!(hook.exists());
+        let args = json!({ "path": ".git/hooks/pre-commit", "edits": [{ "oldText": "x", "newText": "y" }] });
+        let err = toolbox(dir.path(), Permission::Edit)
+            .run("edit", &args)
+            .await
+            .unwrap_err();
+        assert!(err.contains("is in .git"), "{err}");
     }
 
     #[tokio::test]
