@@ -112,10 +112,11 @@ impl Rail {
     }
 
     /// Hands the branch list to its dialog when it is open.
-    fn show_overview(&mut self, cx: &mut Context<Self>) {
-        if let (Some(branches), Some(o)) = (&self.dialogs.branches, &self.git.overview.data) {
+    pub(super) fn show_overview(&mut self, cx: &mut Context<Self>) {
+        if let Some(branches) = &self.dialogs.branches {
             branches.update(cx, |dialog, cx| {
-                dialog.set(o.clone(), self.git.pending.is_some(), self.git.error.clone(), cx)
+                let o = self.git.overview.data.clone();
+                dialog.set(o, self.git.pending.is_some(), self.git.error.clone(), cx)
             });
         }
     }
