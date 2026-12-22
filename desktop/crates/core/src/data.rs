@@ -5,7 +5,7 @@ use crate::api_session::Message;
 use crate::saved::{CliCommands, SavedProvider, SavedWorkspace};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 /// The data folder: `FSTACK_DATA` when set, else `fstack` in the OS data dir (`%APPDATA%` on Windows).
@@ -71,7 +71,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     }
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
-    std::fs::write(&tmp, bytes)?;
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(bytes)?;
+    // On the disk before the rename, or a power cut could leave the new name on an empty file.
+    file.sync_all()?;
+    drop(file);
     // A virus scanner or a backup may hold the old file for a moment: without another try the save would be lost.
     for _ in 0..10 {
         if std::fs::rename(&tmp, path).is_ok() {
