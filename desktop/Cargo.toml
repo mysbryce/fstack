@@ -34,6 +34,8 @@ tokio = { version = "=1.55.0", features = ["io-util", "macros", "process", "rt",
 jiff = "=0.2.46"
 # CPU time per process, for the hang watch (PowerShell's Win32_Process query before).
 sysinfo = { version = "=0.31.4", default-features = false, features = ["system"] }
+# The line diff that keeps each line's ending in a saved file; gpui-component builds it already.
+similar = "=2.7.0"
 sys-locale = "=0.3.2"
 url = "=2.5.9"
 embed-resource = "=3.0.12"

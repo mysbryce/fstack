@@ -327,7 +327,7 @@ impl Runtime {
         fstack_folder::files::read_view(&cwd, path).ok_or_else(|| missing("err.noFile", "path", path))
     }
 
-    /// `mtime`: the file's time when the edits began; a file that changed since is not overwritten (409).
+    /// `mtime`: the file's time when the edits began; a file that changed or went since is not written (409).
     pub fn save_file(&self, id: &str, path: &str, text: &str, mtime: Option<f64>) -> Reply<FileView> {
         let (_, cwd) = self.cwd(id)?;
         let path = limited(path, "path", 4000)?;
@@ -335,6 +335,7 @@ impl Runtime {
         let view = match fstack_folder::files::write_text(&cwd, &path, &text, mtime) {
             Ok(view) => view,
             Err(WriteError::Changed) => return Err(missing("err.fileChanged", "path", &path).status(409)),
+            Err(WriteError::Gone) => return Err(missing("err.fileGone", "path", &path).status(409)),
             Err(WriteError::Refused) => return Err(missing("err.noEdit", "path", &path)),
         };
         // The code graph follows lines the edit moved. One that cannot be written stays as it is; the file is saved.
