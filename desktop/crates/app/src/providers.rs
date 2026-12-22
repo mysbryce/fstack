@@ -8,7 +8,7 @@ use crate::ui::{
     field, hint_relaxed, icon, legend,
 };
 use fstack_core::{Param, Provider};
-use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::component::input::{Enter, InputEvent, InputState, TextareaState};
 use gpui_kit::*;
 use serde_json::{Value, json};
 
@@ -323,6 +323,8 @@ impl Render for ProviderForm {
                 )
         });
         let form = div()
+            // The page's form is sent by Enter in any one-line box; a box of many lines keeps the key.
+            .on_action(cx.listener(|this, _: &Enter, _, cx| this.save(cx)))
             .flex()
             .flex_col()
             .gap(ui.r(1.))
@@ -641,5 +643,29 @@ mod tests {
             "a provider with no name is refused"
         );
         assert!(backend::providers(&env).unwrap().is_empty());
+    }
+
+    #[gpui_kit::test]
+    fn enter_in_a_one_line_box_saves_the_provider(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(Prefs::default(), None, cx);
+        });
+        let form_env = env.clone();
+        let window = cx.add_window(|window, cx| ProviderForm::new(form_env, None, window, cx));
+        window
+            .update(cx, |form, window, cx| {
+                form.base_url
+                    .update(cx, |s, cx| s.set_value("http://127.0.0.1:11434/v1", window, cx));
+                form.name.update(cx, |s, cx| s.focus(window, cx));
+            })
+            .unwrap();
+        cx.run_until_parked();
+        cx.simulate_input(window.into(), "Local");
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        assert_eq!(backend::providers(&env).unwrap().len(), 1);
     }
 }

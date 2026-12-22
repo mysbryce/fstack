@@ -15,7 +15,7 @@ use fstack_core::{
     AgentConfig, AgentKind, Catalog, Param, Permission, RosterEntry, SharedVisibility, SkillInfo, Workspace,
     WorkspaceConfig,
 };
-use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::component::input::{Enter, InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
@@ -885,6 +885,8 @@ impl Render for WorkspaceForm {
                 .children(editing.then(|| self.skills_panel(ui, cx)))
         });
         let form = div()
+            // The page's form is sent by Enter in any one-line box; a box of many lines keeps the key.
+            .on_action(cx.listener(|this, _: &Enter, _, cx| this.save(cx)))
             .flex()
             .flex_col()
             .gap(ui.r(1.25))
@@ -1056,6 +1058,47 @@ mod tests {
             typed(cx, "\"C:\\my app\""),
             "C:\\my app",
             "the quotes of Copy as path still go"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn enter_in_a_one_line_box_saves_the_form(cx: &mut TestAppContext) {
+        let (window, env, data) = open(cx);
+        window
+            .update(cx, |form, window, cx| {
+                let folder = data.path().to_string_lossy().into_owned();
+                form.cwd.update(cx, |s, cx| s.set_value(folder, window, cx));
+            })
+            .unwrap();
+        cx.simulate_input(window.into(), "Shop");
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.run_until_parked();
+        let made = crate::backend::workspaces(&env);
+        assert_eq!(made.len(), 1);
+        assert_eq!(made[0].config.name, "Shop");
+    }
+
+    #[gpui_kit::test]
+    fn enter_in_a_box_of_many_lines_breaks_the_line(cx: &mut TestAppContext) {
+        let (window, env, data) = open(cx);
+        window
+            .update(cx, |form, window, cx| {
+                let folder = data.path().to_string_lossy().into_owned();
+                form.set_texts("Shop", &folder, window, cx);
+                form.advanced = true;
+                form.instructions.update(cx, |s, cx| s.focus(window, cx));
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        cx.simulate_input(window.into(), "a");
+        cx.simulate_keystrokes(window.into(), "enter");
+        cx.simulate_input(window.into(), "b");
+        cx.run_until_parked();
+        assert!(crate::backend::workspaces(&env).is_empty(), "nothing is saved");
+        assert_eq!(
+            window.read_with(cx, |form, cx| form.collect(cx).instructions).unwrap(),
+            "a\nb"
         );
     }
 }
