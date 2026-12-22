@@ -7,7 +7,7 @@ use crate::tabs::{Mount, Tab as PageTab, TabStrip, Tabs, TabsEvent};
 use crate::ui::{
     BtnSize, Button, Dialog, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
 };
-use crate::update::UpdateNotice;
+use crate::update::{Ready, UpdateNotice};
 use crate::workspace::{Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
 use fstack_core::{AgentKind, Catalog, Workspace, translate};
@@ -77,6 +77,15 @@ impl Shell {
         };
         reload_catalog(&env, cx);
         let update = cx.new(|_| UpdateNotice::new(env.clone()));
+        // The new program starts once this window has closed, whenever that is: edits not saved are asked about first.
+        cx.subscribe_in(&update, window, |this, update, _: &Ready, window, cx| {
+            if this.may_close(window, cx) {
+                window.remove_window();
+            } else {
+                update.update(cx, |notice, cx| notice.wait(window, cx));
+            }
+        })
+        .detach();
         let settings = cx.new(|cx| Settings::new(shell, env.clone(), tab, window, cx));
         let tabs = cx.new(|cx| {
             let mut tabs = Tabs::new(crate::prefs::data(cx));
@@ -671,6 +680,7 @@ mod tests {
     use super::{AgentKind, Env, PageTab, Route, Shell, Tab, Ui, backend};
     use crate::prefs::{self, Prefs};
     use crate::tabs::{BodyEvent, Draft, TabsEvent};
+    use crate::update::Ready;
     use crate::workspace::RailEvent;
     use fstack_core::Locale;
     use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext, WindowHandle};
@@ -1044,6 +1054,28 @@ mod tests {
         tabs.update(cx, |t, cx| t.set_draft(&file, None, cx));
         let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
         assert!(window.simulate_close());
+    }
+
+    #[gpui_kit::test]
+    fn an_update_asks_about_edits_not_saved_before_it_restarts(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Home);
+        let shell = rig.window.root(cx).unwrap();
+        let (tabs, notice) = shell.read_with(cx, |shell, _| (shell.tabs(), shell.update_notice()));
+        let file = PageTab::file("w", "a.ts");
+        let draft = Draft {
+            text: "x".into(),
+            mtime: 1.,
+        };
+        tabs.update(cx, |t, cx| t.set_draft(&file, Some(draft), cx));
+        notice.update(cx, |_, cx| cx.emit(Ready));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 1, "the window waits for the answer");
+        assert!(shell.read_with(cx, |shell, _| shell.leaving.is_some()));
+
+        tabs.update(cx, |t, cx| t.set_draft(&file, None, cx));
+        notice.update(cx, |_, cx| cx.emit(Ready));
+        cx.run_until_parked();
+        assert!(cx.windows().is_empty(), "with nothing to lose it closes at once");
     }
 
     #[gpui_kit::test]
