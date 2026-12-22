@@ -266,8 +266,7 @@ impl GraphView {
                         .children(node.knowledge.iter().map(|k| {
                             div()
                                 .flex()
-                                .text(ui, Size::Xs)
-                                .line_height(relative(1.625))
+                                .relaxed(ui)
                                 .child(
                                     // The browser's list-disc: a 4px circle by the text's first line, in the padding.
                                     div().relative().w(ui.r(1.)).flex_none().child(

@@ -541,8 +541,7 @@ fn notice(ui: &Ui, e: &LogEntry) -> Div {
             .px(ui.r(0.875))
             .py(ui.r(0.375))
             .text_center()
-            .text(ui, Size::Xs)
-            .line_height(relative(1.625))
+            .relaxed(ui)
             .child(Selectable::new(&tk, said).dither(e.id))
             .children(e.stat.as_ref().map(|stat| {
                 div()

@@ -40,6 +40,11 @@ SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24]
 SIZES += [9.625, 10.5, 11.2, 12.25, 13.125, 15.75, 21]  # 14px
 SIZES += [12.375, 13.5, 14.4, 16.875, 20.25, 27]  # 18px
 SIZES += [13.75, 17.5, 18.75, 22.5, 30]  # 20px
+# text-xs at the 20px root: 15px as at the default size, on a line whose text sits a pixel higher (see RAISE).
+SIZES += [15.01]
+# How much higher than its metrics a face sets its text, in px. A quarter by default (see line_metrics); more where GPUI's whole
+# line height leaves a whole pixel above the text and the browser's 17.48px and 19.98px lines leave just under one.
+RAISE = {12.25: 0.75, 15.01: 0.75}
 # The sizes of `tracking-tight` text (text-[0.9375rem], text-lg, text-2xl) at each root, in SemiBold.
 TIGHT_SIZES = [15, 18, 24, 13.125, 15.75, 21, 16.875, 20.25, 27, 18.75, 22.5, 30]
 TIGHT = "fstack Sans Tight"
@@ -131,7 +136,8 @@ def line_metrics(font: ttLib.TTFont, size: float | None) -> tuple[float, float]:
     if size is None:
         return ascent, descent
     a, d = math.floor(ascent / upem * size + 0.5), math.floor(descent / upem * size + 0.5)
-    return (a - 0.25) / size * upem, (d + 0.25) / size * upem
+    up = RAISE.get(size, 0.25)
+    return (a - up) / size * upem, (d + up) / size * upem
 
 
 def build(
