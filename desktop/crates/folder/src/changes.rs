@@ -172,15 +172,20 @@ async fn hashes(cwd: &Path, files: &[FileChange]) -> io::Result<Baseline> {
             on_disk.push(p.clone());
         }
     }
-    for part in chunks(&on_disk, GROUP) {
-        let out = git(cwd, &with(&["hash-object", "--no-filters", "--"], part)).await.out;
-        let mut lines = crate::js::trim(&out).lines();
-        for p in part {
-            let hash = lines.next().unwrap_or("");
-            work.insert(
-                p,
-                format!("{hash}{}", if exec.contains(p.as_str()) { "@x" } else { "" }),
-            );
+    for mut part in chunks(&on_disk, GROUP) {
+        while !part.is_empty() {
+            let out = git(cwd, &with(&["hash-object", "--no-filters", "--"], part)).await.out;
+            let hashes: Vec<&str> = crate::js::trim(&out).lines().collect();
+            // Git stops at a file it cannot read (one a program keeps locked): that one has no hash, the rest are asked again.
+            let done = part.len().min(hashes.len() + 1);
+            for (i, p) in part[..done].iter().enumerate() {
+                let hash = hashes.get(i).unwrap_or(&"");
+                work.insert(
+                    p,
+                    format!("{hash}{}", if exec.contains(p.as_str()) { "@x" } else { "" }),
+                );
+            }
+            part = &part[done..];
         }
     }
     let mut staged: HashMap<String, String> = HashMap::new();
@@ -806,5 +811,30 @@ mod tests {
         link_dir(&dir.join("link"), &out);
         assert!(!write_ignored(&dir, "link", &[("a", "b")]).unwrap());
         assert!(fs::read_dir(&out).unwrap().next().is_none());
+    }
+
+    /// Git stops at the first file it cannot read, such as one another program keeps open.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_locked_file_does_not_make_the_ones_after_it_look_changed() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        g(dir, &["init", "-q"]);
+        for f in ["a.txt", "b.db", "c.txt"] {
+            write(dir, f, f);
+        }
+        let baseline = take_baseline(dir).await.unwrap();
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(dir.join("b.db"))
+            .unwrap();
+        let owners = track(dir, &baseline, &Owners::new(), owners_of(&["api"]))
+            .await
+            .unwrap();
+        let files = files_of("locked", dir, &baseline, &owners).await;
+        drop(held);
+        assert_eq!((by(&files, "a.txt"), by(&files, "c.txt")), (None, None), "{files:?}");
     }
 }
