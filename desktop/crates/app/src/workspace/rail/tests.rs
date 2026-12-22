@@ -18,14 +18,19 @@ use std::path::Path;
 use std::process::Command;
 use std::rc::Rc;
 
-/// The page, which holds the rail.
+/// The page, which holds the rail, and its dialogs.
 struct Host {
     page: Entity<WorkspacePage>,
 }
 
 impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().flex().child(self.page.clone())
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The shell draws the page's dialogs over it.
+        div()
+            .size_full()
+            .flex()
+            .child(self.page.clone())
+            .children(self.page.read(cx).overlays())
     }
 }
 
@@ -949,6 +954,30 @@ fn the_branch_dialog_and_a_commit_are_worked_from_the_rail(cx: &mut TestAppConte
     rig.rail(cx, |rail, window, cx| rail.answer(Some(String::new()), window, cx));
     rig.idle(cx);
     assert!(git(&work, &["log", "-1", "--format=%s"]).starts_with("Revert"));
+}
+
+#[gpui_kit::test]
+fn a_branch_named_while_git_works_waits_for_it(cx: &mut TestAppContext) {
+    let rig = Rig::new(cx, json!([]), repo);
+    rig.tab(cx, Tab::Git);
+    rig.rail(cx, |rail, window, cx| {
+        rail.run_op(GitOp::Fetch, window, cx);
+        rail.open_branches(window, cx);
+    });
+    cx.run_until_parked();
+    cx.update_window(rig.window.into(), |_, window, cx| window.draw(cx).clear(cx))
+        .unwrap();
+    let vcx = VisualTestContext::from_window(*rig.window.deref(), cx).into_mut();
+    vcx.simulate_input("made");
+    vcx.simulate_keystrokes("enter");
+    assert!(
+        rig.read(vcx, |r| r.git.pending.is_some()),
+        "the fetch is still under way"
+    );
+    rig.idle(vcx);
+    vcx.simulate_keystrokes("enter");
+    rig.idle(vcx);
+    assert_eq!(git(&rig.lab.work, &["branch", "--show-current"]), "made");
 }
 
 #[test]

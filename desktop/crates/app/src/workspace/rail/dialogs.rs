@@ -143,6 +143,8 @@ impl Rail {
         )
         .detach();
         self.dialogs.branches = Some(dialog);
+        // A change to the repository may be under way already, and its buttons wait for it.
+        self.show_overview(cx);
         cx.notify();
     }
 
@@ -373,8 +375,8 @@ impl BranchesDialog {
     }
 
     /// What the rail knows now: the branches after a change, whether one is under way, and what git said to the last.
-    pub fn set(&mut self, o: GitOverview, pending: bool, error: Option<String>, cx: &mut Context<Self>) {
-        self.o = Some(o);
+    pub fn set(&mut self, o: Option<GitOverview>, pending: bool, error: Option<String>, cx: &mut Context<Self>) {
+        self.o = o;
         self.pending = pending;
         self.error = error;
         cx.notify();
