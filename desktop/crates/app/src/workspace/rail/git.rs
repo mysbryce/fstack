@@ -353,7 +353,7 @@ impl Rail {
             .into_any_element()
     }
 
-    pub(super) fn git_tab(&self, ui: &Ui, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn git_tab(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
         let note = |text: SharedString, size: Size| {
             div()
@@ -396,7 +396,7 @@ impl Rail {
                 )
                 .children(self.git.error.clone().map(|e| div().text(ui, Size::Xs).child(e)))
                 .into_any_element(),
-            Some(o) => self.repo(ui, o, cx).into_any_element(),
+            Some(o) => self.repo(ui, o, window, cx).into_any_element(),
         };
         div()
             .flex()
@@ -405,7 +405,7 @@ impl Rail {
             .child(ScrollY::new(ui, "rail-git", body).fill())
     }
 
-    fn repo(&self, ui: &Ui, o: &GitOverview, cx: &mut Context<Self>) -> Div {
+    fn repo(&self, ui: &Ui, o: &GitOverview, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let tk = ui.tk;
         let pending = self.git.pending.is_some();
         let files = self.changes.data.as_ref().map_or(&[][..], |c| &c.files[..]);
@@ -692,7 +692,9 @@ impl Rail {
                             .child(icon("trash", ui.r(0.875), tk.foreground)),
                     )
             }));
+        // One count down the whole tab: a history row lands where the hints above it leave it.
         let mut spread = Spread::default();
+        let changes = self.changes_panel(ui, pending, &mut spread, window, cx);
         let history = div()
             .flex()
             .flex_col()
@@ -720,7 +722,7 @@ impl Rail {
             .children(error)
             .children(merging)
             .child(form)
-            .child(self.changes_panel(ui, pending, cx))
+            .child(changes)
             .child(Self::section(
                 ui,
                 "git-stashes",

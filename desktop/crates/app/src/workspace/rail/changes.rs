@@ -48,6 +48,12 @@ pub fn diff_lines(text: &str) -> Vec<&str> {
         .collect()
 }
 
+/// 11px text under a fractional line height. The browser rounds the space above such a line down and GPUI does not, so the
+/// words go a pixel up.
+pub(super) fn raised(text: impl Into<SharedString>) -> Div {
+    div().relative().top(px(-1.)).child(text.into())
+}
+
 impl Rail {
     /// Reads every open diff again: the files changed, so the diffs may have.
     pub(super) fn load_diffs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -113,7 +119,7 @@ impl Rail {
         let mut rows: Vec<AnyElement> = Vec::new();
         // `leading-relaxed` at 11px is 17.875px a line, which GPUI rounds: each line's box takes whole pixels that keep the total.
         let mut spread = Spread::default();
-        let mut line = || px(spread.next(ui.rem * 0.6875 * 1.625));
+        let mut line = |text: SharedString| raised(text).h(px(spread.next(ui.rem * 0.6875 * 1.625)));
         for (n, part) in data.parts.iter().enumerate() {
             if headed {
                 let key = match part.layer {
@@ -131,7 +137,7 @@ impl Rail {
                         .line_height(relative(1.625))
                         .medium()
                         .text_color(tk.muted_foreground)
-                        .child(div().h(line()).child(ui.t(key)))
+                        .child(line(ui.t(key)))
                         .into_any_element(),
                 );
             }
@@ -143,7 +149,7 @@ impl Rail {
                         .text(ui, Size::Rem(0.6875))
                         .line_height(relative(1.625))
                         .text_color(tk.muted_foreground)
-                        .child(div().h(line()).child(ui.t("files.binary")))
+                        .child(line(ui.t("files.binary")))
                         .into_any_element(),
                 );
             }
@@ -157,11 +163,7 @@ impl Rail {
                         .when(l.starts_with('-'), |d| d.bg(tk.bad.opacity(0.15)))
                         .when(hunk, |d| d.pt(ui.r(0.25)).text_color(tk.info))
                         .whitespace_nowrap()
-                        .child(
-                            div()
-                                .h(line())
-                                .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() }),
-                        )
+                        .child(line(if l.is_empty() { " ".into() } else { l.to_owned().into() }))
                         .into_any_element(),
                 );
             }
@@ -388,8 +390,15 @@ impl Rail {
             .into_any_element()
     }
 
-    /// The Git tab's list of changed files: grouped by who changed them, each row opening its diff.
-    pub(super) fn changes_panel(&self, ui: &Ui, pending: bool, cx: &mut Context<Self>) -> Div {
+    /// The Git tab's list of changed files: grouped by who changed them, each row opening its diff. `spread` is the tab's.
+    pub(super) fn changes_panel(
+        &self,
+        ui: &Ui,
+        pending: bool,
+        spread: &mut Spread,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let tk = ui.tk;
         let data = self.changes.data.as_ref();
         let team: Vec<&FileChange> = data.map_or(vec![], |d| {
@@ -405,45 +414,62 @@ impl Rail {
                 .collect()
         });
         let before: Vec<&FileChange> = data.map_or(vec![], |d| d.files.iter().filter(|f| f.by.is_none()).collect());
-        let group = |title: SharedString, files: &[&FileChange], hint: Option<SharedString>, cx: &mut Context<Self>| {
-            (!files.is_empty()).then(|| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(ui.r(0.375))
-                    .child(
-                        div()
-                            .flex()
-                            .items_baseline()
-                            .gap(ui.r(0.375))
-                            .px(ui.r(0.25))
-                            .text(ui, Size::Xs)
-                            .medium()
-                            .text_color(tk.muted_foreground)
-                            .child(title)
-                            .child(
-                                div()
-                                    .font_features(crate::fonts::tabular())
-                                    .child(files.len().to_string()),
-                            ),
-                    )
-                    .children(hint.map(|hint| {
-                        div()
-                            .px(ui.r(0.25))
-                            .text(ui, Size::Rem(0.6875))
-                            .line_height(relative(1.625))
-                            .text_color(tk.muted_foreground)
-                            .child(hint)
-                    }))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(ui.r(0.375))
-                            .children(files.iter().map(|f| self.change_row(ui, f, pending, cx))),
-                    )
-            })
-        };
+        let mut group =
+            |title: SharedString, files: &[&FileChange], hint: Option<SharedString>, cx: &mut Context<Self>| {
+                (!files.is_empty()).then(|| {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(ui.r(0.375))
+                        .child(
+                            div()
+                                .flex()
+                                .items_baseline()
+                                .gap(ui.r(0.375))
+                                .px(ui.r(0.25))
+                                .text(ui, Size::Xs)
+                                .medium()
+                                .text_color(tk.muted_foreground)
+                                .child(title)
+                                .child(
+                                    div()
+                                        .font_features(crate::fonts::tabular())
+                                        .child(files.len().to_string()),
+                                ),
+                        )
+                        .children(hint.map(|hint| {
+                            // How many lines the hint wraps to shows once it is drawn: until then it takes the height GPUI gives it.
+                            let lines =
+                                window.use_keyed_state(SharedString::from(format!("{hint}-lines")), cx, |_, _| 0f32);
+                            let line = ui.rem * 0.6875 * 1.625;
+                            let height = spread.next(line * *lines.read(cx));
+                            div()
+                                .when(height > 0., |d| d.h(px(height)))
+                                .on_children_prepainted(move |bounds, _, cx| {
+                                    let Some(text) = bounds.first() else { return };
+                                    let now = (f32::from(text.size.height) / line).round();
+                                    lines.update(cx, |l, cx| {
+                                        if *l != now {
+                                            *l = now;
+                                            cx.notify();
+                                        }
+                                    });
+                                })
+                                .px(ui.r(0.25))
+                                .text(ui, Size::Rem(0.6875))
+                                .line_height(relative(1.625))
+                                .text_color(tk.muted_foreground)
+                                .child(raised(hint))
+                        }))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(ui.r(0.375))
+                                .children(files.iter().map(|f| self.change_row(ui, f, pending, cx))),
+                        )
+                })
+            };
         let any = data.is_some_and(|d| !d.files.is_empty());
         let staged = data.is_some_and(|d| d.files.iter().any(|f| f.staged));
         let toolbar =
