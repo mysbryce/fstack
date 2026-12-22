@@ -1,17 +1,22 @@
-//! `fgraph`: the command sessions run to read and keep the code graph (`fstack fgraph ...`). Its output, its exit
-//! codes and its complaints are those of the Bun script it replaces, down to the words of its argument errors.
+//! `fgraph`: the command sessions run to read and keep the code graph (`fstack fgraph ...`): the symbols read from the
+//! code, and the nodes sessions add. Its arguments and its complaints are those of the Bun script it replaces.
 
 use crate::graph::{GRAPH_DIR, find_nodes, is_node_name, load_graph, make_span, read_lines, remove_node, save_node};
 use crate::js::{number, relative, resolve, trim};
+use crate::symbols::{self, CodeMap, Link};
 use fstack_core::{GraphNode, GraphSpan};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "fgraph: the code graph of this folder, in .fstack/graph
+const USAGE: &str =
+    "fgraph: the code graph of this folder: its symbols (functions, types), read from the code each time,
+and the nodes sessions add, in .fstack/graph
 
-  fgraph find [WORDS...]        nodes that match by name, file or knowledge, best first; no words: every node
-  fgraph show NODE              one node: what is known, its lines, and its links both ways
-  fgraph file PATH [LINE]       the nodes that cover a file, or one line of it
+  fgraph find [WORDS...]        nodes and symbols that match by name, file or what is said of them, best first;
+                                no words: every node
+  fgraph show NODE              one node: what is known, its lines, its symbols, and its links both ways
+  fgraph show SYMBOL|PATH:LINE  one symbol: its signature, what it calls and uses, and what calls it, each with its line
+  fgraph file PATH [LINE]       a file's nodes and symbols in order, or those at one line of it
   fgraph add NODE [--file PATH --lines FROM-TO]... [--know TEXT]... [--link NODE]...
                                 make a node or add to it; a span replaces the node's span in that file
   fgraph rm NODE [--file PATH]... [--know NUMBER]... [--link NODE]...
@@ -123,6 +128,88 @@ fn brief(node: &GraphNode) -> String {
     out.join("\n")
 }
 
+/// The longest list of symbols printed; the rest is a number.
+const MANY: usize = 40;
+
+fn lines_of(from: u32, to: u32) -> String {
+    if to > from {
+        format!("{from}-{to}")
+    } else {
+        from.to_string()
+    }
+}
+
+fn symbol_line(map: &CodeMap, i: usize) -> String {
+    let s = &map.symbols[i];
+    format!("{}  {}:{}  {}", s.full(), s.file, lines_of(s.from, s.to), s.sig)
+}
+
+/// Symbols under a heading, each file once with its symbols and their lines after it.
+fn by_file(what: &str, map: &CodeMap, links: &[Link], most: usize) -> Vec<String> {
+    let mut files: Vec<(&str, Vec<String>)> = Vec::new();
+    for l in links.iter().take(most) {
+        let s = &map.symbols[l.to];
+        let one = format!("{}:{}", s.full(), l.line);
+        match files.iter_mut().find(|(f, _)| *f == s.file) {
+            Some((_, list)) => list.push(one),
+            None => files.push((&s.file, vec![one])),
+        }
+    }
+    let mut out: Vec<String> = files
+        .iter()
+        .map(|(f, list)| format!("    {f}  {}", list.join(", ")))
+        .collect();
+    if links.len() > most {
+        out.push(format!("    +{} more", links.len() - most));
+    }
+    if !out.is_empty() {
+        out.insert(0, format!("  {what}:"));
+    }
+    out
+}
+
+fn show_symbol(map: &CodeMap, i: usize, nodes: &[GraphNode]) -> String {
+    let s = &map.symbols[i];
+    let mut out = vec![format!("{}  {}:{}", s.full(), s.file, lines_of(s.from, s.to))];
+    out.extend(
+        [&s.sig, &s.doc]
+            .iter()
+            .filter(|t| !t.is_empty())
+            .map(|t| format!("  {t}")),
+    );
+    // What it calls is given where that is defined, and what calls it where the call is.
+    let defined = |links: &[Link]| -> Vec<Link> {
+        let line = |l: &Link| Link {
+            line: map.symbols[l.to].from,
+            ..*l
+        };
+        links.iter().map(line).collect()
+    };
+    // A test's callers are tests too: they are its callers.
+    let (tests, callers): (Vec<Link>, Vec<Link>) =
+        map.used_by()[i].iter().partition(|l| map.symbols[l.to].test && !s.test);
+    out.extend(by_file("calls", map, &defined(&s.calls), MANY));
+    out.extend(by_file("uses", map, &defined(&s.uses), MANY));
+    out.extend(by_file("used by", map, &callers, MANY));
+    out.extend(by_file("in tests", map, &tests, 8));
+    if let Some(n) = map.unsure.get(&s.name) {
+        out.push(format!(
+            "  {n} more calls to a {} could be to this one: search for them",
+            s.name
+        ));
+    }
+    let covers = |n: &&GraphNode| {
+        n.spans
+            .iter()
+            .any(|x| x.file == s.file && x.from <= s.to && s.from <= x.to)
+    };
+    let known: Vec<&str> = nodes.iter().filter(covers).map(|n| n.name.as_str()).collect();
+    if !known.is_empty() {
+        out.push(format!("  nodes: {}", known.join(", ")));
+    }
+    out.join("\n")
+}
+
 #[derive(Debug, Default)]
 struct Args {
     file: Vec<String>,
@@ -215,24 +302,70 @@ pub fn run_in(cwd: &Path, argv: &[String]) -> Result<Out, String> {
 
     match cmd {
         "find" => {
-            if nodes.is_empty() {
+            let map = symbols::read(cwd);
+            if nodes.is_empty() && map.symbols.is_empty() {
                 return ok(format!(
-                    "No code graph yet in {}. Add nodes with fgraph add.",
+                    "No code and no nodes in {}. Add nodes with fgraph add.",
                     cwd.display()
                 ));
             }
             let words: Vec<&str> = name.into_iter().chain(rest).filter(|w| !w.is_empty()).collect();
-            let found = find_nodes(&nodes, &words.join(" "));
-            ok(if found.is_empty() {
-                "No node matches.".to_owned()
+            let mut out: Vec<String> = find_nodes(&nodes, &words.join(" "))
+                .iter()
+                .take(20)
+                .map(|n| brief(n))
+                .collect();
+            if words.is_empty() {
+                let files = map.symbols.iter().filter(|s| s.kind == "file").count();
+                out.push(format!(
+                    "{} nodes. {} symbols in {files} files: give words to find them.",
+                    nodes.len(),
+                    map.symbols.len() - files
+                ));
+                return ok(out.join("\n"));
+            }
+            let found = map.find(&words.join(" "), false);
+            out.extend(found.iter().take(20).map(|&i| symbol_line(&map, i)));
+            if found.len() > 20 {
+                out.push(format!("+{} more symbols: give more words.", found.len() - 20));
+            }
+            ok(if out.is_empty() {
+                "Nothing matches.".to_owned()
             } else {
-                found.iter().take(20).map(|n| brief(n)).collect::<Vec<_>>().join("\n")
+                out.join("\n")
             })
         }
         "show" => {
-            let node =
-                node_named(name)?.ok_or_else(|| format!("no node {}: fgraph find lists them", name.unwrap_or("")))?;
-            ok(show(node, &nodes))
+            let name = name.unwrap_or("");
+            let node = nodes.iter().find(|n| n.name == name);
+            let map = symbols::read(cwd);
+            let found = match name.rsplit_once(':').map(|(f, l)| (f, l.parse::<u32>())) {
+                Some((file, Ok(line))) => map.at(&rel(file)?, line).into_iter().collect(),
+                _ => map.named(name),
+            };
+            let mut out = Vec::new();
+            if let Some(node) = node {
+                out.push(show(node, &nodes));
+                let at = |to: usize| Link {
+                    to,
+                    line: map.symbols[to].from,
+                };
+                let held: Vec<Link> = map.covered(node).into_iter().map(at).collect();
+                out.extend(by_file("symbols", &map, &held, MANY));
+            }
+            match found[..] {
+                [] if node.is_none() => return Err(format!("no node or symbol {name}: fgraph find lists them")),
+                [] => {}
+                [i] => out.push(show_symbol(&map, i, &nodes)),
+                _ => {
+                    out.push(format!(
+                        "{} symbols have that name: fgraph show PATH:LINE gives one.",
+                        found.len()
+                    ));
+                    out.extend(found.iter().take(MANY).map(|&i| symbol_line(&map, i)));
+                }
+            }
+            ok(out.join("\n"))
         }
         "file" => {
             let Some(name) = name.filter(|n| !n.is_empty()) else {
@@ -240,7 +373,7 @@ pub fn run_in(cwd: &Path, argv: &[String]) -> Result<Out, String> {
             };
             let file = rel(name)?;
             let line = rest.first().filter(|l| !l.is_empty()).map(|l| number(l));
-            let hits: Vec<String> = nodes
+            let mut out: Vec<String> = nodes
                 .iter()
                 .filter(|n| {
                     n.spans
@@ -249,13 +382,34 @@ pub fn run_in(cwd: &Path, argv: &[String]) -> Result<Out, String> {
                 })
                 .map(brief)
                 .collect();
+            let map = symbols::read(cwd);
+            match line {
+                Some(l) => out.extend(map.at(&file, l as u32).map(|i| show_symbol(&map, i, &nodes))),
+                None => {
+                    let of_file = |test: bool| {
+                        let mine = map
+                            .symbols
+                            .iter()
+                            .filter(|s| s.file == file && s.kind != "file" && s.test == test);
+                        mine.map(|s| format!("{}  {}  {}", lines_of(s.from, s.to), s.full(), s.sig))
+                            .collect::<Vec<_>>()
+                    };
+                    let (code, tests) = (of_file(false), of_file(true));
+                    // A file of tests is its tests; elsewhere a number is enough.
+                    let more = tests.len();
+                    out.extend(if code.is_empty() { tests } else { code.clone() });
+                    if !code.is_empty() && more > 0 {
+                        out.push(format!("+{more} in tests"));
+                    }
+                }
+            }
             let shown = line
                 .filter(|l| *l != 0.0 && !l.is_nan())
                 .map_or(String::new(), |l| format!(":{l}"));
-            ok(if hits.is_empty() {
-                format!("No node covers {file}{shown}.")
+            ok(if out.is_empty() {
+                format!("No node or symbol covers {file}{shown}.")
             } else {
-                hits.join("\n")
+                out.join("\n")
             })
         }
         "add" => {
@@ -416,7 +570,7 @@ mod tests {
         fs::create_dir(cwd.join(".fstack")).unwrap();
         fs::write(cwd.join(".fstack/.gitignore"), "*\n").unwrap();
         let f = file.to_str().unwrap();
-        assert!(out(cwd, &["find"]).contains("No code graph yet"));
+        assert!(out(cwd, &["find"]).ends_with("0 nodes. 1 symbols in 1 files: give words to find them."));
         let added = out(
             cwd,
             &[
@@ -446,7 +600,26 @@ mod tests {
         assert!(out(cwd, &["show", "pay"]).contains("linked from: cart-total"));
         assert!(out(cwd, &["find", "sums"]).starts_with("cart-total  src/cart.ts:1-3"));
         assert!(out(cwd, &["file", f, "2"]).contains("cart-total"));
-        assert!(out(cwd, &["file", f, "9"]).contains("No node covers"));
+        // The symbols are there without a node, and say what the nodes know of them.
+        fs::write(
+            cwd.join("src/pay.ts"),
+            "import { total } from \"./cart\";\nfunction pay() {\n  total();\n}\n",
+        )
+        .unwrap();
+        let shown =
+            "total  src/cart.ts:1-3\n  function total()\n  used by:\n    src/pay.ts  pay:3\n  nodes: cart-total";
+        assert_eq!(out(cwd, &["show", "total"]), shown);
+        let at = format!("{f}:2");
+        assert_eq!(out(cwd, &["show", &at]), shown);
+        assert!(out(cwd, &["show", "cart-total"]).ends_with("  symbols:\n    src/cart.ts  total:1"));
+        assert_eq!(
+            out(cwd, &["find", "total"]).lines().last(),
+            Some("total  src/cart.ts:1-3  function total()")
+        );
+        assert!(out(cwd, &["file", f]).ends_with("1-3  total  function total()"));
+        assert!(fg(cwd, &["show", "nothing"]).unwrap_err().contains("no node or symbol"));
+        fs::remove_file(cwd.join("src/pay.ts")).unwrap();
+        assert!(out(cwd, &["file", f, "9"]).contains("No node or symbol covers"));
 
         fs::write(&file, "// note\n\nexport function total() {\n  return 1;\n}\n").unwrap();
         assert_eq!(

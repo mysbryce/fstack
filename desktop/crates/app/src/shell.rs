@@ -1199,6 +1199,11 @@ mod tests {
         std::fs::create_dir(lab.work.join("src")).unwrap();
         std::fs::write(lab.work.join("a.ts"), "export const a = 1;\n").unwrap();
         std::fs::write(lab.work.join("src/b.md"), "# B\n\ntext\n").unwrap();
+        let code = "/// Adds.\nfn sum() {}\nstruct Cart;\nimpl Cart {\n    fn total(&self) { sum() }\n}\n";
+        std::fs::write(lab.work.join("src/cart.rs"), code).unwrap();
+        std::fs::create_dir_all(lab.work.join(".fstack/graph")).unwrap();
+        let node = r#"{"knowledge":["Sums"],"spans":[{"file":"src/cart.rs","from":2,"to":2,"head":"fn sum() {}","tail":"fn sum() {}"}],"links":["gone"]}"#;
+        std::fs::write(lab.work.join(".fstack/graph/cart.json"), node).unwrap();
         git(&["init", "-q"]);
         git(&["add", "-A"]);
         git(&["commit", "-qm", "one"]);
@@ -1284,10 +1289,19 @@ mod tests {
                     vcx.simulate_resize(gpui_kit::size(px(w), px(h)));
                 }
             }
-            // The picker shows this computer's own folders, which are no place for a monkey.
+            // It closed the window.
+            if vcx.windows().is_empty() {
+                return;
+            }
             vcx.update(|window, cx| {
+                // The picker shows this computer's own folders, which are no place for a monkey.
                 if let Some(form) = shell.read(cx).form.clone() {
                     form.update(cx, |form, cx| form.leave_folders(window, cx));
+                }
+                // The graph tab does not read by itself in a test.
+                let body = shell.read(cx).body(cx);
+                if let Some(graph) = body.and_then(|b| b.read(cx).graph_view().cloned()) {
+                    graph.update(cx, |g, cx| g.read_now(&lab.work, cx));
                 }
             });
             for ws in backend::workspaces(&lab.env) {
@@ -1302,7 +1316,6 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
             vcx.run_until_parked();
-            // It closed the window.
             if vcx.windows().is_empty() {
                 return;
             }

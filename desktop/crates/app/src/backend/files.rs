@@ -4,6 +4,7 @@
 use super::{Env, Failure};
 use fstack_core::{FileView, GraphNode, Suggestions};
 use fstack_folder::files::Image;
+use fstack_folder::symbols::CodeMap;
 
 /// The refusal `saveFile` answers when the file changed since the edits began.
 pub const FILE_CHANGED: &str = "err.fileChanged";
@@ -33,8 +34,9 @@ pub async fn complete(
     Ok(env.runtime.complete(id, path, text, line, character).await?)
 }
 
-pub async fn graph(env: &Env, id: &str) -> Result<Vec<GraphNode>, Failure> {
-    Ok(env.runtime.graph(id).await?)
+/// The nodes sessions keep, and the symbols of the code itself.
+pub async fn graph(env: &Env, id: &str) -> Result<(Vec<GraphNode>, CodeMap), Failure> {
+    Ok((env.runtime.graph(id).await?, env.runtime.symbols(id).await?))
 }
 
 /// An image of the folder, for the preview.

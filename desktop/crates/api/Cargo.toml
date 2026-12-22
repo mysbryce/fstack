@@ -9,6 +9,7 @@ base64.workspace = true
 dunce.workspace = true
 fstack-agents.workspace = true
 fstack-core.workspace = true
+fstack-folder.workspace = true
 globset.workspace = true
 icu_collator.workspace = true
 regex.workspace = true
