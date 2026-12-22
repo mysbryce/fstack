@@ -483,17 +483,21 @@ async fn read_lines(
 
 async fn read_err(ws: &Arc<Ws>, name: &str, launch: u64, err: Option<ChildStderr>) {
     let Some(mut err) = err else { return };
-    let mut chunk = vec![0; 8192];
+    let (mut chunk, mut held) = (vec![0; 8192], vec![]);
     while let Ok(n) = err.read(&mut chunk).await {
         if n == 0 {
             break;
         }
-        heard(
-            &mut ws.lock(),
-            name,
-            launch,
-            Some(&String::from_utf8_lossy(&chunk[..n])),
-        );
+        held.extend_from_slice(&chunk[..n]);
+        // A letter the read cut in two waits for its other half.
+        let cut = held.utf8_chunks().last().map_or(0, |c| {
+            let half = std::str::from_utf8(c.invalid()).is_err_and(|e| e.error_len().is_none());
+            if half { c.invalid().len() } else { 0 }
+        });
+        let rest = held.split_off(held.len() - cut);
+        let text = String::from_utf8_lossy(&held);
+        heard(&mut ws.lock(), name, launch, Some(&text));
+        held = rest;
     }
 }
 

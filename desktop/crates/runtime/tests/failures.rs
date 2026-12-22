@@ -803,3 +803,17 @@ fn a_process_the_cli_leaves_behind_does_not_keep_the_turn_running() {
     assert_eq!(s.turns[0].outcome, Outcome::Ok, "{}", show(&s));
     lab.stop();
 }
+
+#[test]
+fn a_long_thai_error_keeps_every_letter() {
+    // Three bytes a letter, so a read that ends at a power of two cuts one in half.
+    let thai = "ก".repeat(3000);
+    let mut lab = Lab::new(json!([{ "for": "claude", "stderr": thai, "error": "Invalid API key" }]));
+    lab.start();
+    let ws = lab.create(json!({}));
+    lab.rt().send(&ws.id, "orchestrator", "hello", None, false).unwrap();
+    let s = lab.settle(&ws.id);
+    let text = notes(&s, "note.failed")[0].text.clone();
+    assert!(text.contains("กกก") && !text.contains('\u{FFFD}'), "{text}");
+    lab.stop();
+}
