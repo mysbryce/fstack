@@ -382,11 +382,17 @@ pub async fn run_turn(
     data: &Path,
     emit: &mut dyn FnMut(Event),
 ) {
+    // Some providers repeat a refused key in their error, which goes to the log. A short one is no key but a placeholder.
+    let key = target.as_ref().map_or(String::new(), |t| t.api_key.clone());
     let mut last = String::new();
     if let Err(error) = turn_rounds(turn, cwd, target, data, emit, &mut last).await {
         emit(Event::Done {
             text: last,
-            error: Some(error),
+            error: Some(if key.len() < 8 {
+                error
+            } else {
+                error.replace(&key, "[key]")
+            }),
         });
     }
 }
@@ -679,6 +685,31 @@ mod tests {
         assert_eq!(
             event_lines(&missing),
             [json!({ "type": "done", "text": "", "error": "conversation nope not found" })]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_repeats_the_key_in_its_error_does_not_put_it_in_the_log() {
+        let p = serve(vec![Step::Status {
+            code: 401,
+            body: json!({ "error": { "message": "Incorrect API key provided: sk-0123456789" } }),
+            headers: vec![],
+        }])
+        .await;
+        let target = ApiTarget {
+            id: "p/m".into(),
+            base_url: p.base_url.clone(),
+            api_key: "sk-0123456789".into(),
+            model: "m".into(),
+            params: Map::new(),
+        };
+        let turn = json!({ "model": "p/m", "effort": "", "permission": "edit", "allow": [], "prompt": "go" });
+        let mut events = Vec::new();
+        let (cwd, data, turn) = (tmp(), tmp(), serde_json::from_value(turn).unwrap());
+        run_turn(&turn, cwd.path(), Ok(target), data.path(), &mut |e| events.push(e)).await;
+        assert_eq!(
+            event_lines(&events).last().unwrap()["error"],
+            "HTTP 401 Unauthorized: Incorrect API key provided: [key]"
         );
     }
 
