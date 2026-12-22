@@ -1988,7 +1988,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-agents"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "fstack-core",
  "fstack-folder",
@@ -2002,7 +2002,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-api"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "dunce",
@@ -2021,7 +2021,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-app"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "dirs 7.0.0",
@@ -2050,7 +2050,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "dirs 7.0.0",
  "indexmap",
@@ -2061,7 +2061,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-folder"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "dirs 7.0.0",
  "dunce",
@@ -2080,7 +2080,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-runtime"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "dirs 7.0.0",
@@ -2102,7 +2102,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-snapshot"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "fstack-app",
  "fstack-core",
@@ -2112,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "fstack-updater"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "fstack-core",
  "icu_collator",
