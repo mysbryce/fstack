@@ -242,12 +242,13 @@ fn read_chat(file: &Path, item: fn(&str) -> Option<Item>) -> Option<Folded> {
 }
 
 fn one(s: &str, max: usize, end: bool) -> String {
-    let cut = match (len16(s) > max, end) {
-        (false, _) => s.to_string(),
-        (true, true) => format!("…{}", tail(s, max)),
-        (true, false) => format!("{}…", head(s, max)),
-    };
-    SECRET.replace_all(&cut, "[secret]").into_owned()
+    // Masked before it is cut: half a key is no longer known as one.
+    let s = SECRET.replace_all(s, "[secret]");
+    match (len16(&s) > max, end) {
+        (false, _) => s.into_owned(),
+        (true, true) => format!("…{}", tail(&s, max)),
+        (true, false) => format!("{}…", head(&s, max)),
+    }
 }
 
 /// The day of a time in milliseconds, as `YYYY-MM-DD` (the first ten characters of `toISOString`).
@@ -740,5 +741,18 @@ mod tests {
         let out = gather_history(home.path(), &[]);
         assert!(len16(&out) < HISTORY_MAX + 500);
         assert!(out.contains("19-5 ") && !out.contains("\nuser: 0-0 "));
+    }
+
+    #[test]
+    fn a_key_cut_in_two_is_still_masked() {
+        let key = format!("sk-{}", "a1".repeat(20));
+        let reply = one(
+            &format!("your key {key} {}", "x".repeat(REPLY_MAX - 21)),
+            REPLY_MAX,
+            true,
+        );
+        assert!(!reply.contains("a1"), "{reply}");
+        let text = one(&format!("{} {key}", "x".repeat(MESSAGE_MAX - 11)), MESSAGE_MAX, false);
+        assert!(!text.contains("a1"), "{text}");
     }
 }
