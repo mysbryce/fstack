@@ -106,6 +106,46 @@ impl Ui {
         px(px16 * self.rem / 16.)
     }
 
+    /// The px that lengths of these rems have on the page and not here: GPUI rounds each to whole px before it lays out (a
+    /// half goes down), the browser rounds only where a box ends up. At a root of 14, 18 or 20px most are fractions, so rows
+    /// drift apart down a list.
+    pub fn lost(&self, rems: &[f32]) -> f32 {
+        rems.iter().map(|n| n * self.rem).map(|v| v - (v - 0.501).ceil()).sum()
+    }
+
+    /// A line height of `n` rem in whole px, a half going up: left to GPUI, float noise sends a half either way.
+    pub fn line(&self, n: f32) -> Pixels {
+        px((n * self.rem + 0.001).round())
+    }
+
+    /// What `line` loses of the page's line height.
+    pub fn lost_line(&self, n: f32) -> f32 {
+        n * self.rem - f32::from(self.line(n))
+    }
+
+    /// Where the browser puts the baseline of `size` text in a line of `line` rem, in px from the line's top: it rounds the
+    /// font's ascent and descent to whole px, and the space above them down.
+    pub fn baseline(&self, size: Size, line: f32, mono: bool) -> f32 {
+        let z = size.rem() * self.rem;
+        let [(ascent, descent), _] = fonts::metrics(z, mono);
+        let (ascent, descent) = ((ascent * z).round(), (descent * z).round());
+        // The page's `text-xs` line is 1.33333 times its text, a hair under the whole number.
+        let hair = if matches!(size, Size::Xs) { -0.001 } else { 0.001 };
+        // In 64ths of a pixel, cut at each step.
+        let line = ((line * self.rem + hair) * 64.).floor();
+        let above = ((line - (ascent + descent) * 64.) / 2.).trunc();
+        (above / 64.).floor() + ascent
+    }
+
+    /// How far `size` text moves in a line of `line` rem to sit on the browser's baseline (negative is up). GPUI rounds the
+    /// line, centres the font in it as it is and rounds where that puts the baseline, with a half going up the page.
+    pub fn lift(&self, size: Size, line: f32, mono: bool) -> Pixels {
+        let z = size.rem() * self.rem;
+        let [_, (ascent, descent)] = fonts::metrics(z, mono);
+        let own = (f32::from(self.line(line)) - (ascent + descent) * z) / 2. + ascent * z;
+        px(self.baseline(size, line, mono) - (own - 0.5).ceil())
+    }
+
     /// The page's `rounded-*` corner: `--radius` is 0.75rem, and the scale multiplies it.
     pub fn radius(&self, factor: f32) -> Pixels {
         px(0.75 * self.rem * factor)
@@ -163,6 +203,16 @@ pub trait Tw: Styled + Sized {
         self.text_size(rems(size.rem()))
             .line_height(size.leading(ui.rem))
             .font_family(fonts::MONO)
+    }
+
+    /// Text of `size` whose line is `line` rem, on the browser's baseline (`Ui::lift`). For an element that is only words:
+    /// a background or a padding of its own would move with them.
+    fn lifted(self, ui: &Ui, size: Size, line: f32) -> Self {
+        self.relative().top(ui.lift(size, line, false))
+    }
+
+    fn lifted_mono(self, ui: &Ui, size: Size, line: f32) -> Self {
+        self.relative().top(ui.lift(size, line, true))
     }
 
     fn medium(self) -> Self {
@@ -266,5 +316,46 @@ pub fn agent_name(agent: AgentKind) -> &'static str {
         AgentKind::Codex => "codex",
         AgentKind::Agy => "agy",
         AgentKind::Api => "api",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Locale, Size, Tokens, Ui, px};
+
+    fn at(rem: f32) -> Ui {
+        Ui {
+            tk: Tokens::default(),
+            rem,
+            locale: Locale::En,
+            width: 1280.,
+        }
+    }
+
+    #[test]
+    fn a_baseline_is_where_the_browser_puts_it() {
+        // Root size, text, line in rem, mono; then the baseline and how far GPUI is from it.
+        let (small, relaxed) = (Size::Rem(0.6875), 0.6875 * 1.625);
+        for (rem, size, line, mono, baseline, lift) in [
+            (16., Size::Xs, 1., false, 12., 0.),
+            (16., small, relaxed, true, 12., -1.),
+            (18., small, relaxed, true, 14., 0.),
+            (20., Size::Xs, 1., false, 14., -1.),
+            // The font is a hair taller than its line, which moves nothing.
+            (20., Size::Xs, 1., true, 15., 0.),
+        ] {
+            let ui = at(rem);
+            assert_eq!(ui.baseline(size, line, mono), baseline, "{rem} {line} {mono}");
+            assert_eq!(ui.lift(size, line, mono), px(lift), "{rem} {line} {mono}");
+        }
+    }
+
+    #[test]
+    fn lengths_lose_only_their_fractions() {
+        assert_eq!(at(16.).lost(&[0.25, 0.375, 1.75]), 0.);
+        // 3.5px is 3 and 5.25px is 5 here.
+        assert_eq!(at(14.).lost(&[0.25, 0.375]), 0.75);
+        // A line of 17.5px is 18.
+        assert_eq!(at(14.).lost_line(1.25), -0.5);
     }
 }

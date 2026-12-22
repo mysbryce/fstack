@@ -70,6 +70,18 @@ fn nearest(sizes: &[f32], size: f32) -> f32 {
         .expect("there are sizes")
 }
 
+/// The ascent and descent of the font in em, in the browser and in the family GPUI draws `size` px text with: the sans
+/// families carry the metrics tools/fonts.py gives them (`line_metrics`), the browser's whole px at their own size.
+pub fn metrics(size: f32, mono: bool) -> [(f32, f32); 2] {
+    if mono {
+        return [(1.02, 0.3); 2];
+    }
+    let real = (0.966, 0.286);
+    let cut = nearest(SIZES, size);
+    let whole = |em: f32| (em * cut).round();
+    [real, ((whole(real.0) - 0.25) / cut, (whole(real.1) + 0.25) / cut)]
+}
+
 /// The family for tight text of `size` px: SemiBold only.
 // shortcut: the tight faces are cut for 15, 18 and 24 px; at another text size the nearest one is a little off.
 pub fn tight(size: f32) -> SharedString {
@@ -78,11 +90,7 @@ pub fn tight(size: f32) -> SharedString {
 
 /// The family for text of `size` px (the nearest size that has one).
 pub fn sans(size: f32) -> SharedString {
-    let nearest = SIZES
-        .iter()
-        .copied()
-        .min_by(|a, b| (a - size).abs().total_cmp(&(b - size).abs()));
-    format!("fstack Sans {}", nearest.expect("there are sizes")).into()
+    format!("fstack Sans {}", nearest(SIZES, size)).into()
 }
 
 #[cfg(test)]

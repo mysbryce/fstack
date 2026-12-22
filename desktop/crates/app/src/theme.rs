@@ -33,6 +33,7 @@ impl Global for Radii {}
 
 /// The page's color variables for the current mode: what its `bg-muted` or `text-muted-foreground` resolve to.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(test, derive(Default))]
 pub struct Tokens {
     pub dark: bool,
     pub background: Hsla,
