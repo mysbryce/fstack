@@ -205,7 +205,14 @@ impl RenderOnce for Dropdown {
             })
         };
         let keys = on_keys(&nav, vec![true; items.len()], choose.clone(), self.close.clone());
-        let on_close = self.close.clone();
+        // The press may give the focus to what is under it, after this.
+        let on_close = {
+            let (close, nav) = (self.close.clone(), nav.clone());
+            move |window: &mut Window, cx: &mut App| {
+                Nav::restore(&nav, window, cx);
+                close(window, cx);
+            }
+        };
         let rows = items.into_iter().enumerate().map(|(i, item)| {
             let (choose, nav, light) = (choose.clone(), nav.clone(), lit == Some(i));
             div()
@@ -463,6 +470,18 @@ mod tests {
         assert!(!is_open(cx, window));
         assert!(focus_is_home(cx, window));
         assert!(chosen.borrow().is_empty(), "nothing was chosen");
+    }
+
+    #[gpui_kit::test]
+    fn a_press_outside_a_menu_gives_the_focus_back(cx: &mut TestAppContext) {
+        for kind in [Kind::Context, Kind::Dropdown] {
+            let (window, _) = rig(cx, kind, 0.);
+            let mut vcx = open(cx, window);
+            assert!(!focus_is_home(cx, window));
+            vcx.simulate_click(point(px(600.), px(500.)), Modifiers::none());
+            assert!(!is_open(cx, window));
+            assert!(focus_is_home(cx, window));
+        }
     }
 
     #[gpui_kit::test]
