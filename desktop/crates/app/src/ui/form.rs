@@ -42,13 +42,16 @@ pub fn field(
     hint_text: Option<SharedString>,
     control: impl IntoElement,
 ) -> Div {
+    let mut down = ui.steps();
+    let (name, gap) = (down.next(0.875), down.next(0.375));
+    down.next(2.);
+    let under = down.next(0.375);
     div()
         .flex()
         .flex_col()
-        .gap(ui.r(0.375))
-        .child(label(ui, text))
+        .child(label(ui, text).h(name).mb(gap))
         .child(control)
-        .children(hint_text.map(|h| hint(ui, h)))
+        .children(hint_text.map(|h| hint(ui, h).mt(under)))
 }
 
 /// A text box: the page's `Input` around GPUI Component's editing engine.
@@ -192,7 +195,8 @@ impl RenderOnce for TextArea {
                 ui.control_fill(0.3)
             })
             .children(focused.then(|| focus_ring(ui, ui.radius(1.))))
-            .child(inner)
+            // The engine pads its text by 10px and 8px; the page by 0.625rem and 0.5rem.
+            .child(div().mx(ui.r(0.625) - px(10.)).my(ui.r(0.5) - px(8.)).child(inner))
     }
 }
 

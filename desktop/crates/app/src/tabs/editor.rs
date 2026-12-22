@@ -449,7 +449,7 @@ impl CodeEditor {
         let scroll = self.state.read(cx).scroll_offset();
         // The text starts 3.5rem in, after the line numbers, and 12px down; JetBrains Mono is 0.6em wide.
         let x = ui.r(3.5) + ui.r(0.45) * menu.col as f32 + scroll.x;
-        let y = px(12.) + ui.r(1.25) * (menu.line + 1) as f32 + scroll.y;
+        let y = ui.steps().next(0.75) + ui.r(1.25) * (menu.line + 1) as f32 + scroll.y;
         let rows = menu.items.iter().enumerate().map(|(i, s)| {
             let name = match s.kind {
                 Some(2..=4) => "square-function",
@@ -538,6 +538,9 @@ impl Render for CodeEditor {
             .text_size(rems(0.75))
             .line_height(rems(1.25))
             .size_full();
+        // The engine pads its text by 10px; the page by 0.75rem. Away from the 16px root the space above a line's glyphs is a
+        // fraction, which the engine rounds up and the browser down.
+        let above = ui.steps().next(0.75) - px(if ui.rem == 16. { 10. } else { 11. });
         div()
             .id("code-editor")
             .key_context(CONTEXT)
@@ -614,7 +617,7 @@ impl Render for CodeEditor {
                     });
                 }
             }))
-            .child(div().size_full().pl(inset).pt(px(2.)).child(editor))
+            .child(div().size_full().pl(inset).pt(above).child(editor))
             .children(self.menu_view(&ui, cx))
     }
 }

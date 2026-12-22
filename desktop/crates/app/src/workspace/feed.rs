@@ -297,6 +297,8 @@ pub fn reply_card(
     body: impl IntoElement,
 ) -> Div {
     let tk = ui.tk;
+    let mut down = ui.steps();
+    let (above, head, under) = (down.next(1.), down.next(1.75), down.next(0.75));
     let lead = who.is_some_and(Who::lead);
     let avatar = who.map(|who| crate::ui::avatar::avatar(ui, ui.r(1.75), lead, who.mark(ui.r(1.), tk.foreground)));
     let cli = match who {
@@ -310,7 +312,7 @@ pub fn reply_card(
         .border_1()
         .border_color(tk.border)
         .px(ui.r(1.25))
-        .pt(ui.r(1.))
+        .pt(above)
         .pb(ui.r(1.25))
         .bg(if lead { tk.background } else { tk.surface })
         .when(lead, |d| d.shadow(shadow_sm()))
@@ -320,9 +322,16 @@ pub fn reply_card(
                 .flex()
                 .items_center()
                 .gap(ui.r(0.625))
-                .mb(ui.r(0.75))
+                .min_h(head)
+                .mb(under)
                 .children(avatar)
-                .child(div().text(ui, Size::Sm).semibold().child(text(name)))
+                .child(
+                    div()
+                        .text(ui, Size::Sm)
+                        .line_height(ui.whole_line(Size::Sm))
+                        .semibold()
+                        .child(text(name)),
+                )
                 .children(cli.map(|c| div().text(ui, Size::Xs).text_color(tk.muted_foreground).child(c)))
                 .child(
                     div()
@@ -451,6 +460,15 @@ fn tools(ui: &Rows, id: u64, entries: &[Rc<LogEntry>], window: &mut Window, cx: 
         ],
     );
     let last = entries.last().map(|e| e.text.clone()).unwrap_or_default();
+    let (above, below) = ui.pad_y(0.375, Size::Xs);
+    let mut across = ui.steps();
+    let (pad, arrow, gap, wrench, next) = (
+        across.next(0.5),
+        across.next(0.875),
+        across.next(0.5),
+        across.next(0.875),
+        across.next(0.5),
+    );
     div()
         .text(ui, Size::Xs)
         .text_color(tk.muted_foreground)
@@ -459,15 +477,16 @@ fn tools(ui: &Rows, id: u64, entries: &[Rc<LogEntry>], window: &mut Window, cx: 
                 .id(SharedString::from(format!("tools-{id}-summary")))
                 .flex()
                 .items_center()
-                .gap(ui.r(0.5))
+                .gap(next)
                 .rounded(ui.radius(1.))
-                .px(ui.r(0.5))
-                .py(ui.r(0.375))
+                .px(pad)
+                .pt(above)
+                .pb(below)
                 .cursor_pointer()
                 .hover(move |s| s.bg(tk.accent).text_color(tk.foreground))
                 .on_click(flip(&open))
-                .child(chevron(ui, is_open, tk.muted_foreground))
-                .child(icon("wrench", ui.r(0.875), tk.muted_foreground))
+                .child(chevron(ui, is_open, tk.muted_foreground).size(arrow))
+                .child(icon("wrench", wrench, tk.muted_foreground).ml(gap - next))
                 .child(div().flex_none().child(said))
                 .when(!is_open, |d| {
                     d.child(
@@ -528,6 +547,8 @@ fn notice_tone(ui: &Ui, key: &str) -> Option<Hsla> {
 fn notice(ui: &Ui, e: &LogEntry) -> Div {
     let tk = ui.tk;
     let tone = e.key.as_deref().and_then(|k| notice_tone(ui, k));
+    let page = 0.75 * 1.625 * ui.rem;
+    let (above, below) = ui.pad_line(0.375, page, px(page.round()));
     let said = match &e.key {
         Some(key) => breakable(&fstack_core::translate(ui.locale, key, e.params.as_ref())).into_owned(),
         None => breakable(&e.text).into_owned(),
@@ -539,7 +560,8 @@ fn notice(ui: &Ui, e: &LogEntry) -> Div {
             .bg(tone.map_or(tk.muted, |c| c.opacity(0.1)))
             .text_color(tone.unwrap_or(tk.muted_foreground))
             .px(ui.r(0.875))
-            .py(ui.r(0.375))
+            .pt(above)
+            .pb(below)
             .text_center()
             .relaxed(ui)
             .child(Selectable::new(&tk, said).dither(e.id))
@@ -610,6 +632,12 @@ fn handoff(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Window, c
     let to = e.to.as_deref().unwrap_or("");
     let mark = |name: &str| Who::find(sessions, name).map(|w| w.mark(ui.r(0.875), tk.muted_foreground));
     let first = e.text.lines().next().unwrap_or("").to_owned();
+    // The chip's own padding makes it the tallest thing on the row when it is there.
+    let (above, below) = if e.meta.is_some() {
+        (ui.r(0.5), ui.r(0.5))
+    } else {
+        ui.pad_y(0.5, Size::Sm)
+    };
     let name = |n: &str| {
         div()
             .flex_none()
@@ -631,7 +659,8 @@ fn handoff(ui: &Rows, e: &LogEntry, sessions: &[Session], window: &mut Window, c
                 .gap(ui.r(0.375))
                 .rounded(ui.radius(1.4))
                 .px(ui.r(0.75))
-                .py(ui.r(0.5))
+                .pt(above)
+                .pb(below)
                 .text_color(tk.muted_foreground)
                 .cursor_pointer()
                 .hover(move |s| s.text_color(tk.foreground))
@@ -890,6 +919,7 @@ fn working(state: &WorkspaceState, focus: Option<&str>) -> Vec<Working> {
 fn turn_label(ui: &Ui, n: usize, at: u64) -> Div {
     let tk = ui.tk;
     let label = ui.tp("feed.turn", &[("n", Param::from(n as u64))]);
+    let (above, below) = ui.pad_y(0.125, Size::Xs);
     let line = || div().h(px(1.)).flex_1().bg(tk.border);
     div()
         .flex()
@@ -904,7 +934,8 @@ fn turn_label(ui: &Ui, n: usize, at: u64) -> Div {
                 .border_1()
                 .border_color(tk.border)
                 .px(ui.r(0.625))
-                .py(ui.r(0.125))
+                .pt(above)
+                .pb(below)
                 .font_features(fonts::tabular())
                 .child(format!("{label}, {}", format::time(ui.locale, at))),
         )
@@ -991,6 +1022,9 @@ fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> 
             empty(ui, data.focus.as_deref()).into_any_element(),
         ),
     };
+    // Every row of the feed starts on a whole pixel, so the half of a 0.75rem gap goes to every other one.
+    let up = if ix % 2 == 1 { 0.499 } else { 0.501 };
+    let gap = (above * ui.rem + up).floor();
     let laid = div()
         .id(SharedString::from(key))
         .w_full()
@@ -1001,7 +1035,7 @@ fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> 
                 .w_full()
                 .max_w(ui.r(48.))
                 .px(ui.r(1.5))
-                .pt(ui.r(above))
+                .pt(px(gap))
                 .pb(ui.r(if last { 2. } else { 0. }))
                 .child(content),
         );

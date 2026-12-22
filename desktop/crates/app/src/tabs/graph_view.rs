@@ -350,6 +350,7 @@ impl GraphView {
     }
 
     fn list(&self, ui: &Ui, shown: &[&GraphNode], cx: &mut Context<Self>) -> Div {
+        let mut down = ui.steps();
         let tk = ui.tk;
         div()
             .child(
@@ -364,44 +365,45 @@ impl GraphView {
                         ui.tp("graph.count", &[("count", (shown.len() as u64).into())])
                     }),
             )
-            .child(
+            .child(div().flex().flex_col().children(shown.iter().enumerate().map(|(i, n)| {
+                let name = n.name.clone();
+                // Two lines of text-xs, or one, in py-1, and the gap-0.5 under them.
+                let (row, gap) = (
+                    down.next(if n.knowledge.is_empty() { 1.5 } else { 2.5 }),
+                    down.next(0.125),
+                );
                 div()
+                    .id(("graph-row", i))
                     .flex()
                     .flex_col()
-                    .gap(ui.r(0.125))
-                    .children(shown.iter().enumerate().map(|(i, n)| {
-                        let name = n.name.clone();
+                    .w_full()
+                    .h(row)
+                    .mb(gap)
+                    .rounded(ui.radius(0.6))
+                    .px(ui.r(0.375))
+                    .py(ui.r(0.25))
+                    .cursor_pointer()
+                    .hover(|d| d.bg(tk.accent))
+                    .on_click(cx.listener(move |this, _, _, cx| this.select(Some(&name), cx)))
+                    .child(
                         div()
-                            .id(("graph-row", i))
-                            .flex()
-                            .flex_col()
-                            .w_full()
-                            .rounded(ui.radius(0.6))
-                            .px(ui.r(0.375))
-                            .py(ui.r(0.25))
-                            .cursor_pointer()
-                            .hover(|d| d.bg(tk.accent))
-                            .on_click(cx.listener(move |this, _, _, cx| this.select(Some(&name), cx)))
-                            .child(
-                                div()
-                                    .overflow_hidden()
-                                    .text_ellipsis()
-                                    .whitespace_nowrap()
-                                    .mono(ui, Size::Xs)
-                                    .when(is_stale(n), |d| d.text_color(tk.warn))
-                                    .child(n.name.clone()),
-                            )
-                            .children(n.knowledge.first().map(|k| {
-                                div()
-                                    .overflow_hidden()
-                                    .text_ellipsis()
-                                    .whitespace_nowrap()
-                                    .text(ui, Size::Xs)
-                                    .text_color(tk.muted_foreground)
-                                    .child(k.clone())
-                            }))
-                    })),
-            )
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .mono(ui, Size::Xs)
+                            .when(is_stale(n), |d| d.text_color(tk.warn))
+                            .child(n.name.clone()),
+                    )
+                    .children(n.knowledge.first().map(|k| {
+                        div()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .text(ui, Size::Xs)
+                            .text_color(tk.muted_foreground)
+                            .child(k.clone())
+                    }))
+            })))
     }
 
     /// The graph itself: links under, nodes over, each at its place for the camera.

@@ -95,6 +95,30 @@ impl Size {
     }
 }
 
+/// What GPUI makes of a length: whole pixels, a half toward zero.
+fn snap(x: f32) -> f32 {
+    (x - 0.501).ceil()
+}
+
+/// Lengths in whole pixels that keep the running total of the page's fractional ones. GPUI rounds each length by itself, so a
+/// few of them in a row (or a list of rows) end up pixels away from the page's.
+pub struct Steps {
+    rem: f32,
+    half: f32,
+    exact: f32,
+    given: f32,
+}
+
+impl Steps {
+    /// The next `n` rem, in the pixels that end where the page's does.
+    pub fn next(&mut self, n: f32) -> Pixels {
+        self.exact += n * self.rem;
+        let whole = (self.exact + self.half).floor() - self.given;
+        self.given += whole;
+        px(whole)
+    }
+}
+
 impl Ui {
     pub fn new(window: &Window, cx: &App) -> Self {
         Ui {
@@ -105,9 +129,55 @@ impl Ui {
         }
     }
 
-    /// `n` rem in px.
+    /// `n` rem in px. GPUI takes a length to whole pixels before it lays anything out, a half toward zero: where lengths add up,
+    /// `steps` keeps their total.
     pub fn r(&self, n: f32) -> Pixels {
         px(n * self.rem)
+    }
+
+    /// The padding above and below a line of text of `size` that has `n` rem on each side, so that the box ends where the page's
+    /// does: `n` and the line height are each a fraction, and rounded by themselves they are a pixel off together.
+    pub fn pad_y(&self, n: f32, size: Size) -> (Pixels, Pixels) {
+        self.pad_line(n, size.rem() * self.rem * size.line_height(), size.leading(self.rem))
+    }
+
+    /// The whole pixels of a one-line text's line height, for text that is put where the page has it: the browser rounds the
+    /// space above the glyphs down, and `leading` rounds a half of a line up.
+    pub fn whole_line(&self, size: Size) -> Pixels {
+        px((size.rem() * self.rem * size.line_height() + 0.001).floor())
+    }
+
+    /// What to pad a box `h` rem tall with, above and below, so that centring puts its `whole_line` of text on the page's pixel.
+    pub fn settle(&self, h: f32, size: Size) -> (Pixels, Pixels) {
+        let room = h * self.rem - size.rem() * self.rem * size.line_height();
+        let ours = snap(h * self.rem) - f32::from(self.whole_line(size));
+        let off = 2. * (room / 2. + 0.501).floor() - ours;
+        (px(off.max(0.)), px((-off).max(0.)))
+    }
+
+    /// `pad_y` for a line that is `page` px tall there and `ours` here.
+    pub fn pad_line(&self, n: f32, page: f32, ours: Pixels) -> (Pixels, Pixels) {
+        let above = (n * self.rem + 0.501).floor();
+        let whole = (2. * n * self.rem + page + 0.501).floor();
+        (px(above), px(whole - above) - ours)
+    }
+
+    /// The same for what is laid out up from a bottom edge, where a half is the other way from the edge.
+    pub fn steps_up(&self) -> Steps {
+        Steps {
+            half: 0.499,
+            ..self.steps()
+        }
+    }
+
+    /// Lengths that follow one another along a row or down a column, from an edge that is on a whole pixel.
+    pub fn steps(&self) -> Steps {
+        Steps {
+            rem: self.rem,
+            half: 0.501,
+            exact: 0.,
+            given: 0.,
+        }
     }
 
     /// The few pixels an inline-flex control adds to its block: the browser sets it on a line, whose strut is taller than
