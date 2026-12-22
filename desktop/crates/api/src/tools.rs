@@ -297,7 +297,14 @@ impl Toolbox {
             if !wanted(&f) {
                 continue;
             }
-            let Ok(buf) = std::fs::read(dir.join(&f)) else { continue };
+            let file = dir.join(&f);
+            // Git lists what is behind a link too, which below full permission may lead out of the folder.
+            if self.permission != Permission::Full
+                && !dunce::canonicalize(&file).is_ok_and(|real| real.starts_with(&self.root))
+            {
+                continue;
+            }
+            let Ok(buf) = std::fs::read(&file) else { continue };
             if buf.len() as u64 > MAX_FILE || is_binary(&buf) {
                 continue;
             }
@@ -978,6 +985,46 @@ mod tests {
             path_in(dir.path(), "out/new.txt", false)
                 .unwrap_err()
                 .contains("outside the workspace")
+        );
+    }
+
+    /// Git lists what is behind a link as files of the repository.
+    #[tokio::test]
+    async fn grep_reads_nothing_behind_a_link_that_leads_out() {
+        let (dir, outside) = (tmp(), tmp());
+        std::fs::write(outside.path().join("secret.txt"), "the secret\n").unwrap();
+        std::fs::write(dir.path().join("mine.txt"), "no secret here\n").unwrap();
+        let run = |program: &str, args: &[&std::ffi::OsStr]| {
+            let mut cmd = std::process::Command::new(program);
+            cmd.args(args).current_dir(dir.path()).stdout(Stdio::null());
+            #[cfg(windows)]
+            std::os::windows::process::CommandExt::creation_flags(&mut cmd, NO_WINDOW);
+            assert!(cmd.status().unwrap().success(), "{program}");
+        };
+        run("git", &["init".as_ref(), "-q".as_ref()]);
+        let link = dir.path().join("out");
+        #[cfg(windows)]
+        run(
+            "cmd",
+            &[
+                "/C".as_ref(),
+                "mklink".as_ref(),
+                "/J".as_ref(),
+                link.as_ref(),
+                outside.path().as_ref(),
+            ],
+        );
+        #[cfg(not(windows))]
+        std::os::unix::fs::symlink(outside.path(), &link).unwrap();
+        // A symlink to a file needs a privilege on Windows: tried where it can be made.
+        #[cfg(windows)]
+        let _ = std::os::windows::fs::symlink_file(outside.path().join("secret.txt"), dir.path().join("file.txt"));
+        #[cfg(not(windows))]
+        std::os::unix::fs::symlink(outside.path().join("secret.txt"), dir.path().join("file.txt")).unwrap();
+        let t = toolbox(dir.path(), Permission::Edit);
+        assert_eq!(
+            text(&t, "grep", json!({ "pattern": "secret" })).await,
+            "mine.txt:1: no secret here"
         );
     }
 
