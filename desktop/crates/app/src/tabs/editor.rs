@@ -175,7 +175,16 @@ impl CodeEditor {
             return;
         }
         self.quiet = true;
-        self.state.update(cx, |s, cx| s.set_value(text.to_owned(), window, cx));
+        self.state.update(cx, |s, cx| {
+            let (scroll, selected) = (s.scroll_offset(), s.selected_range());
+            // It starts the text over: the caret and the scroll go back to where the reader had them.
+            s.set_value(text.to_owned(), window, cx);
+            s.set_selected_range(
+                text.floor_char_boundary(selected.start)..text.floor_char_boundary(selected.end),
+                cx,
+            );
+            s.set_scroll_offset(scroll, cx);
+        });
         self.quiet = false;
         self.words = None;
         self.close(cx);
@@ -786,5 +795,53 @@ mod tests {
         assert!(editor.read_with(cx, |e, _| e.suggestions()).is_empty());
         keys(cx, window, "ctrl-space");
         assert_eq!(editor.read_with(cx, |e, _| e.suggestions()), ["add", "total"]);
+    }
+
+    #[gpui_kit::test]
+    fn a_file_read_again_keeps_the_caret_and_the_scroll(cx: &mut TestAppContext) {
+        let lines = |last: &str| (0..300).map(|i| format!("line {i}\n")).collect::<String>() + last;
+        let (window, editor) = open(cx, &lines("ก"));
+        let draw = |cx: &mut TestAppContext| {
+            cx.update_window(window.into(), |_, window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+        let at = |cx: &mut TestAppContext| {
+            editor.read_with(cx, |e, cx| {
+                let state = e.state.read(cx);
+                (state.scroll_offset(), state.selected_range())
+            })
+        };
+        window
+            .update(cx, |_, window, cx| {
+                editor.update(cx, |e, cx| {
+                    e.set_caret(1000, cx);
+                    e.scroll_to_line(120, window, cx);
+                })
+            })
+            .unwrap();
+        draw(cx);
+        let before = at(cx);
+        assert!(before.0.y < gpui_kit::px(-1000.), "{before:?}");
+        let set = |cx: &mut TestAppContext, text: String| {
+            window
+                .update(cx, |_, window, cx| {
+                    editor.update(cx, |e, cx| e.set_text(&text, window, cx))
+                })
+                .unwrap();
+            draw(cx);
+        };
+        set(cx, lines("an agent's line"));
+        assert_eq!(at(cx), before);
+
+        // A caret past the end of a shorter text, or inside a character of it, goes to the nearest place that is one.
+        set(cx, "ก".repeat(300) + "ก");
+        assert_eq!(at(cx).1, 903..903);
+        editor.update(cx, |e, cx| e.set_caret(3, cx));
+        set(cx, "aกข".into());
+        assert_eq!(at(cx).1, 1..1);
     }
 }
