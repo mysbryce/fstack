@@ -41,6 +41,8 @@ use tokio::task::JoinHandle;
 pub use crate::spawn::kill_tree;
 
 const MAX_TURNS: usize = 500;
+/// How long a CLI's last output may take to arrive once it has ended.
+const LAST_OUTPUT: Duration = Duration::from_secs(3);
 
 /// Everything a started CLI needs until its turn ends.
 struct Launch {
@@ -393,9 +395,20 @@ async fn drive(ws: Arc<Ws>, l: Launch) {
             }
         });
     }
-    let read_out = read_lines(&ws, &name, launch, out, &mut parser);
-    let read_err = read_err(&ws, &name, launch, err);
-    let (status, result, ()) = tokio::join!(child.wait(), read_out, read_err);
+    let mut result = None;
+    let status = {
+        let read_out = read_lines(&ws, &name, launch, out, &mut parser, &mut result);
+        let read_err = read_err(&ws, &name, launch, err);
+        let mut reads = std::pin::pin!(async { tokio::join!(read_out, read_err) });
+        tokio::select! {
+            _ = &mut reads => child.wait().await,
+            status = child.wait() => {
+                // A process the CLI left behind (a dev server) holds its pipes open: the turn does not wait for that one.
+                let _ = tokio::time::timeout(LAST_OUTPUT, reads).await;
+                status
+            }
+        }
+    };
     let mut rt = ws.lock();
     let Some(p) = rt.procs.get_mut(&name).filter(|p| p.launch == launch) else {
         return;
@@ -434,16 +447,17 @@ async fn drive(ws: Arc<Ws>, l: Launch) {
     finish_turn(&mut rt, &name, batch, &text, error, stopped);
 }
 
-/// The CLI's own events, line by line; a line that is not one is plain output. Returns what the CLI said it ended with.
+/// The CLI's own events, line by line; a line that is not one is plain output. `result`: what the CLI said it ended with.
 async fn read_lines(
     ws: &Arc<Ws>,
     name: &str,
     launch: u64,
     out: Option<ChildStdout>,
     parser: &mut Parser,
-) -> Option<(String, Option<String>)> {
-    let mut lines = BufReader::new(out?);
-    let (mut buf, mut result): (Vec<u8>, Option<(String, Option<String>)>) = (vec![], None);
+    result: &mut Option<(String, Option<String>)>,
+) {
+    let Some(out) = out else { return };
+    let (mut lines, mut buf) = (BufReader::new(out), vec![]);
     while lines.read_until(b'\n', &mut buf).await.is_ok_and(|n| n > 0) {
         let text = String::from_utf8_lossy(&buf);
         let line = text.strip_suffix('\n').unwrap_or(&text);
@@ -456,7 +470,7 @@ async fn read_lines(
             match serde_json::from_str::<Value>(line) {
                 Ok(event) => {
                     for e in parser.parse(&event) {
-                        apply(&mut rt, name, launch, e, &mut result);
+                        apply(&mut rt, name, launch, e, result);
                     }
                 }
                 Err(err) => eprintln!("[{name}] unreadable stream line: {err}"),
@@ -465,7 +479,6 @@ async fn read_lines(
         drop(rt);
         buf.clear();
     }
-    result
 }
 
 async fn read_err(ws: &Arc<Ws>, name: &str, launch: u64, err: Option<ChildStderr>) {
