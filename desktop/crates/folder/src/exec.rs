@@ -114,6 +114,10 @@ pub async fn git_with(cwd: &Path, args: &[&str], max: usize, timeout: Option<Dur
     };
     let timed_out = done.is_none();
     if timed_out {
+        // With its hooks and helpers, which would otherwise go on and hold its output open.
+        if let Some(pid) = child.id() {
+            kill(pid).await;
+        }
         let _ = child.kill().await;
     }
     let mut err = String::from_utf8_lossy(&said.await.unwrap_or_default()).into_owned();
@@ -220,8 +224,13 @@ mod tests {
         assert!(r.cut && r.code == 0 && r.out == "ภ");
         let r = git(dir.path(), &["no-such-command"]).await;
         assert!(r.code != 0 && !r.err.is_empty() && !r.missing);
-        let hang = ["-c", "alias.hang=!sleep 5", "hang"];
+        let hang = ["-c", "alias.hang=!sleep 30", "hang"];
+        let from = std::time::Instant::now();
         let r = git_with(dir.path(), &hang, MAX, Some(Duration::from_millis(300))).await;
         assert!(r.code != 0 && r.err.contains("took longer than 0 s"));
+        assert!(
+            from.elapsed() < Duration::from_secs(20),
+            "what git started is stopped too"
+        );
     }
 }
