@@ -5,7 +5,9 @@ use super::Mend as _;
 use super::board::{task_icon, tone};
 use super::eid;
 use super::{Rail, format};
-use crate::ui::{BtnSize, Button, ScrollY, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, ring_shadow};
+use crate::ui::{
+    BtnSize, Button, HoverIf, ScrollY, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, ring_shadow,
+};
 use fstack_core::{Board, Health, HealthState, Param, Role, RosterEntry, Session, SessionStatus, TaskStatus};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -245,9 +247,7 @@ impl Rail {
             .focusable()
             .tab_stop(true)
             .focus_visible(|s| s.shadow(vec![ring_shadow(2., tk.ring)]))
-            .when(!selected, |d| {
-                d.hover(move |s| s.border_color(tk.foreground.opacity(0.25)))
-            })
+            .hover_if(!selected, move |s| s.border_color(tk.foreground.opacity(0.25)))
             .on_click(cx.listener({
                 let name = name.clone();
                 move |rail, _, _, cx| rail.focus_session(if selected { None } else { Some(name.clone()) }, cx)

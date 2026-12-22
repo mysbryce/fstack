@@ -2,7 +2,7 @@
 
 use super::menu::{APP_COMMANDS, Menu, MenuItem, Trigger, menu_items, opens_with_command, panel, trigger_at};
 use crate::backend::{self, Answer, Env, Failure};
-use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer};
+use crate::ui::{BtnSize, Button, HoverIf, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer};
 use base64::Engine as _;
 use fstack_agents::protocol::parse_task_line;
 use fstack_core::{AgentKind, BoardEdit, CliCommand, Locale, Params, Session};
@@ -850,10 +850,8 @@ impl Render for Composer {
                 .text(&ui, Size::Xs)
                 .cursor_pointer()
                 .when(on, |d| d.bg(tk.foreground).text_color(tk.background))
-                .when(!on, |d| {
-                    d.text_color(tk.muted_foreground)
-                        .hover(move |s| s.bg(tk.accent).text_color(tk.foreground))
-                })
+                .when(!on, |d| d.text_color(tk.muted_foreground))
+                .hover_if(!on, move |s| s.bg(tk.accent).text_color(tk.foreground))
                 .on_click(cx.listener(move |this, _, _, cx| this.choose(&to, cx)))
                 .child(agent_mark(
                     *agent,

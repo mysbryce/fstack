@@ -4,7 +4,7 @@ use super::format;
 use super::measure::{Face, text_width};
 use crate::fonts;
 use crate::theme::Tokens;
-use crate::ui::{Dialog, ScrollY, Size, Tip, Tw, Ui, agent_mark, dialog_header};
+use crate::ui::{Dialog, HoverIf, ScrollY, Size, Tip, Tw, Ui, agent_mark, dialog_header};
 use fstack_core::{Outcome, Param, TurnStat};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -260,7 +260,7 @@ impl Render for UsageDialog {
                     .id(SharedString::from(format!("usage-sort-{i}")))
                     .cursor_pointer()
                     .when(sort == k, |d| d.text_color(tk.foreground).underline())
-                    .when(sort != k, |d| d.hover(move |s| s.text_color(tk.foreground)))
+                    .hover_if(sort != k, move |s| s.text_color(tk.foreground))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.sort = k;
                         cx.notify();
