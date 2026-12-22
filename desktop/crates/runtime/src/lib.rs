@@ -85,6 +85,8 @@ use validate::{parse_board_edit, parse_config, str};
 /// The runtime of the team: every workspace, its sessions and the CLIs they run.
 pub struct Runtime {
     shared: Arc<Shared>,
+    /// Why each workspace file that could not be read was left out: its path and the error.
+    pub unread: Vec<String>,
     // Held so the threads the async methods run on live as long as the runtime does.
     tokio: Option<tokio::runtime::Runtime>,
 }
@@ -113,13 +115,14 @@ impl Runtime {
             .enable_all()
             .build()?;
         let shared = Shared::new(data.clone(), options, tokio.handle().clone());
+        let mut unread = vec![];
         for file in std::fs::read_dir(workspaces_dir(&data))?.flatten().map(|e| e.path()) {
             if file.extension().is_some_and(|e| e == "json") {
                 match load_workspace(&file) {
                     Ok(saved) => {
                         load(&shared, saved);
                     }
-                    Err(err) => eprintln!("could not read {}: {err}", file.display()),
+                    Err(err) => unread.push(err.to_string()),
                 }
             }
         }
@@ -140,6 +143,7 @@ impl Runtime {
         });
         Ok(Runtime {
             shared,
+            unread,
             tokio: Some(tokio),
         })
     }
