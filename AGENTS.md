@@ -25,7 +25,7 @@ desktop/           the app, a cargo workspace
     updater/       the GitHub Releases check and self-update
     app/           the `fstack` binary: the GPUI windows, the theme (theme/fstack.json), the embedded fonts and icons
   fixtures/        what the tests read: recorded CLI output, what the web app gave for the same input, a synthetic data folder
-  tools/           the headless snapshot tool, the release script, the checks of an update, and the script that cuts the fonts
+  tools/           the headless snapshot tool, the release script and the installer, the checks of both and of an update, and the script that cuts the fonts
 skills/            skills fstack installs for a workspace's CLIs, embedded in the binary; a skill's vendor/ holds git submodules
 data/              not in git: the data folder of the web app, if this clone ran it. It is the user's: never read or write it
 ```
