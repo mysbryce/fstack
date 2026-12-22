@@ -197,7 +197,14 @@ pub fn permission_choice(
             cx,
         )
         .on_click(move |_, window, cx| on(Change::Permission(p), window, cx))
-        .child(div().mt(ui.r(0.25)).child(radio(ui, permission == p)))
+        // A native radio stretches to the card's height and draws itself in the middle.
+        .child(
+            div()
+                .mt(ui.r(0.25))
+                .flex()
+                .items_center()
+                .child(radio(ui, permission == p)),
+        )
         .child(
             div()
                 .flex()
