@@ -116,6 +116,19 @@ fn rail_rem(ui: &Ui) -> f32 {
 impl WorkspacePage {
     pub fn new(shell: WeakEntity<Shell>, env: Env, id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer = cx.new(|cx| Composer::new(env.clone(), id.clone(), window, cx));
+        Self::with_composer(shell, env, id, composer, window, cx)
+    }
+
+    /// A page over a message box that is already there, from an earlier visit.
+    pub fn with_composer(
+        shell: WeakEntity<Shell>,
+        env: Env,
+        id: String,
+        composer: Entity<Composer>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let write_to = composer.read(cx).to().to_owned();
         let feed = cx.new(|cx| Feed::new(cx));
         let shared = cx.new(|_| SharedPanel::new(Default::default()));
         let subs = vec![
@@ -145,7 +158,7 @@ impl WorkspacePage {
             id,
             state: None,
             focus: None,
-            write_to: "orchestrator".into(),
+            write_to,
             now: now_ms(),
             composer,
             feed,
@@ -231,6 +244,10 @@ impl WorkspacePage {
     pub fn set_rail(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
         self.slots.rail = view;
         cx.notify();
+    }
+
+    pub fn composer(&self) -> Entity<Composer> {
+        self.composer.clone()
     }
 
     /// The rail mounted in this page, if any.

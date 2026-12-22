@@ -247,7 +247,7 @@ impl Composer {
             input,
             cwd: String::new(),
             sessions: Vec::new(),
-            to: String::new(),
+            to: "orchestrator".into(),
             active: 0,
             menu_closed: false,
             files: Vec::new(),
@@ -357,7 +357,12 @@ impl Composer {
         self.input.update(cx, |input, cx| input.focus(window, cx));
     }
 
-    pub(super) fn text(&self, cx: &App) -> String {
+    /// Who the message is for.
+    pub fn to(&self) -> &str {
+        &self.to
+    }
+
+    pub(crate) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().to_string()
     }
 

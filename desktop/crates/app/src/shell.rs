@@ -8,11 +8,12 @@ use crate::ui::{
     BtnSize, Button, Dialog, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon, ring_shadow,
 };
 use crate::update::{Ready, UpdateNotice};
-use crate::workspace::{Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
+use crate::workspace::{Composer, Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
 use crate::workspace_form::{FormEvent, WorkspaceForm};
 use fstack_core::{AgentKind, Catalog, Workspace, translate};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
@@ -30,6 +31,8 @@ pub struct Shell {
     settings: Entity<Settings>,
     /// The open workspace's page, with the id it was made for.
     page: Option<(String, Entity<WorkspacePage>)>,
+    /// Each workspace's message box, with what was typed and attached and not sent, which outlives a page.
+    composers: HashMap<String, Entity<Composer>>,
     /// The open tabs of every workspace and the edits not saved in them, which outlive a page.
     tabs: Entity<Tabs>,
     /// The tab strip and the file or graph view that sit in `page`.
@@ -110,6 +113,7 @@ impl Shell {
             form: None,
             settings,
             page: None,
+            composers: HashMap::new(),
             tabs,
             mounted: None,
             home_strip,
@@ -263,6 +267,7 @@ impl Shell {
                     }
                 }
                 FormEvent::Deleted => {
+                    this.composers.remove(&id);
                     this.route = Route::Home;
                     this.tabs.update(cx, |tabs, cx| {
                         tabs.forget(&id, cx);
@@ -550,7 +555,7 @@ impl Shell {
     }
 
     /// The page of the workspace the route shows, made when the route first reaches it and dropped when it leaves, so each
-    /// visit starts from a fresh stream and an empty message box, as the page's route does.
+    /// visit starts from a fresh stream. The message box is the one of the last visit, with what was not sent.
     /// A file or the graph opened from the rail is a tab, and the file on show lights its row in the Files tab.
     fn wire_rail(&mut self, rail: &Entity<Rail>, ws: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (tabs, id) = (self.tabs.clone(), ws.to_owned());
@@ -593,7 +598,12 @@ impl Shell {
                 return None;
             }
             let (shell, env, id) = (cx.weak_entity(), self.env.clone(), id.clone());
-            let page = cx.new(|cx| WorkspacePage::new(shell, env.clone(), id.clone(), window, cx));
+            let composer = self
+                .composers
+                .entry(id.clone())
+                .or_insert_with(|| cx.new(|cx| Composer::new(env.clone(), id.clone(), window, cx)))
+                .clone();
+            let page = cx.new(|cx| WorkspacePage::with_composer(shell, env.clone(), id.clone(), composer, window, cx));
             // Its count and name are the window's title, also while the window is away and nothing is drawn.
             cx.subscribe_in(&page, window, |this, _, _: &WorkspaceEvent, window, cx| {
                 this.chrome(window, cx)
@@ -1161,5 +1171,44 @@ mod tests {
         paint(&rig, cx);
         paint(&rig, cx);
         assert!(rail.upgrade().is_none(), "nothing keeps the rail of a page left");
+    }
+
+    #[gpui_kit::test]
+    fn a_message_not_sent_waits_in_its_workspace(cx: &mut TestAppContext) {
+        let folders = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+        let ids = std::cell::RefCell::new(Vec::new());
+        let rig = rig(cx, |env| {
+            for folder in &folders {
+                let config = config(&folder.path().to_string_lossy());
+                ids.borrow_mut().push(backend::create(env, &config).unwrap().id);
+            }
+            Route::Workspace(ids.borrow()[0].clone())
+        });
+        let ids = ids.take();
+        paint(&rig, cx);
+        let page = |cx: &mut TestAppContext| {
+            rig.window
+                .read_with(cx, |shell, _| shell.page.as_ref().expect("a page").1.clone())
+                .unwrap()
+        };
+        let text = |cx: &mut TestAppContext| page(cx).read_with(cx, |page, cx| page.composer().read(cx).text(cx));
+        let first = page(cx);
+        rig.window
+            .update(cx, |_, window, cx| {
+                first.update(cx, |page, cx| page.insert("half a thought", window, cx))
+            })
+            .unwrap();
+        for away in [Route::Workspace(ids[1].clone()), Route::Settings(Tab::General)] {
+            rig.window.update(cx, |shell, _, cx| shell.go(away, cx)).unwrap();
+            paint(&rig, cx);
+            if rig.window.read_with(cx, |shell, _| shell.page.is_some()).unwrap() {
+                assert_eq!(text(cx), "", "the other workspace has a box of its own");
+            }
+            rig.window
+                .update(cx, |shell, _, cx| shell.go(Route::Workspace(ids[0].clone()), cx))
+                .unwrap();
+            paint(&rig, cx);
+            assert_eq!(text(cx), "half a thought ");
+        }
     }
 }
