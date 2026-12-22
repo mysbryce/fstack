@@ -21,10 +21,12 @@ pub mod workspace;
 mod workspace_form;
 
 use backend::Env;
-use fstack_core::data_dir;
+use fstack_core::{data_dir, translate};
 use gpui_kit::*;
 use settings::Tab;
 use shell::{Route, Shell};
+use std::io;
+use std::path::Path;
 
 const TITLE: &str = "fstack";
 
@@ -250,25 +252,40 @@ fn windows_gone(runtime: Option<std::sync::Arc<fstack_runtime::Runtime>>, cx: &m
         backend::shutdown(runtime);
     }
     match update::restart(cx) {
-        Some(err) => update::report(&err, cx).detach_and_log_err(cx),
+        Some(err) => {
+            let message = err.message(prefs::get(cx).locale);
+            update::report("update.failed", message, cx).detach_and_log_err(cx);
+        }
         None => cx.quit(),
     }
 }
 
-pub fn run() {
-    let data = data_dir();
+fn start(data: &Path) -> io::Result<Env> {
     // What the last update left beside the program; it may wait for the old program to exit, so not on the UI thread.
     std::thread::spawn(fstack_updater::cleanup);
-    let env = match Env::start(data.clone()) {
-        Ok(env) => env,
-        Err(err) => {
-            eprintln!("fstack could not start: {err}");
-            return;
-        }
-    };
+    Env::start(data.to_owned())
+}
+
+/// Says in a window why the app could not start: a release build has no console to say it in.
+fn not_started(err: &io::Error, data: &Path, cx: &mut App) {
+    let locale = prefs::get(cx).locale;
+    let message = format!("{}: {err}", data.display());
+    let params = [("message".to_owned(), message.into())].into_iter().collect();
+    let message = translate(locale, "err.app", Some(&params));
+    cx.on_window_closed(|cx, _| cx.quit()).detach();
+    update::report("err.start", message, cx).detach_and_log_err(cx);
+}
+
+pub fn run() {
+    let data = data_dir();
+    let started = start(&data);
     gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
         init(cx);
         prefs::init(prefs::Prefs::load(&data), Some(data.clone()), cx);
+        let env = match started {
+            Ok(env) => env,
+            Err(err) => return not_started(&err, &data, cx),
+        };
         let mut runtime = Some(env.runtime.clone());
         cx.on_window_closed(move |cx, _| {
             if cx.windows().is_empty() {
@@ -305,6 +322,24 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use fstack_core::{Locale, translate};
+    use gpui_kit::{AppContext as _, TestAppContext};
+
+    #[gpui_kit::test]
+    fn an_app_that_cannot_start_says_so_in_a_window(cx: &mut TestAppContext) {
+        crate::testing::init(cx);
+        let data = tempfile::tempdir().unwrap();
+        let file = data.path().join("not a folder");
+        std::fs::write(&file, "").unwrap();
+        let err = super::start(&file).err().unwrap();
+        cx.update(|cx| super::not_started(&err, &file, cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 1);
+        cx.update_window(cx.windows()[0], |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+    }
 
     /// Every UI string is a locale key: one a view names but the locale files lack would show as the bare key.
     #[test]

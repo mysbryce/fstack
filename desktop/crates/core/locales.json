@@ -601,7 +601,8 @@
       "err.updateChecksum": "ไฟล์ที่ดาวน์โหลดไม่ตรงกับ SHA-256 ที่ประกาศไว้กับรุ่นนี้ จึงยังไม่ได้ติดตั้ง",
       "err.updateStuckFiles": "อัปเดตไม่สำเร็จที่ {step} และกลับไปเวอร์ชันเดิมไม่ได้ ({back}) ในโฟลเดอร์ fstack ให้เปลี่ยนชื่อ fstack.exe.old และ fgraph.exe.old กลับเป็น fstack.exe และ fgraph.exe ข้อผิดพลาดแรกคือ: {message}",
       "err.server": "เซิร์ฟเวอร์ผิดพลาด: {message}",
-      "err.app": "เกิดข้อผิดพลาด: {message}"
+      "err.app": "เกิดข้อผิดพลาด: {message}",
+      "err.start": "เปิด fstack ไม่ได้"
     }
   },
   "en": {
@@ -1206,7 +1207,8 @@
       "err.updateChecksum": "The download does not match the SHA-256 published with the release, so it was not installed.",
       "err.updateStuckFiles": "The update failed at {step}, and going back failed too ({back}). In the fstack folder, rename fstack.exe.old and fgraph.exe.old back to fstack.exe and fgraph.exe. The first error: {message}",
       "err.server": "Server error: {message}",
-      "err.app": "Something went wrong: {message}"
+      "err.app": "Something went wrong: {message}",
+      "err.start": "fstack could not start"
     }
   }
 }
