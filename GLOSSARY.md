@@ -156,7 +156,7 @@ A version of fstack published on GitHub, tagged vX.Y.Z. The update check looks f
 _Avoid_: build, version (for the published thing; `version` is the number in package.json)
 
 **Update**:
-Moving this clone of fstack to the newest release and restarting the server, from the notice in the page.
+Moving fstack to the newest release and starting it again, from the update notice.
 _Avoid_: upgrade
 
 **Hang watch**:
