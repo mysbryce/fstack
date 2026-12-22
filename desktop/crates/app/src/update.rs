@@ -33,10 +33,13 @@ pub fn restart(cx: &mut App) -> Option<UpdateError> {
         .map(|start| start())
 }
 
-/// Opens a window that says why the new program did not start, for the user who closed the last one and sees nothing
-/// else: the old files are back, and closing it ends the program.
-pub fn report(err: &UpdateError, cx: &mut App) -> Task<Result<(AnyWindowHandle, Entity<RestartFailed>)>> {
-    let message = err.message(prefs::get(cx).locale);
+/// Opens a window that says why the program, or the new one after an update, did not start, for the user who sees nothing
+/// else. `title` is a locale key. Closing the window ends the program.
+pub fn report(
+    title: &'static str,
+    message: String,
+    cx: &mut App,
+) -> Task<Result<(AnyWindowHandle, Entity<RestartFailed>)>> {
     let options = WindowOptions {
         titlebar: Some(TitlebarOptions {
             title: Some("fstack".into()),
@@ -50,7 +53,10 @@ pub fn report(err: &UpdateError, cx: &mut App) -> Task<Result<(AnyWindowHandle, 
         ..Default::default()
     };
     gpui_kit::open_window(options, cx, move |window, cx| {
-        let run = cx.new(|_| Run::at("", State::Failed(message)));
+        let run = cx.new(|_| Run {
+            title,
+            ..Run::at("", State::Failed(message))
+        });
         cx.new(|cx| {
             cx.subscribe_in(&run, window, |_, _, _: &Closed, window, _| window.remove_window())
                 .detach();
@@ -59,7 +65,7 @@ pub fn report(err: &UpdateError, cx: &mut App) -> Task<Result<(AnyWindowHandle, 
     })
 }
 
-/// The window of `report`: the failed update's own dialog, alone on the page's background.
+/// The window of `report`: the dialog of a failed update, alone on the page's background.
 pub struct RestartFailed {
     run: Entity<Run>,
 }
@@ -409,6 +415,8 @@ pub enum State {
 
 /// `UpdateRun`: the steps of the running update, ticked as they pass, or why it stopped.
 pub struct Run {
+    /// The locale key of the title once it failed.
+    title: &'static str,
     version: String,
     state: State,
 }
@@ -418,6 +426,7 @@ impl EventEmitter<Closed> for Run {}
 impl Run {
     fn at(version: &str, state: State) -> Run {
         Run {
+            title: "update.failed",
             version: version.to_owned(),
             state,
         }
@@ -486,7 +495,7 @@ impl Render for Run {
         let dialog = Dialog::new(&ui, "update-run", close).no_close_button().child(title(
             &ui,
             if failed {
-                ui.t("update.failed")
+                ui.t(self.title)
             } else {
                 ui.tp("update.title", &[("version", self.version.clone().into())])
             },
@@ -784,7 +793,7 @@ mod tests {
         assert_eq!(cx.update(super::restart), None, "it is asked once");
 
         // The window says what failed, in the dialog of a failed update.
-        let task = cx.update(|cx| super::report(&refusal, cx));
+        let task = cx.update(|cx| super::report("update.failed", text.clone(), cx));
         cx.run_until_parked();
         let (_, view) = cx.foreground_executor().block_on(task).unwrap();
         let run = view.read_with(cx, |v, _| v.run.clone());
