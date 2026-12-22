@@ -121,13 +121,20 @@ impl RenderOnce for ContextMenu {
         let ui = &self.ui;
         let tk = ui.tk;
         let size = window.viewport_size();
-        let close = self.on_close.clone();
-        let close_right = self.on_close.clone();
         let id = self.id;
         let label_tip = self.label_tip;
         let nav = window.use_keyed_state(SharedString::from(format!("{id}-nav")), cx, |window, cx| {
             Nav::new(None, window, cx)
         });
+        // A press outside only closes it, and what had the focus goes on taking the keys.
+        let close: Action = {
+            let (close, nav) = (self.on_close.clone(), nav.clone());
+            Rc::new(move |window, cx| {
+                Nav::restore(&nav, window, cx);
+                close(window, cx);
+            })
+        };
+        let close_right = close.clone();
         let (focus, lit) = (nav.read(cx).focus().clone(), nav.read(cx).active());
         // p-1, the label (`text-[0.6875rem]` at the page's 1.6 line height, py-1) and rows of py-1.5 around a `text-sm` line.
         let (rule, rows_n) = (
