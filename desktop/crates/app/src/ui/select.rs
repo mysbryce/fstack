@@ -195,7 +195,10 @@ impl RenderOnce for Select {
                                     *o = false;
                                     cx.notify();
                                 });
-                                on_change(&values[at], window, cx);
+                                // The options can be fewer than when the arrows came here: a model list was read again.
+                                if let Some(value) = values.get(at) {
+                                    on_change(value, window, cx);
+                                }
                                 return;
                             }
                             scroll.scroll_to_item(chosen_at.unwrap_or(0));
@@ -525,6 +528,23 @@ mod tests {
         cx.run_until_parked();
         cx.update(|window, cx| window.focus_next(cx));
         (window, cx)
+    }
+
+    #[gpui_kit::test]
+    fn an_open_list_whose_options_went_away_takes_no_choice(cx: &mut TestAppContext) {
+        let (window, cx) = long(cx, 5);
+        press(cx, "down up");
+        // A model list read again can be shorter than the one that is open.
+        for n in [2, 0] {
+            window
+                .update(cx, |host, _, cx| {
+                    host.0 = n;
+                    cx.notify();
+                })
+                .unwrap();
+            cx.run_until_parked();
+            press(cx, "enter down down");
+        }
     }
 
     #[gpui_kit::test]
