@@ -246,7 +246,9 @@ pub async fn current(cwd: &Path) -> io::Result<Current> {
         }
         Raw::Status { root, entries } => (root, entries),
     };
-    let rel = |p: &str| relative(cwd, &root.join(p));
+    // Git names the real folder, which differs when `cwd` goes through a junction or another drive letter.
+    let (here, root) = (real(cwd).unwrap_or(cwd.to_owned()), real(&root).unwrap_or(root));
+    let rel = |p: &str| relative(&here, &root.join(p));
     let files = entries
         .iter()
         .map(|e| FileChange {
@@ -836,5 +838,19 @@ mod tests {
         let files = files_of("locked", dir, &baseline, &owners).await;
         drop(held);
         assert_eq!((by(&files, "a.txt"), by(&files, "c.txt")), (None, None), "{files:?}");
+    }
+
+    #[tokio::test]
+    async fn a_folder_reached_through_a_link_lists_its_files_as_its_own() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("repo");
+        fs::create_dir_all(dir.join("src")).unwrap();
+        g(&dir, &["init", "-q"]);
+        write(&dir, "src/a.txt", "a\n");
+        let link = tmp.path().join("link");
+        link_dir(&link, &dir);
+        let paths = |c: Current| c.files.into_iter().map(|f| f.path).collect::<Vec<_>>();
+        assert_eq!(paths(current(&link).await.unwrap()), ["src/a.txt"]);
+        assert_eq!(paths(current(&link.join("src")).await.unwrap()), ["a.txt"]);
     }
 }
