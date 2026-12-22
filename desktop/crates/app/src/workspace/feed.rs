@@ -751,7 +751,8 @@ fn reply(ui: &Rows, e: &LogEntry, sent_to: &[String], sessions: &[Session], wind
         }))
         .child({
             let at = format::time(ui.locale, e.at);
-            piece(&at).child(at)
+            // The turn's numbers wrap first: in the default window the page broke "12:31 PM" in two.
+            piece(&at).flex_none().whitespace_nowrap().child(at)
         });
     let lead = who.is_some_and(Who::lead);
     let fade = if lead { tk.background } else { tk.surface };
