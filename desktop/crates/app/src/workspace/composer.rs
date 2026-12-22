@@ -769,6 +769,11 @@ fn incoming(item: &ClipboardItem) -> Vec<Incoming> {
 /// What the `text` step types: Thai and English in one message.
 pub const SCRIPT_TEXT: &str = "ช่วยตรวจหน้า checkout แล้วสรุปให้หน่อย";
 
+/// Whether the hint fits beside the names: it does not wrap, and in a narrow column it would run over them.
+fn room_for_hint(ui: &Ui) -> bool {
+    super::column_rem(ui) >= 31.
+}
+
 /// The box's placeholder, for who the message goes to.
 fn placeholder(locale: Locale, to: &str) -> String {
     if to == "orchestrator" {
@@ -953,7 +958,7 @@ impl Render for Composer {
                             .gap(pill_gap)
                             .children(pills),
                     )
-                    .when(ui.md(), |d| {
+                    .when(room_for_hint(&ui), |d| {
                         d.child(
                             div()
                                 .pb(ui.r(0.375))

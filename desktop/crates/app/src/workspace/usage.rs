@@ -227,7 +227,7 @@ impl Render for UsageDialog {
             ui.width - ui.rem * 2.
         };
         // The table scrolls past 60% of the window, and its scrollbar then takes a track's width from it.
-        let max_h = window.viewport_size().height * 0.6;
+        let max_h = px(ui.height * 0.6);
         // An inline-flex in a table cell makes its line taller than the text's, by what the text size's rounding leaves. A row is
         // a fraction of a pixel tall on the page, so each one here ends where the page's does.
         let extra = match ui.rem as u32 {

@@ -100,7 +100,7 @@ impl Render for ReviewCard {
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
         let review = &self.review;
-        let height: f32 = window.viewport_size().height.into();
+        let height = ui.height;
         let dispatches = review.dispatches.iter().map(|d| {
             let e = &d.effective;
             let agent = AgentKind::ALL

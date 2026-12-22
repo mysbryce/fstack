@@ -233,7 +233,7 @@ Right-click a file or folder (or press the menu key) to put its path in the mess
 
 ### Tabs and the editor
 
-The middle of the page holds tabs, as in a code editor: one for each workspace you open and one for each file you open from it. They stay open across restarts. The cross or a middle click closes a tab; a dot in place of the cross marks a file with unsaved edits, and closing it asks first, as does closing the window. A message typed and not sent waits in its workspace until fstack closes.
+The bar at the top of the window is fstack's own: the logo, which goes to the home page, then the tabs, then the buttons that minimize, maximize and close the window. Drag its empty part to move the window, or double-click it to maximize. The window is never smaller than 800 by 560.
 
 Tabs work as in a code editor: one for each workspace you open and one for each file you open from it. They stay open across restarts. The cross or a middle click closes a tab; a dot in place of the cross marks a file with unsaved edits, and closing it asks first, as does closing the window. A message typed and not sent waits in its workspace until fstack closes.
 

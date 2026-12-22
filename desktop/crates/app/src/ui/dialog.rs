@@ -1,6 +1,6 @@
 //! `components/ui/dialog.tsx`: the page's modal.
 
-use super::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon};
+use super::{BtnSize, Button, ScrollY, Size, Tw, Ui, Variant, icon, title_bar_veil};
 use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::component::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -15,6 +15,12 @@ type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 /// pixels that differ from the page falls, by up to 0.9 points. Large dark shapes (a selected pill) wash out more than blur
 /// would, since a blur keeps them dark in the middle. Between 0.5 and 0.7 gave the lowest share on the dialog screens; 0.85 was worse.
 const VEIL: f32 = 0.6;
+const DIM: Hsla = Hsla {
+    h: 0.,
+    s: 0.,
+    l: 0.,
+    a: 0.1,
+};
 
 /// The overlay and the box in its middle. Build the box's parts with `dialog_header` and `dialog_footer`.
 #[derive(IntoElement)]
@@ -81,7 +87,8 @@ impl RenderOnce for Dialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let ui = &self.ui;
         let tk = ui.tk;
-        let height: f32 = window.viewport_size().height.into();
+        let height = ui.height;
+        let veil = tk.background.opacity(VEIL);
         let width = if ui.sm() {
             (self.max_w * ui.rem).min(ui.width - ui.rem * 2.)
         } else {
@@ -177,8 +184,8 @@ impl RenderOnce for Dialog {
             .when(box_height > 0., |d| {
                 d.items_start().pt(px(((height - box_height) / 2. + 0.5).floor()))
             })
-            .bg(tk.background.opacity(VEIL))
-            .child(div().absolute().inset_0().bg(hsla(0., 0., 0., 0.1)))
+            .bg(veil)
+            .child(div().absolute().inset_0().bg(DIM))
             .occlude()
             // Tab stays in the box: what is behind a modal cannot be reached.
             .focus_trap(SharedString::from(format!("{}-trap", self.id)), &focus)
@@ -199,6 +206,7 @@ impl RenderOnce for Dialog {
             })))
             .child(panel)
             .child(mark(Box::new(move |cx| cx.set_text_rendering_mode(restore.get()))))
+            .child(title_bar_veil(ui, veil, DIM))
     }
 }
 

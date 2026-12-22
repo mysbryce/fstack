@@ -64,7 +64,7 @@ impl TabStrip {
     }
 
     /// Closes the tab, or asks first when it has edits that would be lost.
-    fn close(&mut self, tab: Tab, cx: &mut Context<Self>) {
+    pub fn close(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tabs.read(cx).draft(&tab).is_some() {
             self.ask = Some(tab);
         } else {
@@ -79,9 +79,16 @@ impl TabStrip {
         self.ask = None;
     }
 
-    fn confirm(&self, ui: &Ui, tab: &Tab, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    #[cfg(test)]
+    pub fn asks(&self) -> bool {
+        self.ask.is_some()
+    }
+
+    /// The question over the page, while a tab with unsaved edits is asked about.
+    pub fn dialog(&self, ui: &Ui, cx: &mut Context<Self>) -> Option<Dialog> {
+        let tab = self.ask.clone()?;
         let name = tab_name(
-            tab,
+            &tab,
             self.workspaces.iter().find(|w| w.id == tab.ws),
             &ui.t("graph.title"),
         );
@@ -94,44 +101,35 @@ impl TabStrip {
                 })
             }
         };
-        let tab = tab.clone();
-        let size = window.viewport_size();
-        // The dialog covers the whole window, not the strip it is declared in.
-        deferred(
-            anchored().position(point(px(0.), px(0.))).child(
-                div().relative().w(size.width).h(size.height).child(
-                    Dialog::new(ui, "tab-confirm", dismiss)
-                        .child(dialog_header(
-                            ui,
-                            ui.tp("tabs.close", &[("name", name.as_str().into())]),
-                            ui.tp("tabs.unsavedClose", &[("name", name.as_str().into())]),
-                            None,
-                        ))
+        Some(
+            Dialog::new(ui, "tab-confirm", dismiss)
+                .child(dialog_header(
+                    ui,
+                    ui.tp("tabs.close", &[("name", name.as_str().into())]),
+                    ui.tp("tabs.unsavedClose", &[("name", name.as_str().into())]),
+                    None,
+                ))
+                .child(
+                    dialog_footer(ui)
+                        .justify_end()
                         .child(
-                            dialog_footer(ui)
-                                .justify_end()
-                                .child(
-                                    Button::new("tab-confirm-cancel", ui)
-                                        .variant(Variant::Outline)
-                                        .pill()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.ask = None;
-                                            cx.notify();
-                                        }))
-                                        .child(ui.t("common.cancel")),
-                                )
-                                .child(
-                                    Button::new("tab-confirm-close", ui)
-                                        .pill()
-                                        .on_click(cx.listener(move |this, _, _, cx| this.close_now(&tab, cx)))
-                                        .child(ui.t("tabs.closeAnyway")),
-                                ),
+                            Button::new("tab-confirm-cancel", ui)
+                                .variant(Variant::Outline)
+                                .pill()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.ask = None;
+                                    cx.notify();
+                                }))
+                                .child(ui.t("common.cancel")),
+                        )
+                        .child(
+                            Button::new("tab-confirm-close", ui)
+                                .pill()
+                                .on_click(cx.listener(move |this, _, _, cx| this.close_now(&tab, cx)))
+                                .child(ui.t("tabs.closeAnyway")),
                         ),
                 ),
-            ),
         )
-        .with_priority(3)
-        .into_any_element()
     }
 }
 
@@ -151,7 +149,7 @@ impl Render for TabStrip {
             }
             self.scrolled_to = active.clone();
         }
-        // The strip is 2.25rem with its bottom line inside.
+        // The title bar is 2.25rem with its bottom line inside.
         let (above, below) = ui.settle(2.25 - 1. / ui.rem, Size::Xs);
         let items = shown.iter().enumerate().map(|(i, tab)| {
             let workspace = self.workspaces.iter().find(|w| w.id == tab.ws);
@@ -280,22 +278,15 @@ impl Render for TabStrip {
                         ),
                 )
         });
+        // In the title bar, which draws the line under it.
         div()
-            .flex_none()
-            .child(
-                div()
-                    .id("tab-strip")
-                    .flex()
-                    .flex_none()
-                    .h(ui.r(2.25))
-                    .overflow_x_scroll()
-                    .track_scroll(&self.scroll)
-                    .border_b_1()
-                    .border_color(tk.border)
-                    .bg(tk.surface)
-                    .children(items),
-            )
-            .children(self.ask.clone().map(|tab| self.confirm(&ui, &tab, window, cx)))
+            .id("tab-strip")
+            .flex()
+            .h_full()
+            .min_w_0()
+            .overflow_x_scroll()
+            .track_scroll(&self.scroll)
+            .children(items)
             .into_any_element()
     }
 }
