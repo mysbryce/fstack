@@ -360,6 +360,8 @@ impl RenderOnce for Select {
                             .on_mouse_down_out({
                                 let open = open.clone();
                                 move |_, _, cx| {
+                                    // The press only closes the list, as with Radix: the trigger under it would open it again.
+                                    cx.stop_propagation();
                                     open.update(cx, |o, cx| {
                                         *o = false;
                                         cx.notify();
@@ -487,6 +489,23 @@ mod tests {
         vcx.simulate_click(point(px(20.), px(10.)), Modifiers::none());
         assert!(vcx.debug_bounds("pick-list").is_some(), "the click opens the list");
         assert!(!box_has_focus(vcx, window), "and the box lets go");
+    }
+
+    #[gpui_kit::test]
+    fn a_press_on_the_trigger_beside_the_open_list_closes_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|window, cx| host(Rc::default(), window, cx));
+        let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        vcx.run_until_parked();
+        vcx.simulate_click(point(px(20.), px(10.)), Modifiers::none());
+        // The list starts a little to the right, which leaves the trigger's left edge uncovered.
+        let list = vcx.debug_bounds("pick-list").expect("the list is down");
+        assert!(list.left() > px(2.), "{list:?}");
+        vcx.simulate_click(point(px(2.), px(10.)), Modifiers::none());
+        assert!(vcx.debug_bounds("pick-list").is_none(), "and does not open it again");
     }
 
     #[gpui_kit::test]
