@@ -228,8 +228,17 @@ impl Render for UsageDialog {
         };
         // The table scrolls past 60% of the window, and its scrollbar then takes a track's width from it.
         let max_h = window.viewport_size().height * 0.6;
-        let row_h = ui.r(2.25) + ui.strut(2.) + px(1.);
-        let scrolls = ui.r(2.) + px(1.) + row_h * rows.len() as f32 - px(1.) > max_h;
+        // An inline-flex in a table cell makes its line taller than the text's, by what the text size's rounding leaves. A row is
+        // a fraction of a pixel tall on the page, so each one here ends where the page's does.
+        let extra = match ui.rem as u32 {
+            14 => 2.875,
+            18 => 3.125,
+            20 => 3.25,
+            _ => 2.,
+        };
+        let pitch = 2.25 * ui.rem + extra + 1.;
+        let row_end = move |n: usize| (n as f32 * pitch + 0.501).floor();
+        let scrolls = ui.r(2.) + px(row_end(rows.len())) > max_h;
         let table = box_w - 2. * ui.rem - if scrolls { 10. } else { 0. };
         let cols = widths(&natural, table);
         let cell = |i: usize, right: bool| {
@@ -279,6 +288,7 @@ impl Render for UsageDialog {
             div()
                 .id(SharedString::from(format!("usage-row-{n}")))
                 .flex()
+                .h(px(row_end(n + 1) - row_end(n) - if n + 1 < count { 0. } else { 1. }))
                 .when(n + 1 < count, |d| d.border_b_1().border_color(tk.border))
                 .child(
                     cell(0, false).child(
@@ -286,8 +296,6 @@ impl Render for UsageDialog {
                             .flex()
                             .items_center()
                             .gap(ui.r(0.375))
-                            // An inline-flex in a table cell makes its line a little taller than the text's.
-                            .h(ui.r(1.25) + ui.strut(2.))
                             .child(agent_mark(s.agent, ui.r(0.875), tk.foreground))
                             .child(s.session.clone()),
                     ),

@@ -176,6 +176,11 @@ impl RenderOnce for Button {
             bg
         };
         let ring = tk.ring;
+        let mut across = ui.steps();
+        let pad = across.next(self.px.unwrap_or(px_));
+        let gap = across.next(gap);
+        let pad_end = across.next(self.px.unwrap_or(px_));
+        let (above, below) = ui.settle(h, text);
         let radius = if self.pill { px(9999.) } else { rounded };
         // `focus-visible`: the ring of a button shows for the keyboard, not for a click.
         let focused = !disabled && focus.is_focused(window) && window.last_input_was_keyboard();
@@ -194,8 +199,11 @@ impl RenderOnce for Button {
             .when(self.full, |d| d.w_full())
             .h(ui.r(h))
             .when(square, |d| d.w(ui.r(h)))
-            .gap(ui.r(gap))
-            .px(ui.r(self.px.unwrap_or(px_)))
+            .gap(gap)
+            .pl(pad)
+            .pr(pad_end)
+            .pt(above)
+            .pb(below)
             .rounded(radius)
             .border_1()
             .border_color(if focused { ring } else { border })
@@ -209,6 +217,7 @@ impl RenderOnce for Button {
             )
             .text_color(self.fg.unwrap_or(fg))
             .text(ui, text)
+            .line_height(ui.whole_line(text))
             .medium()
             .whitespace_nowrap()
             .when(disabled && !solid, |d| d.opacity(0.5))

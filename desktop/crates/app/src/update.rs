@@ -274,13 +274,14 @@ impl Render for UpdateNotice {
         let (latest, info) = (latest.to_owned(), info.clone());
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
+        // `py-1.5` around a 1.75rem button, and the line under them.
         div()
             .flex()
             .flex_none()
             .items_center()
             .gap(ui.r(0.75))
             .px(ui.r(1.))
-            .py(ui.r(0.375))
+            .min_h(ui.steps().next(2.5) + px(1.))
             .border_b_1()
             .border_color(tk.border)
             .bg(tk.muted)

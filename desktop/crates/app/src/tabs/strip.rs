@@ -151,6 +151,8 @@ impl Render for TabStrip {
             }
             self.scrolled_to = active.clone();
         }
+        // The strip is 2.25rem with its bottom line inside.
+        let (above, below) = ui.settle(2.25 - 1. / ui.rem, Size::Xs);
         let items = shown.iter().enumerate().map(|(i, tab)| {
             let workspace = self.workspaces.iter().find(|w| w.id == tab.ws);
             let name = tab_name(tab, workspace, &graph_title);
@@ -158,12 +160,12 @@ impl Render for TabStrip {
             let dirty = self.tabs.read(cx).draft(tab).is_some();
             let group = SharedString::from(format!("tab-{i}"));
             let color = if on { tk.foreground } else { tk.muted_foreground };
+            let mut across = ui.steps();
+            let (pad, size, gap) = (across.next(0.75), across.next(0.875), across.next(0.5));
             let mark: AnyElement = match (&tab.file, tab.graph, workspace) {
-                (Some(file), _, _) => file_icon(&tk, file, ui.r(0.875)).into_any_element(),
-                (None, true, _) => icon("network", ui.r(0.875), color).into_any_element(),
-                (None, false, Some(w)) => {
-                    agent_mark(w.config.orchestrator.agent, ui.r(0.875), color).into_any_element()
-                }
+                (Some(file), _, _) => file_icon(&tk, file, size).into_any_element(),
+                (None, true, _) => icon("network", size, color).into_any_element(),
+                (None, false, Some(w)) => agent_mark(w.config.orchestrator.agent, size, color).into_any_element(),
                 (None, false, None) => div().into_any_element(),
             };
             let (go, aux, x) = (tab.clone(), tab.clone(), tab.clone());
@@ -211,8 +213,11 @@ impl Render for TabStrip {
                         .h_full()
                         .min_w_0()
                         .items_center()
-                        .gap(ui.r(0.5))
-                        .pl(ui.r(0.75))
+                        .gap(gap)
+                        .pl(pad)
+                        .pt(above)
+                        .pb(below)
+                        .line_height(ui.whole_line(Size::Xs))
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.tabs.update(cx, |tabs, cx| tabs.go(go.clone(), None, cx));

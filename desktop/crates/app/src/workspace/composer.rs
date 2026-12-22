@@ -817,6 +817,15 @@ impl Render for Composer {
             .max_h(ui.r(16.))
             .items_start();
 
+        // The box stands on the bottom of the window.
+        let mut up = ui.steps_up();
+        let (under, foot) = (up.next(1.25), up.next(0.75));
+        let pill_h = px((1.75 * ui.rem).floor());
+        up.next(1.75);
+        let pill_gap = px((2.125 * ui.rem).round()) - pill_h;
+        let mut across = ui.steps();
+        across.next(1.5 + 0.75 + 2. + 0.5);
+        let (pill_pad, pill_mark, pill_next) = (across.next(0.625), across.next(0.875), across.next(0.375));
         let pills = self.sessions.iter().enumerate().map(|(i, (name, agent))| {
             let on = *name == self.to;
             let to = name.clone();
@@ -825,9 +834,9 @@ impl Render for Composer {
                 .flex()
                 .flex_none()
                 .items_center()
-                .gap(ui.r(0.375))
-                .h(ui.r(1.75))
-                .px(ui.r(0.625))
+                .gap(pill_next)
+                .h(pill_h)
+                .px(pill_pad)
                 .rounded_full()
                 .border_1()
                 .border_color(if on { tk.foreground } else { tk.border })
@@ -841,7 +850,7 @@ impl Render for Composer {
                 .on_click(cx.listener(move |this, _, _, cx| this.choose(&to, cx)))
                 .child(agent_mark(
                     *agent,
-                    ui.r(0.875),
+                    pill_mark,
                     if on { tk.background } else { tk.muted_foreground },
                 ))
                 .child(name.clone())
@@ -919,7 +928,7 @@ impl Render for Composer {
                     .items_end()
                     .gap(ui.r(0.5))
                     .px(ui.r(0.75))
-                    .pb(ui.r(0.75))
+                    .pb(foot)
                     .child(
                         Button::new("composer-attach", &ui)
                             .variant(Variant::Ghost)
@@ -936,7 +945,7 @@ impl Render for Composer {
                             .flex_1()
                             .min_w_0()
                             .self_center()
-                            .gap(ui.r(0.375))
+                            .gap(pill_gap)
                             .children(pills),
                     )
                     .when(ui.md(), |d| {
@@ -965,7 +974,7 @@ impl Render for Composer {
             .id("composer")
             .px(ui.r(1.5))
             .pt(ui.r(0.5))
-            .pb(ui.r(1.25))
+            .pb(under)
             .child(form)
             .children(self.error.as_ref().map(|failure| {
                 div()

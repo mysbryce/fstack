@@ -340,7 +340,10 @@ impl Settings {
 
     fn nav(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
+        let mut down = ui.steps();
+        let line = ui.whole_line(Size::Sm);
         let tabs = Tab::ALL.map(|tab| {
+            let (above, name, below, gap) = (down.next(0.5), down.next(1.25), down.next(0.5), down.next(0.125));
             let active = self.tab == tab;
             let tab_id = SharedString::from(format!("tab-{}", tab.name()));
             let (focus, keyed) = crate::ui::key_focus(tab_id.clone(), true, window, cx);
@@ -353,8 +356,11 @@ impl Settings {
                 .gap(ui.r(0.625))
                 .rounded(ui.radius(1.4))
                 .px(ui.r(0.75))
-                .py(ui.r(0.5))
+                .pt(above)
+                .pb(below + name - line)
+                .mb(gap)
                 .text(ui, Size::Sm)
+                .line_height(line)
                 .cursor_pointer()
                 .text_color(if active { tk.foreground } else { tk.muted_foreground })
                 .when(active, |d| {
@@ -431,7 +437,7 @@ impl Settings {
                     .text_tight(ui, Size::Lg)
                     .child(ui.t("prefs.title")),
             )
-            .child(div().flex().flex_col().gap(ui.r(0.125)).px(ui.r(0.75)).children(tabs))
+            .child(div().flex().flex_col().px(ui.r(0.75)).children(tabs))
             .child(
                 div()
                     .mt_auto()

@@ -274,6 +274,13 @@ impl Shell {
     fn logo(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
         let (focus, keyed) = crate::ui::key_focus("logo", true, window, cx);
+        let mut across = ui.steps();
+        let pad = across.next(1.25);
+        let marks = [AgentKind::Claude, AgentKind::Codex, AgentKind::Agy].map(|agent| {
+            let size = across.next(0.875);
+            let gap = across.next(if agent == AgentKind::Agy { 0.625 } else { 0.375 });
+            agent_mark(agent, size, tk.foreground).mr(gap)
+        });
         div()
             .id("logo")
             .track_focus(&focus)
@@ -282,28 +289,27 @@ impl Shell {
             .flex_none()
             .h(ui.r(4.))
             .items_center()
-            .gap(ui.r(0.625))
-            .px(ui.r(1.25))
+            .px(pad)
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| this.go(Route::Home, cx)))
             .children(keyed.then(|| crate::ui::ring_2(ui, px(0.), 0.)))
-            .child(
-                div()
-                    .flex()
-                    .gap(ui.r(0.375))
-                    .child(agent_mark(AgentKind::Claude, ui.r(0.875), tk.foreground))
-                    .child(agent_mark(AgentKind::Codex, ui.r(0.875), tk.foreground))
-                    .child(agent_mark(AgentKind::Agy, ui.r(0.875), tk.foreground)),
-            )
+            .child(div().flex().children(marks))
             .child(div().text_tight(ui, Size::Rem(0.9375)).child("fstack"))
     }
 
     fn sidebar(&self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tk = ui.tk;
+        let mut across = ui.steps();
+        let list_pad = across.next(0.75);
+        let (pad, mark, gap) = (across.next(0.75), across.next(1.), across.next(0.625));
+        let mut down = ui.steps();
+        down.next(6.75);
         let items = self
             .workspaces
             .iter()
             .map(|w| {
+                let (above, line, below) = (down.next(0.5), down.next(1.25), down.next(0.5));
+                let between = down.next(0.125);
                 let active = self.route == Route::Workspace(w.id.clone());
                 let id = w.id.clone();
                 let item_id = SharedString::from(format!("ws-{}", w.id));
@@ -314,10 +320,12 @@ impl Shell {
                     .relative()
                     .flex()
                     .items_center()
-                    .gap(ui.r(0.625))
+                    .gap(gap)
                     .rounded(ui.radius(1.4))
-                    .px(ui.r(0.75))
-                    .py(ui.r(0.5))
+                    .px(pad)
+                    .pt(above)
+                    .pb(below)
+                    .mb(between)
                     .text(ui, Size::Sm)
                     .cursor_pointer()
                     .text_color(if active { tk.foreground } else { tk.muted_foreground })
@@ -345,11 +353,13 @@ impl Shell {
                     .children(keyed.then(|| crate::ui::ring_2(ui, ui.radius(1.4), 0.)))
                     .child(agent_mark(
                         w.config.orchestrator.agent,
-                        ui.r(1.),
+                        mark,
                         if active { tk.foreground } else { tk.muted_foreground },
                     ))
                     .child(
                         div()
+                            .h(line)
+                            .line_height(ui.whole_line(Size::Sm))
                             .min_w_0()
                             .truncate()
                             .child(crate::thai::breakable(&w.config.name).into_owned()),
@@ -384,11 +394,10 @@ impl Shell {
                     .id("workspace-list")
                     .flex()
                     .flex_col()
-                    .gap(ui.r(0.125))
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .px(ui.r(0.75))
+                    .px(list_pad)
                     .when(self.workspaces.is_empty(), |d| {
                         d.child(
                             div()
