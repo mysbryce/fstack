@@ -21,12 +21,13 @@ mod state;
 mod usage;
 
 use crate::backend::{self, Env};
-use crate::fields::permission_text;
 use crate::shell::Shell;
 use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, icon};
 use attention::Attention;
 use feed::Feed;
-use fstack_core::{Health, HealthState, Param, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState};
+use fstack_core::{
+    Health, HealthState, Param, Permission, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use review::ReviewCard;
@@ -139,6 +140,7 @@ impl WorkspacePage {
         let subs = vec![
             cx.subscribe(&composer, |this, _, event: &ComposerEvent, cx| match event {
                 ComposerEvent::To(name) => this.set_to(name, cx),
+                ComposerEvent::Permission(p) => this.set_permission(*p, cx),
             }),
             cx.subscribe_in(
                 &shared,
@@ -223,6 +225,15 @@ impl WorkspacePage {
     fn set_to(&mut self, name: &str, cx: &mut Context<Self>) {
         self.write_to = name.to_owned();
         self.changed(cx);
+    }
+
+    /// The composer's pill: the workspace's other settings stay as they are.
+    fn set_permission(&mut self, permission: Permission, cx: &mut Context<Self>) {
+        let Some(state) = &self.state else { return };
+        let mut config = state.workspace.config.clone();
+        config.permission = permission;
+        let failed = backend::update(&self.env, &self.id, &config).err();
+        self.composer.update(cx, |composer, cx| composer.show_error(failed, cx));
     }
 
     /// A path or a name into the message box (the page's `insert`, which also returns to the workspace's own tab).
@@ -480,7 +491,8 @@ impl WorkspacePage {
         if let Some(state) = &self.state {
             let to = self.to().to_owned();
             self.composer.update(cx, |composer, cx| {
-                composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
+                let config = &state.workspace.config;
+                composer.set_context(&config.cwd, config.permission, &state.sessions, &to, cx)
             });
             self.feed
                 .update(cx, |feed, cx| feed.set(state, self.focus(), self.now, cx));
@@ -494,7 +506,8 @@ impl WorkspacePage {
         let Some(state) = &self.state else { return };
         let to = self.to().to_owned();
         self.composer.update(cx, |composer, cx| {
-            composer.set_context(&state.workspace.config.cwd, &state.sessions, &to, cx)
+            let config = &state.workspace.config;
+            composer.set_context(&config.cwd, config.permission, &state.sessions, &to, cx)
         });
         self.shared.update(cx, |panel, cx| panel.set_shared(&state.shared, cx));
         if let Some(edit) = &self.shared_edit {
@@ -547,7 +560,6 @@ impl Render for WorkspacePage {
         let budget = config.budget;
         let covered = self.slots.tab_content.is_some();
         let rail = rail_rem(&ui);
-        let (perm, perm_detail) = permission_text(config.permission);
         let count = format::count;
         let fraction = if budget > 0 {
             (used as f32 / budget as f32).min(1.)
@@ -672,21 +684,6 @@ impl Render for WorkspacePage {
                             .child(config.cwd.clone()),
                     ),
             )
-            .when(ui.md(), |d| {
-                d.child(
-                    div()
-                        .id("workspace-permission")
-                        .flex_none()
-                        .rounded_full()
-                        .bg(tk.muted)
-                        .px(ui.r(0.625))
-                        .py(ui.r(0.125))
-                        .text(&ui, Size::Xs)
-                        .text_color(tk.muted_foreground)
-                        .tip(ui.t(perm_detail))
-                        .child(ui.t(perm)),
-                )
-            })
             .child(usage_button)
             .when(!self.connected, |d| {
                 d.child(
@@ -834,7 +831,7 @@ mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
     use super::{Feed, UsageEvent, WorkspaceEvent, WorkspacePage, backend};
     use crate::testing::{self, Lab, meeting, pump};
-    use fstack_core::{LogKind, SessionStatus};
+    use fstack_core::{LogKind, Permission, SessionStatus};
     use gpui_kit::prelude::*;
     use gpui_kit::{
         AvailableSpace, Context, IntoElement, Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
@@ -964,6 +961,43 @@ mod tests {
             (None, "orchestrator".into())
         );
         rig.paint(cx);
+    }
+
+    #[gpui_kit::test]
+    fn the_pill_under_the_message_box_sets_the_workspaces_permission(cx: &mut TestAppContext) {
+        let rig = Rig::new(cx, json!([]), json!({ "budget": 400_000 }));
+        let saved = |rig: &Rig| rig.lab.state(&rig.id).workspace.config;
+        let before = saved(&rig);
+        assert_eq!(before.permission, Permission::Edit);
+        let visual = VisualTestContext::from_window(*rig.window.deref(), cx).into_mut();
+        visual.simulate_resize(size(px(1280.), px(800.)));
+        let draw = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+        };
+        // The levels in order: Auto is the third.
+        for part in ["composer-permission", "composer-permission-item-2"] {
+            draw(visual);
+            let at = visual.debug_bounds(part).unwrap_or_else(|| panic!("{part} is drawn"));
+            visual.simulate_click(at.center(), Default::default());
+        }
+        let after = saved(&rig);
+        assert_eq!(after.permission, Permission::Auto);
+        assert_eq!(after.budget, before.budget, "the other settings stay");
+        rig.until(cx, "the page to follow", |p| {
+            p.state()
+                .is_some_and(|s| s.workspace.config.permission == Permission::Auto)
+        });
+
+        // A folder that is gone refuses every change of the settings: the box says so.
+        std::fs::remove_dir_all(&after.cwd).unwrap();
+        rig.window
+            .update(cx, |page, _, cx| page.set_permission(Permission::Full, cx))
+            .unwrap();
+        assert_eq!(saved(&rig).permission, Permission::Auto);
+        assert!(rig.read(cx, |p| p.composer()).read_with(cx, |c, _| c.has_error()));
     }
 
     /// The banner under the feed at the width the rail leaves it (1280 px with the 24rem rail): its words wrap beside the

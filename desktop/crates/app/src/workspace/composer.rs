@@ -2,10 +2,13 @@
 
 use super::menu::{APP_COMMANDS, Menu, MenuItem, Trigger, menu_items, opens_with_command, panel, trigger_at};
 use crate::backend::{self, Answer, Env, Failure};
-use crate::ui::{BtnSize, Button, HoverIf, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer};
+use crate::fields::permission_text;
+use crate::ui::{
+    BtnSize, Button, HoverIf, Select, SelectOption, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer,
+};
 use base64::Engine as _;
 use fstack_agents::protocol::parse_task_line;
-use fstack_core::{AgentKind, BoardEdit, CliCommand, Locale, Params, Session};
+use fstack_core::{AgentKind, BoardEdit, CliCommand, Locale, Params, Permission, Session};
 use gpui_kit::component::input::{Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -26,6 +29,8 @@ static NEXT_FILE: AtomicU64 = AtomicU64::new(1);
 pub enum ComposerEvent {
     /// A session's pill was pressed: write to it.
     To(String),
+    /// Another level was picked for the workspace.
+    Permission(Permission),
 }
 
 /// A CLI command, skill or plugin picked from a menu, and the CLI it was listed for.
@@ -198,6 +203,7 @@ pub struct Composer {
     /// The workspace folder: project commands and skills depend on it, and so do the attachments' paths.
     cwd: String,
     sessions: Vec<(String, AgentKind)>,
+    permission: Permission,
     to: String,
     /// The entry the menu highlights.
     active: usize,
@@ -247,6 +253,7 @@ impl Composer {
             input,
             cwd: String::new(),
             sessions: Vec::new(),
+            permission: Permission::Edit,
             to: "orchestrator".into(),
             active: 0,
             menu_closed: false,
@@ -265,9 +272,16 @@ impl Composer {
 
     /// What the page knows that decides what the box offers: called on every change of it, so it only notifies when one
     /// of them is not what it was.
-    pub fn set_context(&mut self, cwd: &str, sessions: &[Session], to: &str, cx: &mut Context<Self>) {
+    pub fn set_context(
+        &mut self,
+        cwd: &str,
+        permission: Permission,
+        sessions: &[Session],
+        to: &str,
+        cx: &mut Context<Self>,
+    ) {
         let roster: Vec<(String, AgentKind)> = sessions.iter().map(|s| (s.name.clone(), s.agent)).collect();
-        if self.cwd == cwd && self.sessions == roster && self.to == to {
+        if self.cwd == cwd && self.permission == permission && self.sessions == roster && self.to == to {
             return;
         }
         // Attachment paths are of the folder they were saved in: another folder has no such files.
@@ -276,6 +290,7 @@ impl Composer {
             self.files.clear();
         }
         self.sessions = roster;
+        self.permission = permission;
         self.to = to.into();
         cx.notify();
     }
@@ -351,6 +366,49 @@ impl Composer {
     /// A session's pill was pressed: the page decides who the message goes to.
     fn choose(&mut self, name: &str, cx: &mut Context<Self>) {
         cx.emit(ComposerEvent::To(name.to_owned()));
+    }
+
+    /// What the page did for the box: a refusal shows under it, as a send's does.
+    pub fn show_error(&mut self, error: Option<Failure>, cx: &mut Context<Self>) {
+        self.error = error;
+        cx.notify();
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_error(&self) -> bool {
+        self.error.is_some()
+    }
+
+    /// The level every session of the workspace works at, where the message that needs another one is written.
+    fn permission_pill(&self, ui: &Ui, cx: &Context<Self>) -> impl IntoElement {
+        let options = PERMISSIONS.map(|p| {
+            let (name, detail) = permission_text(p);
+            SelectOption::new(name, ui.t(name)).tip(ui.t(detail))
+        });
+        let (name, detail) = permission_text(self.permission);
+        let this = cx.entity().downgrade();
+        let pick = move |value: &SharedString, window: &mut Window, cx: &mut App| {
+            let Some(p) = PERMISSIONS
+                .into_iter()
+                .find(|p| permission_text(*p).0 == value.as_ref())
+            else {
+                return;
+            };
+            this.update(cx, |composer, cx| {
+                cx.emit(ComposerEvent::Permission(p));
+                composer.focus(window, cx);
+            })
+            .ok();
+        };
+        div()
+            .debug_selector(|| "composer-permission".into())
+            .flex_none()
+            .pb(ui.r(0.125))
+            .child(
+                Select::new(ui, "composer-permission", name, options.into(), pick)
+                    .pill()
+                    .tip(format!("{}: {}", ui.t("form.permission"), ui.t(detail))),
+            )
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -769,9 +827,12 @@ fn incoming(item: &ClipboardItem) -> Vec<Incoming> {
 /// What the `text` step types: Thai and English in one message.
 pub const SCRIPT_TEXT: &str = "ช่วยตรวจหน้า checkout แล้วสรุปให้หน่อย";
 
-/// Whether the hint fits beside the names: it does not wrap, and in a narrow column it would run over them.
-fn room_for_hint(ui: &Ui) -> bool {
-    super::column_rem(ui) >= 31.
+const PERMISSIONS: [Permission; 4] = [Permission::Read, Permission::Edit, Permission::Auto, Permission::Full];
+
+/// Whether the hint fits beside the names: it does not wrap, and gives way to them when they need its room.
+fn room_for_hint(ui: &Ui, names: usize) -> bool {
+    // The box is at most 48rem, 51 with its margins; a name takes about 7.
+    super::column_rem(ui).min(51.) >= 34. + 7. * names as f32
 }
 
 /// The box's placeholder, for who the message goes to.
@@ -958,16 +1019,17 @@ impl Render for Composer {
                             .gap(pill_gap)
                             .children(pills),
                     )
-                    .when(room_for_hint(&ui), |d| {
+                    .when(room_for_hint(&ui, self.sessions.len()), |d| {
                         d.child(
                             div()
-                                .pb(ui.r(0.375))
+                                .pb(ui.r(0.5))
                                 .text(&ui, Size::Xs)
                                 .whitespace_nowrap()
                                 .text_color(tk.muted_foreground)
                                 .child(ui.t("composer.hint")),
                         )
                     })
+                    .child(self.permission_pill(&ui, cx))
                     .child(
                         Button::new("composer-send", &ui)
                             .size(BtnSize::Icon)
@@ -1007,7 +1069,9 @@ mod tests {
     };
     use crate::testing::{Lab, meeting, pump, show};
     use crate::ui::Ui;
-    use fstack_core::{AgentKind, Locale, LogEntry, LogKind, Outcome, SessionStatus, TaskStatus, WorkspaceState};
+    use fstack_core::{
+        AgentKind, Locale, LogEntry, LogKind, Outcome, Permission, SessionStatus, TaskStatus, WorkspaceState,
+    };
     use gpui_kit::component::input::InputEvent;
     use gpui_kit::{
         ClipboardEntry, ClipboardItem, ExternalPaths, Image, ImageFormat, Keystroke, Modifiers, TestAppContext,
@@ -1072,7 +1136,9 @@ mod tests {
             let state = self.lab.state(&self.id);
             let cwd = state.workspace.config.cwd.clone();
             self.window
-                .update(cx, |c, _, cx| c.set_context(&cwd, &state.sessions, to, cx))
+                .update(cx, |c, _, cx| {
+                    c.set_context(&cwd, Permission::Edit, &state.sessions, to, cx)
+                })
                 .unwrap();
             cx.run_until_parked();
         }
@@ -1240,7 +1306,8 @@ mod tests {
             .update(cx, |_, _, cx| {
                 let heard = heard.clone();
                 let me = cx.entity();
-                cx.subscribe(&me, move |_, _, ComposerEvent::To(name), _| {
+                cx.subscribe(&me, move |_, _, event, _| {
+                    let ComposerEvent::To(name) = event else { return };
                     heard.borrow_mut().push(name.clone())
                 })
                 .detach();
@@ -1616,7 +1683,7 @@ mod tests {
         seen.iter_mut().find(|s| s.name == "alpha").unwrap().agent = AgentKind::Codex;
         let cwd = state.workspace.config.cwd.clone();
         rig.window
-            .update(cx, |c, _, cx| c.set_context(&cwd, &seen, "alpha", cx))
+            .update(cx, |c, _, cx| c.set_context(&cwd, Permission::Edit, &seen, "alpha", cx))
             .unwrap();
         rig.type_text(cx, "$dep");
         rig.listed(cx);
@@ -1867,7 +1934,9 @@ mod tests {
         });
         let set = |cx: &mut TestAppContext, cwd: &str, to: &str| {
             rig.window
-                .update(cx, |c, _, cx| c.set_context(cwd, &state.sessions, to, cx))
+                .update(cx, |c, _, cx| {
+                    c.set_context(cwd, Permission::Edit, &state.sessions, to, cx)
+                })
                 .unwrap();
             cx.run_until_parked();
         };

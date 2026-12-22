@@ -66,6 +66,8 @@ pub struct Select {
     disabled: bool,
     width: Option<Pixels>,
     mono: bool,
+    pill: bool,
+    tip: Option<SharedString>,
 }
 
 impl Select {
@@ -85,6 +87,8 @@ impl Select {
             disabled: false,
             width: None,
             mono: false,
+            pill: false,
+            tip: None,
         }
     }
 
@@ -102,6 +106,18 @@ impl Select {
     /// `font-mono text-xs` (the select's text is `text-sm` from its class; the page's folder drive picker sets this).
     pub fn mono(mut self) -> Self {
         self.mono = true;
+        self
+    }
+
+    /// A pill as wide as its label, with no frame: for the row under the message box.
+    pub fn pill(mut self) -> Self {
+        self.pill = true;
+        self
+    }
+
+    /// A note on the trigger, which would lie over the list, so not while that is down.
+    pub fn tip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tip = Some(text.into());
         self
     }
 }
@@ -143,34 +159,47 @@ impl RenderOnce for Select {
         let width = *wide.read(cx);
         let value = self.value.clone();
         let on_change = self.on_change.clone();
-        let size = if self.mono { Size::Xs } else { Size::Sm };
+        let size = if self.mono || self.pill { Size::Xs } else { Size::Sm };
+        let pill = self.pill;
+        let fills = self.width.is_none() && !pill;
+        let trigger_height = ui.r(if self.pill { 1.75 } else { 2. });
+        let radius = if self.pill { trigger_height / 2. } else { ui.radius(1.) };
 
         // The focus is in the list while it is down, so the trigger shows no ring until it closes.
         let keyboard_focus = !is_open && focus.is_focused(window) && window.last_input_was_keyboard();
         let trigger = div()
             .id(SharedString::from(format!("{}-trigger", self.id)))
             .track_focus(&focus)
+            .when_some(self.tip.filter(|_| !is_open), |d, text| d.tip(text))
             .flex()
             .items_center()
             .justify_between()
             .gap(ui.r(0.375))
-            .h(ui.r(2.))
-            .when(self.width.is_none(), |d| d.w_full())
+            .h(trigger_height)
+            .when(fills, |d| d.w_full())
             .when_some(self.width, |d, w| d.w(w))
             .flex_none()
-            .rounded(ui.radius(1.))
+            .rounded(radius)
             .border_1()
-            .border_color(if keyboard_focus { tk.ring } else { tk.input })
-            .bg(ui.control_fill(0.3))
+            .border_color(match (keyboard_focus, self.pill) {
+                (true, _) => tk.ring,
+                (false, true) => transparent_black(),
+                (false, false) => tk.input,
+            })
+            .when(!self.pill, |d| d.bg(ui.control_fill(0.3)))
+            .when(self.pill, |d| d.text_color(tk.muted_foreground))
             .py(ui.r(0.5))
             .pr(ui.r(0.5))
             .pl(ui.r(0.625))
             .when(self.mono, |d| d.mono(ui, size))
             .when(!self.mono, |d| d.text(ui, size))
-            .children(keyboard_focus.then(|| super::focus_ring(ui, ui.radius(1.))))
+            .children(keyboard_focus.then(|| super::focus_ring(ui, radius)))
             .whitespace_nowrap()
             .when(self.disabled, |d| d.opacity(0.5))
             .hover_if(!self.disabled, move |s| {
+                if pill {
+                    return s.bg(tk.accent).text_color(tk.foreground);
+                }
                 s.bg(if tk.dark {
                     tk.input.opacity(0.5)
                 } else {
@@ -268,7 +297,6 @@ impl RenderOnce for Select {
             let chosen_at = chosen_at.unwrap_or(0);
             let above: Pixels = self.options[..chosen_at].iter().map(height_of).sum();
             let chosen_middle = above + self.options.get(chosen_at).map(height_of).unwrap_or_default() / 2.;
-            let trigger_height = ui.r(2.);
             // The text of the trigger starts after its border and padding, an item's after its own: the difference is how
             // far in from the trigger the popup starts (and that much less wide than it).
             let inset = px(1.) + ui.r(0.625) - ui.r(0.375);
@@ -376,7 +404,7 @@ impl RenderOnce for Select {
 
         div()
             .relative()
-            .when(self.width.is_none(), |d| d.w_full())
+            .when(fills, |d| d.w_full())
             .child(
                 canvas(
                     {
@@ -415,9 +443,12 @@ mod tests {
             let options = ["a", "b", "c"].into_iter().map(|v| SelectOption::new(v, v)).collect();
             div()
                 .size(px(600.))
-                .child(Select::new(&ui, "pick", "a", options, move |v, _, _| {
-                    chosen.borrow_mut().push(v.to_string())
-                }))
+                .child(
+                    Select::new(&ui, "pick", "a", options, move |v, _, _| {
+                        chosen.borrow_mut().push(v.to_string())
+                    })
+                    .tip("note"),
+                )
                 .child(div().id("box").track_focus(&self.1))
         }
     }
@@ -489,6 +520,30 @@ mod tests {
         vcx.simulate_click(point(px(20.), px(10.)), Modifiers::none());
         assert!(vcx.debug_bounds("pick-list").is_some(), "the click opens the list");
         assert!(!box_has_focus(vcx, window), "and the box lets go");
+    }
+
+    #[gpui_kit::test]
+    fn the_triggers_note_does_not_lie_over_the_open_list(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|window, cx| host(Rc::default(), window, cx));
+        let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        vcx.run_until_parked();
+        // The trigger's left edge, which the list leaves uncovered.
+        let at = point(px(2.), px(10.));
+        let rest = |cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(at, None, Modifiers::none());
+            cx.executor().advance_clock(std::time::Duration::from_millis(600));
+            cx.run_until_parked();
+        };
+        rest(vcx);
+        assert!(vcx.debug_bounds("tip:note").is_some(), "the note shows on the trigger");
+        vcx.simulate_click(at, Modifiers::none());
+        rest(vcx);
+        assert!(vcx.debug_bounds("pick-list").is_some(), "the list is down");
+        assert!(vcx.debug_bounds("tip:note").is_none(), "and the note is not over it");
     }
 
     #[gpui_kit::test]
