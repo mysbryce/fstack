@@ -186,6 +186,7 @@ impl Render for SharedEdit {
         let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(EditEvent::Closed));
         Dialog::new(&ui, "shared", close)
             .max_w(42.)
+            .max_h(0.9)
             .child(dialog_header(
                 &ui,
                 ui.t("shared.title"),
@@ -204,6 +205,7 @@ impl Render for SharedEdit {
             }))
             .child(
                 dialog_footer(&ui)
+                    .debug_selector(|| "shared-footer".into())
                     .justify_end()
                     .child(
                         Button::new("shared-cancel", &ui)
@@ -226,9 +228,9 @@ mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
     use super::{EditEvent, SharedEdit};
     use crate::testing::{self, Lab};
-    use gpui_kit::TestAppContext;
+    use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
     use serde_json::json;
-    use std::{cell::Cell, rc::Rc};
+    use std::{cell::Cell, ops::Deref, rc::Rc};
 
     #[gpui_kit::test]
     fn saving_writes_the_users_revision_and_closes_the_editor(cx: &mut TestAppContext) {
@@ -255,6 +257,31 @@ mod tests {
             (shared.text.as_str(), shared.by.as_str(), shared.rev),
             ("Goal: ship", "user", 1)
         );
+    }
+
+    #[gpui_kit::test]
+    fn a_long_context_leaves_save_within_reach_in_a_low_window(cx: &mut TestAppContext) {
+        testing::init(cx);
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        let (env, id) = (lab.env.clone(), ws.id.clone());
+        let window = cx.add_window(|window, cx| SharedEdit::new(env, id, "a line\n".repeat(38), window, cx));
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.simulate_resize(size(px(900.), px(600.)));
+        cx.run_until_parked();
+        cx.simulate_event(ScrollEvent {
+            // On the title: the box scrolls its own text.
+            position: point(px(450.), px(45.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let footer = cx.debug_bounds("shared-footer").unwrap();
+        assert!(footer.bottom() <= px(600.), "{footer:?}");
     }
 
     #[gpui_kit::test]
