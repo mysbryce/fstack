@@ -108,6 +108,7 @@ impl Rig {
                 seen.borrow_mut().push(match event {
                     RailEvent::OpenFile(path) => format!("file {path}"),
                     RailEvent::OpenGraph => "graph".into(),
+                    RailEvent::ShowWorkspace => "workspace".into(),
                 })
             })
             .detach()
@@ -480,6 +481,8 @@ fn a_file_opens_from_the_tree_and_its_path_goes_into_the_message_or_the_clipboar
     open(&rig, cx);
     rig.click(cx, 560., row(0.));
     assert_eq!(rig.page_text(cx), "`src/a.ts` ");
+    // A file on show covers the message box: the path goes in where the user can see it.
+    assert_eq!(rig.opened.borrow_mut().pop().as_deref(), Some("workspace"));
     assert!(rig.read(cx, |r| r.menu.is_none()), "choosing a row closes the menu");
 
     open(&rig, cx);
