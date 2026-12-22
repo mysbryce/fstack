@@ -150,7 +150,11 @@ impl GraphView {
                 if shape != self.shape {
                     self.pos = layout(&nodes, 300);
                     self.shape = shape;
+                    // Before the first frame the area has no size, and the fit waits for it.
                     self.fit_pending = true;
+                    if self.area.get().size.width > px(0.) {
+                        self.fit();
+                    }
                 }
                 self.nodes = Some(nodes);
                 self.error = None;
@@ -685,7 +689,8 @@ impl Render for GraphView {
 
 #[cfg(test)]
 mod tests {
-    use super::Camera;
+    use super::{Camera, GraphView};
+    use gpui_kit::{AppContext as _, TestAppContext};
     use std::collections::HashMap;
 
     #[test]
@@ -712,5 +717,51 @@ mod tests {
         assert!(((50. - c.y) / c.k - (50. - z.y) / z.k).abs() < 1e-4);
         assert_eq!(c.zoom(0., 0., 1000.).k, 4.);
         assert_eq!(c.zoom(0., 0., 0.0001).k, 0.05);
+    }
+
+    #[gpui_kit::test]
+    fn a_node_that_comes_after_the_graph_is_on_screen_is_brought_into_view(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let data = tempfile::tempdir().unwrap();
+        let env = crate::backend::Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        let tabs = cx.new(|_| crate::tabs::Tabs::new(None));
+        let window = cx.add_window(|window, cx| GraphView::new(env, "w", tabs, window, cx));
+        let nodes = |n: usize| -> Vec<fstack_core::GraphNode> {
+            (0..n)
+                .map(|i| fstack_core::GraphNode {
+                    name: format!("node-{i}"),
+                    knowledge: Vec::new(),
+                    spans: Vec::new(),
+                    links: Vec::new(),
+                })
+                .collect()
+        };
+        let read = |cx: &mut TestAppContext, n: usize| {
+            window.update(cx, |v, _, cx| v.set_nodes(Ok(nodes(n)), cx)).unwrap();
+            cx.update_window(window.into(), |_, window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+            window
+                .read_with(cx, |v, _| {
+                    let size = v.area.get().size;
+                    (v.camera, Camera::fit(&v.pos, size.width.into(), size.height.into()))
+                })
+                .unwrap()
+        };
+        let (camera, fitted) = read(cx, 2);
+        assert_eq!(camera, fitted);
+        let (camera, fitted) = read(cx, 40);
+        assert_eq!(camera, fitted);
+
+        // Read again as it was, the graph stays where the user moved it.
+        window.update(cx, |v, _, _| v.camera.x += 50.).unwrap();
+        let (camera, fitted) = read(cx, 40);
+        assert_eq!(camera.x, fitted.x + 50.);
     }
 }
