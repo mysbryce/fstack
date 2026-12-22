@@ -11,6 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 pub enum FileEvent {
     /// The path (or the lines of it) to put in the message box.
@@ -26,6 +27,8 @@ pub struct FileView {
     file: String,
     tabs: Entity<Tabs>,
     data: Result<Contents, Failure>,
+    /// The file's text when it could last be read, for the line endings a save gives it.
+    was: String,
     editor: Option<Entity<CodeEditor>>,
     image: Option<Arc<Image>>,
     /// Why the last save failed, when the file did not just change.
@@ -62,6 +65,47 @@ pub fn compact(n: u64) -> String {
 
 fn normalize(text: &str) -> String {
     text.replace("\r\n", "\n")
+}
+
+/// `text`, which has `\n` alone between lines, with the line endings of the file it was edited from. In a file that mixes
+/// them a line keeps its own, and a new or changed line takes that of the line before it.
+fn with_endings(text: &str, was: &str) -> String {
+    let crlf = was.matches("\r\n").count();
+    if crlf == 0 {
+        return text.to_owned();
+    }
+    if crlf == was.matches('\n').count() {
+        return text.replace('\n', "\r\n");
+    }
+    let old: Vec<&str> = was.split('\n').collect();
+    let bare: Vec<&str> = old.iter().map(|line| line.strip_suffix('\r').unwrap_or(line)).collect();
+    let new: Vec<&str> = text.split('\n').collect();
+    let mut from = vec![None; new.len()];
+    // A diff that takes too long pairs fewer lines, which then count as changed.
+    let deadline = Instant::now() + Duration::from_millis(500);
+    for op in similar::capture_diff_slices_deadline(similar::Algorithm::Myers, &bare, &new, Some(deadline)) {
+        if let similar::DiffOp::Equal {
+            old_index,
+            new_index,
+            len,
+        } = op
+        {
+            (0..len).for_each(|i| from[new_index + i] = Some(old_index + i));
+        }
+    }
+    let mut out = String::with_capacity(text.len() + new.len());
+    let mut cr = old[0].ends_with('\r');
+    for (i, line) in new.iter().enumerate() {
+        // The last piece has no ending of its own.
+        if let Some(at) = from[i].filter(|at| at + 1 < old.len()) {
+            cr = old[at].ends_with('\r');
+        }
+        out.push_str(line);
+        if i + 1 < new.len() {
+            out.push_str(if cr { "\r\n" } else { "\n" });
+        }
+    }
+    out
 }
 
 fn image_format(content_type: &str) -> Option<ImageFormat> {
@@ -103,6 +147,7 @@ impl FileView {
                 params: Default::default(),
                 raw: None,
             }),
+            was: String::new(),
             editor: None,
             image: None,
             save_error: None,
@@ -125,15 +170,14 @@ impl FileView {
         self.tabs.read(cx).draft(&self.tab()).cloned()
     }
 
-    /// The file's text with `\n` alone between lines: a file's `\r\n` goes back in when it is saved.
+    /// The file's text with `\n` alone between lines: `with_endings` puts the file's own back when it is saved.
     fn base(&self) -> Option<String> {
         self.data.as_ref().ok()?.text.as_deref().map(normalize)
     }
 
-    fn eol(&self) -> &'static str {
-        match &self.data {
-            Ok(Contents { text: Some(t), .. }) if t.contains("\r\n") => "\r\n",
-            _ => "\n",
+    fn remember(&mut self) {
+        if let Ok(Contents { text: Some(text), .. }) = &self.data {
+            self.was.clone_from(text);
         }
     }
 
@@ -145,6 +189,7 @@ impl FileView {
     /// Reads the file again, as the page does when a turn ends; the caret and scroll stay where they are.
     pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.data = backend::file(&self.env, &self.ws, &self.file);
+        self.remember();
         self.image = None;
         if self.data.as_ref().is_ok_and(|d| d.image == Some(true)) {
             self.image = backend::raw(&self.env, &self.ws, &self.file)
@@ -235,7 +280,7 @@ impl FileView {
     fn save(&mut self, text: String, over: bool, cx: &mut Context<Self>) {
         let Some(began) = self.began(cx) else { return };
         let mtime = (!over).then_some(began);
-        let on_disk = text.replace('\n', self.eol());
+        let on_disk = with_endings(&text, &self.was);
         match backend::save_file(&self.env, &self.ws, &self.file, &on_disk, mtime) {
             Ok(view) => {
                 self.save_error = None;
@@ -247,6 +292,7 @@ impl FileView {
                     mtime: view.mtime,
                 });
                 self.data = Ok(view);
+                self.remember();
                 let ws = self.ws.clone();
                 self.tabs.update(cx, |tabs, cx| {
                     tabs.set_draft(&tab, keep, cx);
@@ -271,12 +317,16 @@ impl FileView {
         self.save_error.as_ref().or(unread)
     }
 
-    fn conflict(&self, cx: &App) -> bool {
-        let stale = self
-            .draft(cx)
-            .zip(self.data.as_ref().ok())
-            .is_some_and(|(d, data)| d.mtime != data.mtime);
-        stale || self.save_error.as_ref().is_some_and(|e| e.key == backend::FILE_CHANGED)
+    /// The locale key of what happened to the file under the edits, when they can be saved over it.
+    fn conflict(&self, cx: &App) -> Option<&'static str> {
+        let refused = |key: &str| self.save_error.as_ref().is_some_and(|e| e.key == key);
+        let began = self.draft(cx).map(|d| d.mtime);
+        let now = self.data.as_ref().map(|d| d.mtime);
+        if refused(backend::FILE_GONE) || (began.is_some() && now.is_err() && self.save_error.is_none()) {
+            return Some(backend::FILE_GONE);
+        }
+        let stale = began.zip(now.ok()).is_some_and(|(began, now)| began != now);
+        (stale || refused(backend::FILE_CHANGED)).then_some(backend::FILE_CHANGED)
     }
 
     fn header(&self, ui: &Ui, draft: Option<&Draft>, cx: &mut Context<Self>) -> Div {
@@ -346,7 +396,7 @@ impl FileView {
             )
     }
 
-    /// The banner under the header: the file changed under the edits, or a save failed.
+    /// The banner under the header: the file changed or went under the edits, or a save failed.
     fn banner(&self, ui: &Ui, cx: &mut Context<Self>) -> Option<Div> {
         let tk = ui.tk;
         let row = || {
@@ -362,13 +412,13 @@ impl FileView {
                 .border_color(tk.border)
                 .text(ui, Size::Xs)
         };
-        if self.conflict(cx) {
+        if let Some(key) = self.conflict(cx) {
             return Some(
                 row()
                     .child(
                         div()
                             .text_color(tk.warn)
-                            .child(ui.tp("err.fileChanged", &[("path", self.file.as_str().into())])),
+                            .child(ui.tp(key, &[("path", self.file.as_str().into())])),
                     )
                     .child(
                         Button::new("file-overwrite", ui)
@@ -497,7 +547,8 @@ impl Render for FileView {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{FileView, compact};
+    use super::{FileView, compact, with_endings};
+    use crate::backend::FILE_GONE;
     use crate::tabs::Tabs;
     use crate::testing::{self, Lab, pump};
     use gpui_kit::{AppContext as _, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
@@ -563,6 +614,28 @@ mod tests {
         assert_eq!(std::fs::read(lab.work.join("u.txt")).unwrap(), b"mine\n");
     }
 
+    #[test]
+    fn a_file_that_mixes_line_endings_keeps_each_lines_own() {
+        let was = "a\r\nb\nc\r\nd\ne\r\nf";
+        for (text, want) in [
+            ("a\nb\nc\nd\ne\nf", was),
+            // Edits at both ends leave what is between them.
+            ("A\nb\nc\nd\nE\nf", "A\r\nb\nc\r\nd\nE\nf"),
+            // New lines follow the one above; the last line had no ending to keep.
+            (
+                "a\nb\nb2\nc\nc2\nd\ne\nf\ng\n",
+                "a\r\nb\nb2\nc\r\nc2\r\nd\ne\r\nf\r\ng\r\n",
+            ),
+            ("c\nd\n", "c\r\nd\n"),
+            ("", ""),
+        ] {
+            assert_eq!(with_endings(text, was), want, "{text:?}");
+        }
+        assert_eq!(with_endings("x\ny\n", "a\nb"), "x\ny\n");
+        assert_eq!(with_endings("x\ny\n", "a\r\nb"), "x\r\ny\r\n");
+        assert_eq!(with_endings("x\ny\n", ""), "x\ny\n");
+    }
+
     /// What `Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })` answers.
     #[test]
     fn sizes_are_counted_as_the_page_counts_them() {
@@ -590,9 +663,9 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn edits_not_saved_stay_on_screen_when_the_file_is_gone_and_a_save_says_why_it_fails(cx: &mut TestAppContext) {
+    fn edits_not_saved_stay_on_screen_when_the_file_is_gone_and_saving_over_it_makes_it_again(cx: &mut TestAppContext) {
         let lab = Lab::new(json!([]));
-        std::fs::write(lab.work.join("a.txt"), "a\n").unwrap();
+        std::fs::write(lab.work.join("a.txt"), "a\r\n").unwrap();
         let ws = lab.create(json!({}));
         testing::init(cx);
         let tabs = cx.new(|_| Tabs::new(None));
@@ -605,13 +678,22 @@ mod tests {
                 std::fs::remove_file(lab.work.join("a.txt")).unwrap();
                 v.reload(window, cx);
                 assert_eq!(shown(v, cx).as_deref(), Some("mine\n"));
-                assert!(v.failure().is_some(), "and the tab says the file is gone");
+                assert_eq!(v.conflict(cx), Some(FILE_GONE), "and the tab says the file is gone");
                 // Typing goes on from there.
                 v.edit("mine too\n".into(), cx);
                 assert_eq!(v.draft(cx).map(|d| d.text).as_deref(), Some("mine too\n"));
                 v.save_draft(cx);
-                assert!(v.save_error.is_some(), "a save that cannot be made says so");
+                assert_eq!(v.conflict(cx), Some(FILE_GONE), "a save alone does not bring it back");
                 assert!(v.draft(cx).is_some(), "and the edits stay");
+                assert!(!lab.work.join("a.txt").exists());
+                v.save("mine too\n".into(), true, cx);
+                assert_eq!(std::fs::read(lab.work.join("a.txt")).unwrap(), b"mine too\r\n");
+                assert!(v.conflict(cx).is_none() && v.failure().is_none() && v.draft(cx).is_none());
+                // Deleted again, and this time the save finds out before the tab does.
+                v.edit("more\n".into(), cx);
+                std::fs::remove_file(lab.work.join("a.txt")).unwrap();
+                v.save_draft(cx);
+                assert_eq!(v.conflict(cx), Some(FILE_GONE));
             })
             .unwrap();
 

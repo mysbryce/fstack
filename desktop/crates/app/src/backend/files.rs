@@ -7,13 +7,15 @@ use fstack_folder::files::Image;
 
 /// The refusal `saveFile` answers when the file changed since the edits began.
 pub const FILE_CHANGED: &str = "err.fileChanged";
+/// And when it was deleted since.
+pub const FILE_GONE: &str = "err.fileGone";
 
 pub fn file(env: &Env, id: &str, path: &str) -> Result<FileView, Failure> {
     Ok(env.runtime.file(id, path)?)
 }
 
 /// Saves `text`. `mtime`: the file's time when the edits began, so a file an agent changed since stays as it is (a
-/// `FILE_CHANGED` failure); none writes over it.
+/// `FILE_CHANGED` or `FILE_GONE` failure); none writes over it, or makes it again.
 pub fn save_file(env: &Env, id: &str, path: &str, text: &str, mtime: Option<f64>) -> Result<FileView, Failure> {
     Ok(env.runtime.save_file(id, path, text, mtime)?)
 }

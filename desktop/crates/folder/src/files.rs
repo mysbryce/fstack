@@ -7,7 +7,7 @@ use fstack_core::{FileEntry, FileView, FolderList};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::fs;
-use std::io::Read;
+use std::io::{ErrorKind, Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -98,6 +98,24 @@ pub fn within(cwd: &Path, rel: &str) -> Option<PathBuf> {
     back.components()
         .all(|c| !is_git(&c.as_os_str().to_string_lossy()))
         .then_some(full)
+}
+
+/// Where `rel` would be made when nothing is there: under the real path of the nearest folder above it that there is,
+/// held to what `within` allows. None when there is something at `rel`, readable or not.
+fn vacant(cwd: &Path, rel: &str) -> Option<PathBuf> {
+    // On Windows a colon in a name writes to a stream of another file.
+    if rel.split(['\\', '/']).any(|name| is_git(name) || name.contains(':')) {
+        return None;
+    }
+    let full = resolve(&real(cwd).ok()?, rel);
+    let there = |p: &Path| !fs::symlink_metadata(p).is_err_and(|e| e.kind() == ErrorKind::NotFound);
+    let above = full.ancestors().skip(1).find(|p| there(p))?;
+    if there(&full) {
+        return None;
+    }
+    let base = within(cwd, above.to_str()?)?;
+    base.is_dir()
+        .then(|| base.join(full.strip_prefix(above).expect("above it")))
 }
 
 /// `path.posix.join(rel, name)`: the way git is given a path, whatever separators `rel` came with.
@@ -244,13 +262,26 @@ pub fn read_view(cwd: &Path, rel: &str) -> Option<FileView> {
 pub enum WriteError {
     /// The file is not as it was when the edits began.
     Changed,
+    /// There is no file any more.
+    Gone,
     /// Not a whole text file inside the folder.
     Refused,
 }
 
 /// Saves text edited on the page. Only a whole text file is written, and only as it was opened (`mtime`): one an agent
-/// changed since stays as it is, unless the user chose to save over it (no `mtime`).
+/// changed since stays as it is, unless the user chose to save over it (no `mtime`), which also makes one that was
+/// deleted again.
 pub fn write_text(cwd: &Path, rel: &str, text: &str, mtime: Option<f64>) -> Result<FileView, WriteError> {
+    if let Some(full) = vacant(cwd, rel) {
+        if mtime.is_some() {
+            return Err(WriteError::Gone);
+        }
+        let made = full.parent().map_or(Ok(()), fs::create_dir_all);
+        // Not over a file that came there meanwhile.
+        made.and_then(|()| fs::File::create_new(full)?.write_all(text.as_bytes()))
+            .map_err(|_| WriteError::Refused)?;
+        return read_view(cwd, rel).ok_or(WriteError::Refused);
+    }
     let view = read_view(cwd, rel).filter(|v| v.text.is_some() && v.truncated != Some(true));
     let (Some(view), Some(full)) = (view, within(cwd, rel)) else {
         return Err(WriteError::Refused);
@@ -333,9 +364,30 @@ mod tests {
         );
         assert!(write_text(&dir, "b.txt", "over\n", None).is_ok());
         assert_eq!(fs::read_to_string(dir.join("b.txt")).unwrap(), "over\n");
-        for bad in ["blob.bin", "pic.svg", "../secret.txt", "nope.txt"] {
+        for bad in [
+            "blob.bin",
+            "pic.svg",
+            "../secret.txt",
+            "../new.txt",
+            "src/../../new.txt",
+            ".git/new.txt",
+            "b.txt/new.txt",
+            "b.txt:stream",
+            "src",
+            "",
+        ] {
             assert_eq!(write_text(&dir, bad, "x", None), Err(WriteError::Refused), "{bad}");
         }
+        assert!(!root.join("new.txt").exists());
+        // Deleted since it was opened, with its folder: only saving over it makes it again.
+        assert_eq!(
+            write_text(&dir, "src/gone/a/n.txt", "x", Some(1.0)),
+            Err(WriteError::Gone)
+        );
+        assert!(!dir.join("src/gone").exists());
+        let made = write_text(&dir, "src/gone/a/n.txt", "again\n", None).unwrap();
+        assert_eq!(made.text.as_deref(), Some("again\n"));
+        assert!(write_text(&dir, "src/gone/a/n.txt", "more\n", Some(made.mtime)).is_ok());
         write(&dir, "big.txt", &"x".repeat(300_001));
         assert_eq!(write_text(&dir, "big.txt", "x", None), Err(WriteError::Refused));
 
@@ -393,6 +445,11 @@ mod tests {
         ] {
             assert_eq!(within(&dir, bad), None, "{bad}");
         }
+        for bad in ["bad/new.txt", "hub/new.txt", "bad/a/new.txt"] {
+            assert_eq!(write_text(&dir, bad, "x", None), Err(WriteError::Refused), "{bad}");
+        }
+        assert!(!root.join("out/new.txt").exists() && !dir.join(".git/new.txt").exists());
+        assert!(write_text(&dir, "good/new.txt", "x", None).is_ok() && dir.join("real/new.txt").exists());
         let top = list_dir(&dir, "").await.unwrap();
         let entry = |n: &str| top.entries.iter().find(|e| e.name == n).unwrap().clone();
         // A link that leads to a folder inside shows as one; one that leads out shows as nothing, and has no size.
