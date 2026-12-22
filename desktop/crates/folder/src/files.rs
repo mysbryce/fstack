@@ -228,11 +228,14 @@ pub fn read_view(cwd: &Path, rel: &str) -> Option<FileView> {
             ..view
         });
     }
-    let text = String::from_utf8_lossy(&buf);
-    let text = text.strip_suffix('\u{fffd}').unwrap_or(&text).to_owned();
+    let truncated = meta.len() > MAX_TEXT;
+    let mut text = String::from_utf8_lossy(&buf).into_owned();
+    if truncated && text.ends_with('\u{fffd}') {
+        text.pop();
+    }
     Some(FileView {
         text: Some(text),
-        truncated: Some(meta.len() > MAX_TEXT),
+        truncated: Some(truncated),
         ..view
     })
 }
@@ -408,5 +411,23 @@ mod tests {
         assert_eq!(posix_join(".", "a"), "a");
         assert_eq!(posix_join("src\\lib/", "a"), "src/lib/a");
         assert_eq!(posix_join("a/../b", "c"), "b/c");
+    }
+
+    /// The editor opens text with U+FFFD read only, because saving it would write that over the bytes it stands for.
+    #[test]
+    fn a_last_byte_that_is_not_utf8_still_shows() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("old.txt"), b"caf\xe9").unwrap();
+        let view = read_view(tmp.path(), "old.txt").unwrap();
+        assert_eq!(view.text.as_deref(), Some("caf\u{fffd}"));
+        // A letter the size limit cut in two is not the file's fault.
+        write(
+            tmp.path(),
+            "long.txt",
+            &"\u{e01}".repeat(100_001).replacen('\u{e01}', "ab", 1),
+        );
+        let view = read_view(tmp.path(), "long.txt").unwrap();
+        assert_eq!(view.truncated, Some(true));
+        assert!(!view.text.unwrap().contains('\u{fffd}'));
     }
 }
