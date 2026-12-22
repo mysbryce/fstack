@@ -103,6 +103,8 @@ impl RenderOnce for TextField {
         let tk = ui.tk;
         let size = control_size(ui, self.mono);
         let focused = self.state.read(cx).focus_handle(cx).is_focused(window);
+        // A placeholder is words, and the monospace font has no Thai: only what is typed is monospace.
+        let mono = self.mono && !self.state.read(cx).value().is_empty();
         // The frame of the editing engine: no border or fill of its own, the page's are on the wrapper.
         let inner = Styled::h(
             Input::new(&self.state).appearance(false).id(self.id.clone()),
@@ -112,8 +114,8 @@ impl RenderOnce for TextField {
         .px(ui.r(0.625))
         .py(ui.r(0.25))
         .text_color(tk.foreground)
-        .when(self.mono, |i| i.mono(ui, size))
-        .when(!self.mono, |i| i.text(ui, size));
+        .when(mono, |i| i.mono(ui, size))
+        .when(!mono, |i| i.text(ui, size));
         div()
             .id(SharedString::from(format!("{}-box", self.id)))
             .h(ui.r(2.))
@@ -177,11 +179,12 @@ impl RenderOnce for TextArea {
         let tk = ui.tk;
         let size = control_size(ui, self.mono);
         let focused = self.state.read(cx).focus_handle(cx).is_focused(window);
+        let mono = self.mono && !self.state.read(cx).value().is_empty();
         let inner = Textarea::new(&self.state)
             .appearance(false)
             .text_color(tk.foreground)
-            .when(self.mono, |i| i.mono(ui, size))
-            .when(!self.mono, |i| i.text(ui, size));
+            .when(mono, |i| i.mono(ui, size))
+            .when(!mono, |i| i.text(ui, size));
         div()
             .id(SharedString::from(format!("{}-box", self.id)))
             .w_full()
@@ -217,24 +220,23 @@ pub fn checkbox(ui: &Ui, checked: bool, disabled: bool) -> Div {
         .when(checked, |d| d.child(icon("check", ui.r(0.875), tk.background)))
 }
 
-/// A radio button as Chrome draws it with `accent-color: currentColor`: 13px, no margin (Tailwind's preflight resets it).
+/// A radio button: a ring, with a dot in it when chosen. It is as wide as a checkbox, so rows of the two line up.
 pub fn radio(ui: &Ui, checked: bool) -> Div {
     let tk = ui.tk;
-    // Chrome keeps form controls in the light scheme: a white face and a gray rim, here too in dark mode.
-    let face = hsla(0., 0., 1., 1.);
     let rim: Hsla = rgb(0x767676).into();
-    let accent = tk.foreground;
     div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(13.))
+        .size(ui.r(1.))
         .rounded_full()
-        .bg(face)
+        .bg(ui.control_fill(0.3))
         .border_1()
-        .border_color(if checked { accent } else { rim })
-        .when(checked, |d| d.child(div().size(px(7.)).rounded_full().bg(accent)))
+        .border_color(if checked { tk.foreground } else { rim })
+        .when(checked, |d| {
+            d.child(div().size(ui.r(0.5)).rounded_full().bg(tk.foreground))
+        })
 }
 
 /// The `CARD` class of workspace-fields.tsx: a bordered, rounded row that is a whole control. It holds a radio or a checkbox,
