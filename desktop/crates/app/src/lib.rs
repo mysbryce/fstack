@@ -25,8 +25,10 @@ use fstack_core::{data_dir, translate};
 use gpui_kit::*;
 use settings::Tab;
 use shell::{Route, Shell};
+use std::fs::{File, TryLockError};
 use std::io;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 const TITLE: &str = "fstack";
 
@@ -260,18 +262,46 @@ fn windows_gone(runtime: Option<std::sync::Arc<fstack_runtime::Runtime>>, cx: &m
     }
 }
 
-fn start(data: &Path) -> io::Result<Env> {
-    // What the last update left beside the program; it may wait for the old program to exit, so not on the UI thread.
+/// The lock on the data folder, held until the program ends.
+struct Locked(#[allow(dead_code)] File);
+
+impl Global for Locked {}
+
+/// Locks the data folder for this copy of the app: two at once would each save over the other's work. A copy that is just
+/// closing, or that started this one after an update, is waited for as long as `wait`; then the error is `WouldBlock`.
+fn lock_data(data: &Path, wait: Duration) -> io::Result<Locked> {
+    std::fs::create_dir_all(data)?;
+    let file = File::create(data.join("fstack.lock"))?;
+    let start = Instant::now();
+    while let Err(TryLockError::WouldBlock) = file.try_lock() {
+        if start.elapsed() >= wait {
+            return Err(io::ErrorKind::WouldBlock.into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // A disk that has no locks, such as some network folders, is used without one.
+    Ok(Locked(file))
+}
+
+fn start(data: &Path) -> io::Result<(Locked, Env)> {
+    let locked = lock_data(data, Duration::from_secs(5))?;
+    // What the last update left beside the program; it may wait for the old program to exit, so not on the UI thread. Only
+    // once no other copy runs: it may be in the middle of an update.
     std::thread::spawn(fstack_updater::cleanup);
-    Env::start(data.to_owned())
+    Ok((locked, Env::start(data.to_owned())?))
 }
 
 /// Says in a window why the app could not start: a release build has no console to say it in.
 fn not_started(err: &io::Error, data: &Path, cx: &mut App) {
     let locale = prefs::get(cx).locale;
-    let message = format!("{}: {err}", data.display());
-    let params = [("message".to_owned(), message.into())].into_iter().collect();
-    let message = translate(locale, "err.app", Some(&params));
+    let message = match err.kind() {
+        io::ErrorKind::WouldBlock => translate(locale, "err.running", None),
+        _ => {
+            let message = format!("{}: {err}", data.display());
+            let params = [("message".to_owned(), message.into())].into_iter().collect();
+            translate(locale, "err.app", Some(&params))
+        }
+    };
     cx.on_window_closed(|cx, _| cx.quit()).detach();
     update::report("err.start", message, cx).detach_and_log_err(cx);
 }
@@ -283,7 +313,10 @@ pub fn run() {
         init(cx);
         prefs::init(prefs::Prefs::load(&data), Some(data.clone()), cx);
         let env = match started {
-            Ok(env) => env,
+            Ok((locked, env)) => {
+                cx.set_global(locked);
+                env
+            }
             Err(err) => return not_started(&err, &data, cx),
         };
         let mut runtime = Some(env.runtime.clone());
@@ -323,6 +356,23 @@ pub fn run() {
 mod tests {
     use fstack_core::{Locale, translate};
     use gpui_kit::{AppContext as _, TestAppContext};
+    use std::io;
+    use std::time::Duration;
+
+    #[test]
+    fn a_second_copy_does_not_get_the_data_folder_until_the_first_has_ended() {
+        let data = tempfile::tempdir().unwrap();
+        let first = super::lock_data(data.path(), Duration::ZERO).unwrap();
+        let second = super::lock_data(data.path(), Duration::ZERO).err().unwrap();
+        assert_eq!(second.kind(), io::ErrorKind::WouldBlock);
+        // The new program of an update starts while the old one is ending.
+        let ending = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            drop(first);
+        });
+        super::lock_data(data.path(), Duration::from_secs(5)).unwrap();
+        ending.join().unwrap();
+    }
 
     #[gpui_kit::test]
     fn an_app_that_cannot_start_says_so_in_a_window(cx: &mut TestAppContext) {

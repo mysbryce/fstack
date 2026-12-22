@@ -602,7 +602,8 @@
       "err.updateStuckFiles": "อัปเดตไม่สำเร็จที่ {step} และกลับไปเวอร์ชันเดิมไม่ได้ ({back}) ในโฟลเดอร์ fstack ให้เปลี่ยนชื่อ fstack.exe.old และ fgraph.exe.old กลับเป็น fstack.exe และ fgraph.exe ข้อผิดพลาดแรกคือ: {message}",
       "err.server": "เซิร์ฟเวอร์ผิดพลาด: {message}",
       "err.app": "เกิดข้อผิดพลาด: {message}",
-      "err.start": "เปิด fstack ไม่ได้"
+      "err.start": "เปิด fstack ไม่ได้",
+      "err.running": "fstack เปิดอยู่แล้ว ใช้หน้าต่างที่เปิดไว้ หรือปิดก่อนแล้วเปิดใหม่"
     }
   },
   "en": {
@@ -1208,7 +1209,8 @@
       "err.updateStuckFiles": "The update failed at {step}, and going back failed too ({back}). In the fstack folder, rename fstack.exe.old and fgraph.exe.old back to fstack.exe and fgraph.exe. The first error: {message}",
       "err.server": "Server error: {message}",
       "err.app": "Something went wrong: {message}",
-      "err.start": "fstack could not start"
+      "err.start": "fstack could not start",
+      "err.running": "fstack is already open. Use the window that is open, or close it and start fstack again."
     }
   }
 }
