@@ -36,6 +36,7 @@ jiff = "=0.2.46"
 sysinfo = { version = "=0.31.4", default-features = false, features = ["system"] }
 sys-locale = "=0.3.2"
 url = "=2.5.9"
+embed-resource = "=3.0.12"
 which = "=8.0.7"
 uuid = { version = "=1.29.3", features = ["v4"] }
 # The taskbar button's unseen count (an overlay icon): the `windows` crate GPUI already builds, and the window's handle.

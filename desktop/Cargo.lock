@@ -2025,6 +2025,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "dirs 7.0.0",
+ "embed-resource",
  "fstack-agents",
  "fstack-api",
  "fstack-core",
