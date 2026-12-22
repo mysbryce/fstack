@@ -127,11 +127,11 @@ How hard the model reasons in a turn, as one of the levels its CLI offers for th
 _Avoid_: reasoning level, thinking budget
 
 **Permission**:
-What sessions may do in the workspace folder: read only, edit files, or full.
-_Avoid_: sandbox, mode
+What sessions may do in the workspace folder: read only, edit files, auto (the CLI's own reviewer decides on each step, and the orchestrator on what is refused), or full. The orchestrator can allow one turn full in a workspace at auto.
+_Avoid_: sandbox, mode, turbo, bypass
 
 **Allowed commands**:
-Commands sessions may run without approval at the edit-files permission.
+Commands sessions may run without approval at the edit-files and auto permissions.
 
 **Allowed CLIs**:
 The CLIs a workspace's team may use. The orchestrator's CLI is always one of them.

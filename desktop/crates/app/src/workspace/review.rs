@@ -137,6 +137,9 @@ impl Render for ReviewCard {
                         )
                         .child(div().mono(&ui, Size::Xs).text_color(tk.muted_foreground).child(config))
                         .when(e.is_new, |d| d.child(chip(&ui, ui.t("review.new"), tk.foreground)))
+                        .when(d.permission.is_some(), |d| {
+                            d.child(chip(&ui, ui.t("perm.full"), tk.warn))
+                        })
                         .child(chip(
                             &ui,
                             ui.t(if e.shared { "review.sees" } else { "review.noShared" }),

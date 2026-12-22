@@ -135,7 +135,7 @@
  "installed": [
   {
    "path": ".agents/skills/audier/SKILL.md",
-   "size": 3300
+   "size": 3308
   },
   {
    "path": ".agents/skills/audier/scripts/audier.py",
@@ -159,7 +159,7 @@
   },
   {
    "path": ".agents/skills/vidder/SKILL.md",
-   "size": 4555
+   "size": 4563
   },
   {
    "path": ".agents/skills/vidder/scripts/describe.py",
@@ -171,7 +171,7 @@
   },
   {
    "path": ".claude/skills/audier/SKILL.md",
-   "size": 3300
+   "size": 3308
   },
   {
    "path": ".claude/skills/audier/scripts/audier.py",
@@ -195,7 +195,7 @@
   },
   {
    "path": ".claude/skills/vidder/SKILL.md",
-   "size": 4555
+   "size": 4563
   },
   {
    "path": ".claude/skills/vidder/scripts/describe.py",

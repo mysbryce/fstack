@@ -38,6 +38,7 @@ pub fn permission_text(p: Permission) -> (&'static str, &'static str) {
     match p {
         Permission::Read => ("perm.read", "perm.read.detail"),
         Permission::Edit => ("perm.edit", "perm.edit.detail"),
+        Permission::Auto => ("perm.auto", "perm.auto.detail"),
         Permission::Full => ("perm.full", "perm.full.detail"),
     }
 }
@@ -176,7 +177,7 @@ pub fn ai_choice(
         )
 }
 
-/// `PermissionChoice`: three cards, one per level, each with what it allows.
+/// `PermissionChoice`: a card per level, each with what it allows.
 pub fn permission_choice(
     ui: &Ui,
     permission: Permission,
@@ -185,7 +186,7 @@ pub fn permission_choice(
     cx: &mut App,
 ) -> impl IntoElement {
     let tk = ui.tk;
-    let cards = [Permission::Read, Permission::Edit, Permission::Full].map(|p| {
+    let cards = [Permission::Read, Permission::Edit, Permission::Auto, Permission::Full].map(|p| {
         let on = on.clone();
         let (name, detail) = permission_text(p);
         card(

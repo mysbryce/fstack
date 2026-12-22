@@ -4,7 +4,7 @@
 use super::js::{collapse, head, is_space, len16, tail, trim};
 use super::parse::agent_name;
 use fstack_core::{
-    Board, LogEntry, LogKind, Msg, Report, ReportStatus, Session, SessionStatus, SharedContext, TaskStatus,
+    Board, LogEntry, LogKind, Msg, Permission, Report, ReportStatus, Session, SessionStatus, SharedContext, TaskStatus,
 };
 use std::collections::HashSet;
 
@@ -127,6 +127,30 @@ pub fn handoff_block(note: &str) -> String {
         "[end of handoff note]",
     ]
     .join("\n")
+}
+
+/// What the sessions may do and what the orchestrator decides itself. It goes out at the start of a conversation and again
+/// when the user changes the level, so a running conversation learns it too.
+pub fn permission_block(permission: Permission) -> String {
+    let level = match permission {
+        Permission::Read => "Read only. Sessions change no files and run no commands.",
+        Permission::Edit => {
+            "Edit files. claude, agy and api sessions are refused what needs an approval: commands the user did not list, web searches, MCP tools. codex runs commands in a sandbox without network."
+        }
+        Permission::Auto => {
+            r#"Auto. claude and codex have a reviewer of their own, which allows or refuses each command, web search and tool. agy and api have none: they are refused every command the user did not list.
+You decide the rest for the user. permission="full" on a dispatch lets that one turn do anything, with nothing refused. Use it when a worker reports a refusal of something its task needs, and from the start for an agy or api worker that has to run commands. Say in the brief what it is for. Leave it out otherwise."#
+        }
+        Permission::Full => "Full access. Nothing is refused.",
+    };
+    let raise = if matches!(permission, Permission::Read | Permission::Edit) {
+        "\nOnly the user can raise this, in one place: this workspace's Settings, Advanced options, Agent permissions. When a refusal stops the work and nothing else reaches the goal, ask for Auto or Full access there, not for a change to a CLI's own settings."
+    } else {
+        ""
+    };
+    format!(
+        "[permission, set by the user. It replaces any earlier version.]\n{level}{raise}\nA blocked report is yours to settle in the turn it arrives: widen the Scope, choose the option or give the go-ahead, and dispatch the answer. Give the go-ahead for a step that cannot be undone when the user's request covers it. When it does not, take a way that can be undone or leave the step out. Tell the user what you decided once the work is reported. Ask the user only for what you cannot supply, such as a password, a key or a sign-in."
+    )
 }
 
 /// Every worker as the orchestrator reads it: so a new conversation knows the team, and any can see who is free or failing.

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Lab, block_on, notes};
+use common::{Call, Lab, block_on, notes, show};
 use fstack_core::{AgentKind, LogKind, SessionStatus, TaskStatus, Workspace, WorkspaceState};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -706,5 +706,96 @@ fn an_approved_message_is_dropped_when_its_worker_moved_to_another_cli_before_it
         told.contains("Your approved message to \"alpha\" was not sent: its agent changed from codex to agy"),
         "{told}"
     );
+    lab.stop();
+}
+
+// What the orchestrator allows
+
+const LEVEL: &str = "[permission, set by the user.";
+const ALLOW_IT: &str = "<dispatch to=\"beta\" permission=\"full\">\nnpm test is allowed: run it\n</dispatch>";
+
+fn is_full(call: &Call) -> bool {
+    call.args.iter().any(|a| a == "--dangerously-skip-permissions")
+}
+
+#[test]
+fn at_auto_the_orchestrator_allows_a_refused_worker_one_full_turn() {
+    let mut lab = Lab::new(json!([
+        { "for": "claude", "match": ["[from user]\nbuild it"], "reply": "<dispatch to=\"beta\">\nGoal: Test it\nRun it.\n</dispatch>" },
+        { "for": "agy", "match": ["Goal: Test it"], "reply": "<report status=\"blocked\">\nneed: npm test, refused\n</report>" },
+        { "for": "claude", "match": ["need: npm test, refused"], "reply": ALLOW_IT },
+        { "for": "agy", "match": ["npm test is allowed"], "reply": "<report status=\"done\">\ncheck: npm test ok\n</report>" },
+        { "for": "claude", "match": ["check: npm test ok"], "reply": "<dispatch to=\"beta\">\nGoal: Tidy up\nGo.\n</dispatch>" },
+        { "for": "agy", "match": ["Goal: Tidy up"], "reply": "<report status=\"done\">\nnote: tidy\n</report>" },
+        { "for": "claude", "match": ["note: tidy"], "reply": "All done." },
+    ]));
+    lab.start();
+    let ws = lab.create(json!({ "permission": "auto" }));
+    tell(&lab, &ws, "build it");
+    let s = lab.settle(&ws.id);
+
+    let full: Vec<bool> = lab.calls_of("agy").iter().map(is_full).collect();
+    assert_eq!(full, [false, true, false], "{}", show(&s));
+    assert_eq!(notes(&s, "note.fullTurn").len(), 1, "{}", show(&s));
+    // Told once, at the start: a conversation that goes on has it.
+    let told: Vec<bool> = lab
+        .calls_of("claude")
+        .iter()
+        .map(|c| c.prompt.contains(LEVEL))
+        .collect();
+    assert_eq!(told, [true, false, false, false]);
+    lab.stop();
+}
+
+#[test]
+fn a_level_lowered_while_a_batch_waits_for_review_holds_and_the_orchestrator_is_told() {
+    let mut lab = Lab::new(json!([
+        { "for": "claude", "match": ["[from user]\nbuild it"], "reply": ALLOW_IT },
+        { "for": "claude", "match": ["only the user can allow more"], "reply": "Then you have to raise it." },
+    ]));
+    lab.start();
+    let ws = lab.create(json!({ "permission": "auto", "review": true }));
+    let held = tell(&lab, &ws, "build it").review.expect("the batch waits");
+    assert_eq!(held.dispatches[0].permission, Some(fstack_core::Permission::Full));
+
+    lab.rt().update(&ws.id, &settings(&lab, json!({}))).unwrap();
+    assert!(block_on(lab.rt().review(&ws.id, held.id, true, "")).unwrap());
+    let s = lab.settle(&ws.id);
+    assert!(lab.calls_of("agy").is_empty(), "{}", show(&s));
+    let last = &lab.calls_of("claude")[1].prompt;
+    assert!(last.contains(LEVEL) && last.contains("Edit files."), "{last}");
+    lab.stop();
+}
+
+#[test]
+fn a_level_lowered_while_an_allowed_turn_is_queued_holds_for_it() {
+    let start = "<dispatch to=\"beta\">\nGoal: Long job\nGo.\n</dispatch>";
+    let mut lab = Lab::new(json!([
+        { "for": "claude", "match": ["[from user]\nstart it"], "reply": start },
+        { "for": "agy", "match": ["Goal: Long job"], "reply": "<report status=\"done\">\nnote: long\n</report>", "delay_ms": 3000 },
+        { "for": "claude", "match": ["[from user]\nbuild it"], "reply": ALLOW_IT },
+        { "for": "agy", "match": ["npm test is allowed"], "reply": "<report status=\"done\">\nnote: ran\n</report>" },
+    ]));
+    lab.start();
+    let ws = lab.create(json!({ "permission": "auto" }));
+    let say = |text: &str| lab.rt().send(&ws.id, "orchestrator", text, None, false).unwrap();
+    let beta = |s: &WorkspaceState| {
+        s.sessions
+            .iter()
+            .find(|x| x.name == "beta")
+            .map(|x| (x.status, x.queued))
+    };
+    say("start it");
+    lab.wait(&ws.id, "beta to work", |s| beta(s) == Some((SessionStatus::Running, 0)));
+    say("build it");
+    lab.wait(&ws.id, "the allowed turn to queue", |s| {
+        beta(s) == Some((SessionStatus::Running, 1))
+    });
+    lab.rt()
+        .update(&ws.id, &settings(&lab, json!({ "review": false })))
+        .unwrap();
+    let s = lab.settle(&ws.id);
+    let full: Vec<bool> = lab.calls_of("agy").iter().map(is_full).collect();
+    assert_eq!(full, [false, false], "{}", show(&s));
     lab.stop();
 }

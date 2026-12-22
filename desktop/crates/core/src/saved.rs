@@ -2,8 +2,8 @@
 //! providers, the command names claude reported, and the API agent's conversations.
 
 use crate::types::{
-    AgentKind, Board, LogEntry, ProviderModel, Rest, Retry, Review, Role, SessionStatus, SharedContext, TurnChoice,
-    TurnStat, Usage, Workspace,
+    AgentKind, Board, LogEntry, Permission, ProviderModel, Rest, Retry, Review, Role, SessionStatus, SharedContext,
+    TurnChoice, TurnStat, Usage, Workspace,
 };
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,9 @@ pub struct Msg {
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Full, when the orchestrator allowed it for that turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<Permission>,
     /// Approved in a review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pin: Option<Pin>,
@@ -98,6 +101,9 @@ pub struct SessionRecord {
     /// Orchestrator only: the team (members, settings, failures) its CLI conversation last saw.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team_seen: Option<String>,
+    /// Orchestrator only: the workspace's permission its CLI conversation last saw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_seen: Option<Permission>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

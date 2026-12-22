@@ -34,6 +34,6 @@ If uv says `Distribution not found at ... vendor/faster-whisper` (fstack was clo
 
 Say what audier cannot tell you: it writes down speech but does not name speakers, describe music or identify sounds. Whisper can invent words over music or silence, so treat text inside a span that `--levels` calls silent, or over loud music, as doubtful. Distinguish a file with no sound track from speech that was not found.
 
-Running commands needs Full permission, or `uv run` in the workspace's allowed commands.
+Running commands needs Auto or Full permission, or `uv run` in the workspace's allowed commands.
 
 Built on [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT, bundled in `vendor/`), [Whisper](https://github.com/openai/whisper) models (MIT) and [PyAV](https://github.com/PyAV-Org/PyAV).

@@ -20,13 +20,12 @@ mod state;
 mod usage;
 
 use crate::backend::{self, Env};
+use crate::fields::permission_text;
 use crate::shell::Shell;
 use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, icon};
 use attention::Attention;
 use feed::Feed;
-use fstack_core::{
-    Health, HealthState, Param, Permission, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState,
-};
+use fstack_core::{Health, HealthState, Param, Proc, Session, SessionStatus, StreamEvent, Usage, WorkspaceState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use review::ReviewCard;
@@ -541,11 +540,7 @@ impl Render for WorkspacePage {
         let budget = config.budget;
         let covered = self.slots.tab_content.is_some();
         let rail = rail_rem(&ui);
-        let perm = match config.permission {
-            Permission::Read => "perm.read",
-            Permission::Edit => "perm.edit",
-            Permission::Full => "perm.full",
-        };
+        let (perm, perm_detail) = permission_text(config.permission);
         let count = format::count;
         let fraction = if budget > 0 {
             (used as f32 / budget as f32).min(1.)
@@ -681,11 +676,7 @@ impl Render for WorkspacePage {
                         .py(ui.r(0.125))
                         .text(&ui, Size::Xs)
                         .text_color(tk.muted_foreground)
-                        .tip(ui.t(match config.permission {
-                            Permission::Read => "perm.read.detail",
-                            Permission::Edit => "perm.edit.detail",
-                            Permission::Full => "perm.full.detail",
-                        }))
+                        .tip(ui.t(perm_detail))
                         .child(ui.t(perm)),
                 )
             })

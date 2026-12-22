@@ -50,6 +50,7 @@ check: npm test 24/24 pass
 - Reports and dispatches are terse English, even when the user writes Thai, which costs more tokens. Paths, commands, numbers and errors stay exact.
 - The app shows each report to the user as a card with the status and line names in the UI language, so the orchestrator does not repeat reports. It tells the user the overall state, decisions and what it needs, in the user's language.
 - A reply without a report, or with an unknown status, is forwarded whole, as before. Nothing is lost when a model forgets the format.
+- A `blocked` report is the orchestrator's to settle in the turn it arrives: it widens the Scope, picks the option or gives the go-ahead, and dispatches the answer. It gives the go-ahead for a step that cannot be undone when your request covers it, and otherwise takes a way that can be undone or leaves the step out. It tells you what it decided once the work is reported, and asks you only for what it cannot supply, such as a password, a key or a sign-in.
 - `agy` ends its turn at the first action the workspace's permission does not allow. When it says nothing itself, its reply is a line from the app that names what was refused.
 - A worker turn that ends with neither a report nor any text tells the sessions that messaged it so, and so does a stop by you (its button, `/stop`, Stop all or Remove): the report they wait for is not coming, and nothing else would wake them. A stop by the orchestrator's own `<member>` tag tells nobody, since it asked for it.
 - Only a worker reports. A reply the app refuses for its blocks (see Block format checks) settles nothing: its report sets no turn outcome, task status or alert. A report written by the orchestrator is refused too.
@@ -62,9 +63,10 @@ The app checks every reply's blocks before acting on any of them:
 
 - Blocks must be plain text. A block inside code is an error, and code is whatever the feed shows as code (the same Markdown parser reads both): fences, indented blocks and inline code, also in lists and quotes, and a fence left open runs to the end. Fences and inline code inside a block's message are fine.
 - An empty `agent`, `model` or `effort` is an error: leave the attribute out to use the default. A model or effort must be one the CLI lists, even when the roster sets it.
-- The only attributes are `to`, `agent`, `model`, `effort` and `shared`. Each may appear once, written as `name="value"` or `name='value'`.
+- The only attributes are `to`, `agent`, `model`, `effort`, `shared` and `permission`. Each may appear once, written as `name="value"` or `name='value'`.
 - Every block needs a closing tag and a message. Each session gets at most one block per reply, and a reply holds at most one `<shared>` block.
-- `to` must be a valid nickname other than `user`, `app` or the sender itself. A worker can message only existing sessions, and only the orchestrator sets `agent`, `model`, `effort` or `shared`.
+- `to` must be a valid nickname other than `user`, `app` or the sender itself. A worker can message only existing sessions, and only the orchestrator sets `agent`, `model`, `effort`, `shared` or `permission`.
+- `permission` takes only `full`, and only in a workspace at Auto (see Permissions).
 - `agent` must match an existing session's CLI. `model` and `effort` must come from that CLI's list.
 
 When anything is wrong, none of that reply's blocks are delivered and the shared context is not changed: half a plan is harder to recover from than none. The text outside the blocks still reaches the user, and the agent gets the list of errors to fix and resend. Three malformed replies in a row from one session pause the workspace.
@@ -326,7 +328,7 @@ api has no slash commands, and images attached to a message do not reach it. Its
 - `vidder` looks inside a video: its details, frames and contact sheets over the whole video or a window, and scene cuts, written to `.fstack/vidder/` in the workspace. A model that sees images opens the frames with its own image tool; one that does not runs `describe.py`, a small local vision model (Qwen3-VL-2B) that answers in text.
 - `audier` turns speech in an audio or video file into a timestamped transcript, or subtitles, with Whisper models through faster-whisper, and maps where the sound is silent, quiet or loud. It runs `large-v3-turbo` on an NVIDIA GPU and `small` on a CPU.
 
-vidder and audier are Python scripts run with `uv run`, which installs what each needs on first use; the models download once to the Hugging Face cache. Nothing leaves the machine. A session runs them only with Full permission, or with `uv run` in the workspace's allowed commands. The skills are embedded in the program. audier's faster-whisper is a git submodule in `skills/audier/vendor/`, so to build from source, clone fstack with `--recursive` or run `git submodule update --init`. An install copies a skill without git metadata or a bundled project's tests, benchmarks and docker files.
+vidder and audier are Python scripts run with `uv run`, which installs what each needs on first use; the models download once to the Hugging Face cache. Nothing leaves the machine. A session runs them at the Auto or Full permission, or with `uv run` in the workspace's allowed commands. The skills are embedded in the program. audier's faster-whisper is a git submodule in `skills/audier/vendor/`, so to build from source, clone fstack with `--recursive` or run `git submodule update --init`. An install copies a skill without git metadata or a bundled project's tests, benchmarks and docker files.
 
 ### Learned skills
 
@@ -336,7 +338,7 @@ vidder and audier are Python scripts run with `uv run`, which installs what each
 2. It writes that to `.fstack/learned/history.md` in the workspace folder, with a `.gitignore` of `*` there, and sends the session you typed to a message from the app asking it to draft skills from it in `.fstack/learned/<name>/SKILL.md`: `my-flow` for every task (how you scope, check, ship and want replies, and a "Deciding for them" section of the choices you make again and again), plus one skill per kind of work with habits of its own, each with a description of when it applies.
 3. The drafts show up under Skills in the workspace's settings, marked Learned, beside fstack's own. Read them, edit them if you like, then install each into this workspace, or for every project: that copies it into `~/.claude/skills/`, `~/.agents/skills/` (codex) and `~/.gemini/config/skills/` (agy), which those CLIs read in any folder, inside fstack or not.
 
-The command needs the edit or full permission, since the session writes the skills. The history is read by that session's CLI, so it goes to the model provider behind it, like any file a session reads; nothing else leaves the machine. A learned skill with the same name as one of fstack's is hidden behind it. Limits: the api agent reads only the workspace's `.agents/skills/`, so a skill installed for every project does not reach it; and gathering reads the newest transcripts in full, which takes a few seconds.
+The command needs any permission but read only, since the session writes the skills. The history is read by that session's CLI, so it goes to the model provider behind it, like any file a session reads; nothing else leaves the machine. A learned skill with the same name as one of fstack's is hidden behind it. Limits: the api agent reads only the workspace's `.agents/skills/`, so a skill installed for every project does not reach it; and gathering reads the newest transcripts in full, which takes a few seconds.
 
 ## Settings and languages
 
@@ -403,19 +405,36 @@ The version users run is the `version` in `desktop/Cargo.toml` at the tag, so it
 | ---------- | -------------------------------- | -------------------------------------------- | -------------------------------- | ------------------------------------------------ |
 | Read only  | default mode                     | `sandbox_mode=read-only`                     | `--mode plan`                    | read, grep, find, ls                             |
 | Edit files | `--permission-mode acceptEdits`  | `sandbox_mode=workspace-write`               | `--mode accept-edits`            | adds write, edit, and shell for allowed commands |
+| Auto       | `--permission-mode auto`         | `approvals_reviewer=auto_review`, below      | as Edit files                    | as Edit files                                    |
 | Full       | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` | adds shell; paths may leave the folder           |
 
-Codex always runs with `approval_policy=never`, because nobody is there to approve a prompt. In Edit files mode, nobody can approve a shell command: `agy` refuses all of them and `claude` refuses any that need approval, such as running tests.
+The CLIs have names of their own for the last two: Auto is claude's auto mode and codex's "approve for me", and Full is claude's bypass permissions, codex's full access and agy's turbo.
 
-At Edit files, a workspace can list commands agents may run without approval, one per line, such as `npm test` or `git status`. A command that starts with a listed one runs:
+Codex runs with `approval_policy=never` at every level but Auto, because nobody is there to approve a prompt. In Edit files mode, nobody can approve anything: `agy` refuses every shell command, and `claude` refuses whatever needs approval, such as running tests, a web search or an MCP tool.
+
+At Auto, the CLI's own reviewer answers those prompts. claude decides on each tool call itself. codex gets `approval_policy=on-request`, `approvals_reviewer=auto_review` and `sandbox_mode=workspace-write`, which is what its `--approve-for-me` sets, and `codex exec resume` does not take that flag. agy has an auto mode only on Windows 11 24H2 and api has none, so both work as at Edit files.
+
+What no reviewer allows, the orchestrator decides for you. `permission="full"` on a dispatch runs that one turn at Full:
+
+```
+<dispatch to="db" permission="full">
+Run the migration with `npx prisma migrate dev` and report the new tables.
+</dispatch>
+```
+
+It uses this when a worker reports a refusal of something its task needs, and from the start for an agy or api worker that has to run commands. The feed notes each such turn, and in Review the dispatch has a "Full access" chip. Only a workspace at Auto takes it: at Read only and Edit files the app refuses the reply, since only you can allow more than you set. Lowering the level holds for turns that are still queued.
+
+The orchestrator is told the level at the start of a conversation and again when you change it. At Read only and Edit files it is also told where you can raise it, so when a refusal stops the work it asks for that and not for a change to a CLI's own settings files.
+
+At Edit files and Auto, a workspace can list commands agents may run without approval, one per line, such as `npm test` or `git status`. A command that starts with a listed one runs:
 
 - claude gets `--allowedTools` with `Bash(npm test:*)` and `PowerShell(npm test:*)` for each line, since it runs commands with PowerShell on Windows.
 - agy gets `--settings` with `{"permissions":{"allow":["command(npm test)"]}}`, for that run only; its settings files are not changed.
 - codex already runs any command inside its workspace-write sandbox, without network, so the list changes nothing for it.
 
-Every level allows `fgraph` without approval: Read only gets `fgraph find`, `fgraph show` and `fgraph file`, and Edit files gets all of `fgraph`, so sessions keep the code graph even when they may run nothing else. The api agent at Read only gets its shell for those three alone.
+Every level allows `fgraph` without approval: Read only gets `fgraph find`, `fgraph show` and `fgraph file`, and Edit files and Auto get all of `fgraph`, so sessions keep the code graph even when they may run nothing else. The api agent at Read only gets its shell for those three alone.
 
-Each line is a plain command and its arguments: parentheses, `*`, `;`, `&`, `|`, `<`, `>`, a backtick, `$`, quotes and `\` are refused, so a line cannot widen its own rule. Both CLIs refuse a compound command such as `npm test && rm x` even when its first part is listed. Use Full when a session must run anything else.
+Each line is a plain command and its arguments: parentheses, `*`, `;`, `&`, `|`, `<`, `>`, a backtick, `$`, quotes and `\` are refused, so a line cannot widen its own rule. Both CLIs refuse a compound command such as `npm test && rm x` even when its first part is listed. Use Auto or Full when a session must run anything else.
 
 ## Data
 

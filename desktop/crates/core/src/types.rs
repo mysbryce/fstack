@@ -29,6 +29,8 @@ impl AgentKind {
 pub enum Permission {
     Read,
     Edit,
+    /// Each CLI's own reviewer answers what it would ask a person; the orchestrator decides what is left.
+    Auto,
     Full,
 }
 
@@ -72,7 +74,7 @@ pub struct WorkspaceConfig {
     pub name: String,
     pub cwd: String,
     pub permission: Permission,
-    /// At the edit level: command prefixes agents may run without approval, e.g. "npm test".
+    /// At the edit and auto levels: command prefixes agents may run without approval, e.g. "npm test".
     #[serde(default)]
     pub allow: Vec<String>,
     pub instructions: String,
@@ -153,6 +155,8 @@ pub struct ReviewDispatch {
     pub effort: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shared: Option<SharedVisibility>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<Permission>,
     pub body: String,
     pub effective: Effective,
 }

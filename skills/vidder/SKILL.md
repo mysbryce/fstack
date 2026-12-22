@@ -52,6 +52,6 @@ If your model cannot see images (no image tool, or the result says the image was
 
 Never claim to have heard a sound track you did not transcribe, or seen a moment you did not sample. Tell a video with no sound track apart from sound you did not check.
 
-Running commands needs Full permission, or `uv run` in the workspace's allowed commands.
+Running commands needs Auto or Full permission, or `uv run` in the workspace's allowed commands.
 
 Built on [PyAV](https://github.com/PyAV-Org/PyAV) and [FFmpeg](https://github.com/FFmpeg/FFmpeg), [Pillow](https://github.com/python-pillow/Pillow), [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL) with [Transformers](https://github.com/huggingface/transformers), and the scene measure of [PySceneDetect](https://github.com/Breakthrough/PySceneDetect).
