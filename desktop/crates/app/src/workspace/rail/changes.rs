@@ -122,6 +122,7 @@ impl Rail {
                 .lifted_mono(ui, Size::Rem(0.6875), height)
                 .child(text)
         };
+        let mut cut = data.truncated;
         for (n, part) in data.parts.iter().enumerate() {
             if headed {
                 let key = match part.layer {
@@ -155,7 +156,9 @@ impl Rail {
                         .into_any_element(),
                 );
             }
-            for (i, l) in diff_lines(&part.text).into_iter().take(LINES).enumerate() {
+            let lines = diff_lines(&part.text);
+            cut |= lines.len() > LINES;
+            for (i, l) in lines.into_iter().take(LINES).enumerate() {
                 let hunk = l.starts_with("@@");
                 rows.push(
                     div()
@@ -190,9 +193,10 @@ impl Rail {
                     .overflow_hidden()
                     .child(ScrollY::new(ui, format!("diff-{path}"), body).both()),
             )
-            .when(data.truncated, |d| {
+            .when(cut, |d| {
                 d.child(
                     div()
+                        .debug_selector(|| "diff-cut".into())
                         .px(ui.r(0.75))
                         .py(ui.r(0.375))
                         .text(ui, Size::Xs)
