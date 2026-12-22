@@ -72,6 +72,13 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     std::fs::write(&tmp, bytes)?;
+    // A virus scanner or a backup may hold the old file for a moment: without another try the save would be lost.
+    for _ in 0..10 {
+        if std::fs::rename(&tmp, path).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     std::fs::rename(&tmp, path)
 }
 
@@ -366,5 +373,27 @@ mod tests {
     #[test]
     fn a_missing_folder_lists_nothing() {
         assert!(list_workspaces(&fixtures().join("nowhere")).is_empty());
+    }
+
+    /// A virus scanner or a backup opens a file for a moment without letting it be replaced.
+    #[cfg(windows)]
+    #[test]
+    fn a_save_waits_out_a_program_that_holds_the_file_for_a_moment() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("ws.json");
+        std::fs::write(&path, "old").unwrap();
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .unwrap();
+        let reader = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            drop(held);
+        });
+        write_atomic(&path, b"new").unwrap();
+        reader.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
     }
 }
