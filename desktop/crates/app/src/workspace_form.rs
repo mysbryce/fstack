@@ -124,7 +124,8 @@ impl WorkspaceForm {
             if matches!(event, InputEvent::Change) {
                 let text = state.read(cx).value().to_string();
                 let clean = unquote(&text);
-                if clean != text {
+                // Only the quotes: a space at the end is the start of the folder's next word.
+                if clean != text.trim() {
                     state.update(cx, |s, cx| s.set_value(clean, window, cx));
                 }
             }
@@ -407,7 +408,7 @@ impl WorkspaceForm {
     }
 
     fn browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let start = self.cwd.read(cx).value().to_string();
+        let start = self.cwd.read(cx).value().trim().to_owned();
         let env = self.env.clone();
         let picker = cx.new(|cx| FolderPicker::new(env, &start, window, cx));
         cx.subscribe_in(&picker, window, |this, _, event: &Picked, window, cx| {
@@ -1019,5 +1020,42 @@ mod tests {
                 assert_eq!(config.roster[0].agent, fstack_core::AgentKind::Codex);
             })
             .unwrap();
+    }
+
+    /// A new workspace's form on screen, with the caret in its name.
+    fn open(cx: &mut TestAppContext) -> (gpui_kit::WindowHandle<WorkspaceForm>, Env, tempfile::TempDir) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(prefs::Prefs::default(), None, cx);
+            cx.set_global(crate::fields::Models(fstack_core::Catalog::default()));
+        });
+        let form_env = env.clone();
+        let window = cx.add_window(|window, cx| WorkspaceForm::new(form_env, None, window, cx));
+        cx.run_until_parked();
+        (window, env, data)
+    }
+
+    #[gpui_kit::test]
+    fn a_folder_with_a_space_in_its_name_can_be_typed(cx: &mut TestAppContext) {
+        let (window, _env, _data) = open(cx);
+        let typed = |cx: &mut TestAppContext, text: &str| {
+            window
+                .update(cx, |form, window, cx| crate::ui::autofocus(&form.cwd, window, cx))
+                .unwrap();
+            cx.run_until_parked();
+            for c in text.chars() {
+                cx.simulate_input(window.into(), &c.to_string());
+            }
+            cx.run_until_parked();
+            window.read_with(cx, |form, cx| form.collect(cx).cwd).unwrap()
+        };
+        assert_eq!(typed(cx, "C:\\my app"), "C:\\my app");
+        assert_eq!(
+            typed(cx, "\"C:\\my app\""),
+            "C:\\my app",
+            "the quotes of Copy as path still go"
+        );
     }
 }
