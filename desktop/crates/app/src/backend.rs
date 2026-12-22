@@ -78,13 +78,10 @@ impl Env {
     }
 }
 
-/// Ends the runtime: saves every workspace and stops the CLIs it started. Nothing else may still hold the runtime, so
-/// call it once the windows are closed.
+/// Ends the runtime: saves every workspace and stops the CLIs it started. A call that has not answered yet still holds
+/// the runtime, and is not waited for.
 pub fn shutdown(runtime: Arc<Runtime>) {
-    match Arc::try_unwrap(runtime) {
-        Ok(runtime) => runtime.shutdown(),
-        Err(_) => eprintln!("the runtime is still in use: its CLIs were left running"),
-    }
+    runtime.shutdown();
 }
 
 /// A refusal: a message key and its values (what the page shows is the server's text in the page's language), or text
@@ -398,6 +395,22 @@ mod tests {
         assert!(workspaces(&env).is_empty());
         let _alone = SERVERS.blocking_write();
         shutdown(env.runtime);
+    }
+
+    /// A model list or a push can take minutes: quitting meanwhile saves the last changes all the same.
+    #[test]
+    fn quitting_while_a_call_still_waits_saves_and_stops_the_runtime() {
+        let data = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let env = env(&data);
+        let made = create(&env, &config(folder.path())).unwrap();
+        let waiting = env.runtime.clone();
+        set_shared(&env, &made.id, "written just before the end").unwrap();
+        let _alone = SERVERS.blocking_write();
+        shutdown(env.runtime);
+        let saved = std::fs::read_to_string(fstack_core::workspace_file(data.path(), &made.id)).unwrap();
+        assert!(saved.contains("written just before the end"));
+        drop(waiting);
     }
 
     #[test]
