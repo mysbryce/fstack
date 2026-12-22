@@ -194,15 +194,21 @@ impl RenderOnce for ContextMenu {
                 .on_click(move |_, window, cx| choose(i, window, cx))
                 .into_any_element()
         });
+        // Radix opens it 2px to the right of the pointer, and shifts it left and up when it would run off the window.
+        let at = point(
+            (self.at.x + px(2.)).min(size.width - ui.r(12.5)),
+            self.at.y.min(size.height - height),
+        );
         let menu = div()
             .id(SharedString::from(format!("{id}-menu")))
+            .debug_selector({
+                let id = id.clone();
+                move || format!("{id}-menu")
+            })
             .track_focus(&focus)
             .on_key_down(keys)
-            .absolute()
-            // Radix opens it 2px to the right of the pointer, and shifts it up when it would run off the window.
-            .left((self.at.x + px(2.)).min(size.width - ui.r(12.5)))
-            .top(self.at.y.min(size.height - height))
             .min_w(ui.r(12.))
+            .max_w(size.width)
             .p(ui.r(0.25))
             .rounded(ui.radius(1.))
             .bg(tk.popover)
@@ -242,7 +248,7 @@ impl RenderOnce for ContextMenu {
                     .occlude()
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
                     .on_mouse_down(MouseButton::Right, move |_, window, cx| close_right(window, cx))
-                    .child(menu),
+                    .child(anchored().position(at).snap_to_window().child(menu)),
             ),
         )
         .with_priority(2)

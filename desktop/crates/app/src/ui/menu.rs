@@ -314,6 +314,8 @@ mod tests {
         Context,
         /// A context menu with a label, which has a note of the whole text.
         Labelled,
+        /// The same with a label wider than what is left of the window beside the pointer.
+        Edge,
         Dropdown,
     }
 
@@ -361,6 +363,16 @@ mod tests {
                         .label("src/long/path.ts")
                         .label_tip("src/long/path.ts")
                         .item(MenuRow::new("check", "A", said(0))),
+                ),
+                Kind::Edge => root.child(
+                    ContextMenu::new(
+                        &ui,
+                        "t",
+                        point(window.viewport_size().width - px(30.), px(20.)),
+                        move |window, cx| close(window, cx),
+                    )
+                    .label("a/very/long/path/".repeat(5))
+                    .item(MenuRow::new("check", "A", said(0))),
                 ),
                 Kind::Dropdown => {
                     let items = (0..3)
@@ -482,6 +494,16 @@ mod tests {
             assert!(!is_open(cx, window));
             assert!(focus_is_home(cx, window));
         }
+    }
+
+    #[gpui_kit::test]
+    fn a_context_menu_wider_than_the_room_beside_the_pointer_stays_in_the_window(cx: &mut TestAppContext) {
+        let (window, _) = rig(cx, Kind::Edge, 0.);
+        let mut vcx = open(cx, window);
+        let width = vcx.update(|window, _| window.viewport_size().width);
+        let menu = vcx.debug_bounds("t-menu").expect("the menu is drawn");
+        assert!(menu.size.width > px(400.), "{menu:?}");
+        assert!(menu.right() <= width && menu.left() >= px(0.), "{menu:?} in {width:?}");
     }
 
     #[gpui_kit::test]
