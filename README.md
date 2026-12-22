@@ -42,7 +42,7 @@ $env:FSTACK_DATA = "C:\path\to\fstack\data"
 .\fstack.exe
 ```
 
-Set it as a user environment variable for it to hold when the app is started from a shortcut. Do not run two copies of fstack on one data folder at once: neither locks it.
+Set it as a user environment variable for it to hold when the app is started from a shortcut. One copy of fstack uses a data folder at a time: a second one says that fstack is already open.
 
 ## The CLIs
 
