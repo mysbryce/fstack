@@ -543,7 +543,7 @@ fn notice(ui: &Ui, e: &LogEntry) -> Div {
             .text_center()
             .text(ui, Size::Xs)
             .line_height(relative(1.625))
-            .child(Lines::new(said).dither(e.id))
+            .child(Selectable::new(&tk, said).dither(e.id))
             .children(e.stat.as_ref().map(|stat| {
                 div()
                     .id(SharedString::from(format!("turn-meta-{}", e.id)))
@@ -1664,6 +1664,26 @@ mod tests {
         let inside = rig.at(cx, code, 4);
         rig.click(cx, inside, 3);
         assert_eq!(rig.copy(cx), "fn main() {\n    run();\n}");
+    }
+
+    #[gpui_kit::test]
+    fn a_notice_can_be_selected_as_on_the_page(cx: &mut TestAppContext) {
+        let state = talk(&[
+            (LogKind::Notice, "app", None, "The budget is spent: paused."),
+            (LogKind::Reply, "orchestrator", None, WORDS),
+        ]);
+        let rig = Rig::new(cx, &state);
+        let said = rig.block(cx, "The budget");
+        let line = said.top() + px(5.);
+        rig.drag(
+            cx,
+            point(said.left() + px(1.), line),
+            point(said.right() - px(1.), line),
+        );
+        assert_eq!(rig.copy(cx), "The budget is spent: paused.");
+        let word = rig.at(cx, said, 5);
+        rig.click(cx, word, 2);
+        assert_eq!(rig.copy(cx), "budget");
     }
 
     #[gpui_kit::test]
