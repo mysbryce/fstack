@@ -35,6 +35,9 @@ uuid.workspace = true
 raw-window-handle.workspace = true
 windows.workspace = true
 
+[build-dependencies]
+embed-resource.workspace = true
+
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
