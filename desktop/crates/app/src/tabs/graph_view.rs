@@ -80,6 +80,8 @@ pub struct GraphView {
     /// The layout changed and the view still has to be fitted to it.
     fit_pending: bool,
     drag: Option<Point<Pixels>>,
+    /// The newest read: an older one still on its way is dropped when it takes this place.
+    _reading: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -122,6 +124,7 @@ impl GraphView {
             area: Rc::new(Cell::new(Bounds::default())),
             fit_pending: true,
             drag: None,
+            _reading: None,
             _subscriptions: vec![subscription, saved],
         };
         view.reload(cx);
@@ -133,11 +136,12 @@ impl GraphView {
         let (env, ws) = (self.env.clone(), self.ws.clone());
         // The runtime's threads wake this task, which GPUI's test scheduler refuses as not deterministic.
         #[cfg(not(test))]
-        cx.spawn(async move |this, cx| {
-            let answer = crate::backend::graph(&env, &ws).await;
-            this.update(cx, |this, cx| this.set_nodes(answer, cx)).ok();
-        })
-        .detach();
+        {
+            self._reading = Some(cx.spawn(async move |this, cx| {
+                let answer = crate::backend::graph(&env, &ws).await;
+                this.update(cx, |this, cx| this.set_nodes(answer, cx)).ok();
+            }));
+        }
         #[cfg(test)]
         let _ = (env, ws, cx);
     }

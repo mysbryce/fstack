@@ -24,6 +24,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::future::Future;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use dialogs::RailDialogs;
 
@@ -43,7 +44,7 @@ pub struct Loaded<T> {
     pub error: Option<String>,
     /// A read is on its way.
     pub busy: bool,
-    /// The newest read's number: an older answer arriving late is dropped.
+    /// The newest read's number, which no other read has: an older answer arriving late is dropped, also after a reset.
     turn: u64,
 }
 
@@ -60,7 +61,8 @@ impl<T> Default for Loaded<T> {
 
 impl<T> Loaded<T> {
     fn start(&mut self) -> u64 {
-        self.turn += 1;
+        static READS: AtomicU64 = AtomicU64::new(1);
+        self.turn = READS.fetch_add(1, Ordering::Relaxed);
         self.busy = true;
         self.turn
     }
