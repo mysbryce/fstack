@@ -76,7 +76,7 @@ impl Board {
             "board.addPlaceholder",
             None,
         ));
-        let add = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let add = cx.new(|cx| InputState::new(window, cx).placeholder(crate::ui::placeholder(&placeholder)));
         let sub = cx.subscribe_in(&add, window, |rail, _, event: &InputEvent, window, cx| match event {
             InputEvent::PressEnter { .. } => rail.add_task(window, cx),
             InputEvent::Change => cx.notify(),
@@ -112,7 +112,7 @@ impl Rail {
             None,
         ));
         let input = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).placeholder(placeholder);
+            let mut input = InputState::new(window, cx).placeholder(crate::ui::placeholder(&placeholder));
             input.set_value(goal, window, cx);
             input
         });

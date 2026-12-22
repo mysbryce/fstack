@@ -117,7 +117,7 @@ What a CLI starts and leaves running, such as a dev server, goes on after its tu
 
 ### Shared context
 
-The shared context is one note every session works from: the goal, decisions, who owns what. You edit it from the panel under the team list. The orchestrator replaces it by writing `<shared>...</shared>` in a reply.
+The shared context is one note every session works from: the goal, decisions, who owns what. The panel under the team list shows its first three lines, and the pencil there opens all of it to edit. The orchestrator replaces it by writing `<shared>...</shared>` in a reply.
 
 The text goes into a session's next message only when it has changed since that session last saw it. None of the three CLIs has a common way to set a system prompt (`claude` has `--append-system-prompt`, `codex` only deprecated config keys, `agy` none), so it is sent as message text for all three.
 
@@ -414,7 +414,7 @@ The version users run is the `version` in `desktop/Cargo.toml` at the tag, so it
 
 The CLIs have names of their own for the last two: Auto is claude's auto mode and codex's "approve for me", and Full is claude's bypass permissions, codex's full access and agy's turbo.
 
-The level is the workspace's, for every session in it. Set it with the pill beside the send button, or in the workspace's settings. A turn already running keeps the level it started with.
+The level is the workspace's, for every session in it. Set it with the pill beside the send button, or in the workspace's settings. A turn already running keeps the level it started with. Full access is drawn in red, and picking it, for a workspace or for what new ones start with, first asks you to accept the risk.
 
 Codex runs with `approval_policy=never` at every level but Auto, because nobody is there to approve a prompt. In Edit files mode, nobody can approve anything: `agy` refuses every shell command, and `claude` refuses whatever needs approval, such as running tests, a web search or an MCP tool.
 

@@ -1,8 +1,8 @@
 //! `components/settings/workspace-fields.tsx`: the controls the workspace form and the settings page share.
 
 use crate::ui::{
-    BtnSize, Button, Select, SelectOption, Size, TextField, Tip, Tw, Ui, Variant, agent_mark, agent_name, card,
-    checkbox, field, hint, icon, legend, radio,
+    BtnSize, Button, Dialog, Select, SelectOption, Size, TextField, Tip, Tw, Ui, Variant, agent_icon, agent_mark,
+    agent_name, card, checkbox, dialog_footer, dialog_header, field, hint, icon, legend, radio,
 };
 use fstack_core::{AgentConfig, AgentKind, Catalog, Permission, WorkspaceDefaults};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -40,6 +40,103 @@ pub fn permission_text(p: Permission) -> (&'static str, &'static str) {
         Permission::Edit => ("perm.edit", "perm.edit.detail"),
         Permission::Auto => ("perm.auto", "perm.auto.detail"),
         Permission::Full => ("perm.full", "perm.full.detail"),
+    }
+}
+
+pub fn permission_icon(p: Permission) -> &'static str {
+    match p {
+        Permission::Read => "eye",
+        Permission::Edit => "pencil",
+        Permission::Auto => "shield-check",
+        Permission::Full => "triangle-exclamation-point",
+    }
+}
+
+/// An effort's icon: bars for the names the CLIs share, and a gauge for a provider's own.
+fn effort_icon(effort: &str) -> &'static str {
+    match effort {
+        "minimal" | "low" => "signal-low",
+        "medium" => "signal-medium",
+        "high" => "signal-high",
+        "xhigh" | "max" => "signal",
+        _ => "gauge",
+    }
+}
+
+/// Whether the user takes the risk of Full access.
+pub struct FullAnswer(pub bool);
+
+/// The question before a workspace, or the default of new ones, goes to Full access.
+pub struct FullAccess;
+
+impl EventEmitter<FullAnswer> for FullAccess {}
+
+impl FullAccess {
+    /// Opens the question; `answered` closes it and, on a yes, sets the level.
+    pub fn ask<V: 'static>(
+        window: &mut Window,
+        cx: &mut Context<V>,
+        answered: impl Fn(&mut V, bool, &mut Window, &mut Context<V>) + 'static,
+    ) -> Entity<FullAccess> {
+        let ask = cx.new(|_| FullAccess);
+        cx.subscribe_in(&ask, window, move |this, _, answer: &FullAnswer, window, cx| {
+            answered(this, answer.0, window, cx);
+            cx.notify();
+        })
+        .detach();
+        cx.notify();
+        ask
+    }
+}
+
+impl Render for FullAccess {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let ui = &Ui::new(window, cx);
+        let this = cx.entity();
+        Dialog::new(ui, "full-access", move |_, cx| {
+            this.update(cx, |_, cx| cx.emit(FullAnswer(false)))
+        })
+        .max_w(28.)
+        .no_close_button()
+        .child(
+            div()
+                .flex()
+                .gap(ui.r(0.75))
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(ui.r(2.25))
+                        .rounded_full()
+                        .bg(ui.tk.bad.opacity(0.1))
+                        .child(icon(permission_icon(Permission::Full), ui.r(1.125), ui.tk.bad)),
+                )
+                .child(
+                    dialog_header(ui, ui.t("perm.full.ask"), ui.t("perm.full.risk"), None)
+                        .flex_1()
+                        .min_w_0(),
+                ),
+        )
+        .child(
+            dialog_footer(ui)
+                .justify_end()
+                .child(
+                    Button::new("full-access-cancel", ui)
+                        .variant(Variant::Outline)
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(FullAnswer(false))))
+                        .child(ui.t("common.cancel")),
+                )
+                .child(
+                    div().debug_selector(|| "full-access-accept".into()).child(
+                        Button::new("full-access-accept", ui)
+                            .variant(Variant::Danger)
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(FullAnswer(true))))
+                            .child(ui.t("perm.full.accept")),
+                    ),
+                ),
+        )
     }
 }
 
@@ -189,6 +286,7 @@ pub fn permission_choice(
     let cards = [Permission::Read, Permission::Edit, Permission::Auto, Permission::Full].map(|p| {
         let on = on.clone();
         let (name, detail) = permission_text(p);
+        let color = if p == Permission::Full { tk.bad } else { tk.foreground };
         card(
             ui,
             SharedString::from(format!("perm-{name}")),
@@ -200,6 +298,7 @@ pub fn permission_choice(
         .on_click(move |_, window, cx| on(Change::Permission(p), window, cx))
         .items_center()
         .child(radio(ui, permission == p))
+        .child(icon(permission_icon(p), ui.r(1.), color))
         .child(
             div()
                 .flex()
@@ -207,7 +306,7 @@ pub fn permission_choice(
                 .flex_1()
                 .min_w_0()
                 .gap(ui.r(0.125))
-                .child(div().text(ui, Size::Sm).medium().child(ui.t(name)))
+                .child(div().text(ui, Size::Sm).medium().text_color(color).child(ui.t(name)))
                 .child(
                     div()
                         .text(ui, Size::Xs)
@@ -250,7 +349,7 @@ impl Limits {
     ) -> Self {
         let make = |window: &mut Window, cx: &mut Context<V>, value: u64| {
             cx.new(|cx| {
-                let mut state = InputState::new(window, cx).placeholder(placeholder.clone());
+                let mut state = InputState::new(window, cx).placeholder(crate::ui::placeholder(&placeholder));
                 if value > 0 {
                     state.set_value(value.to_string(), window, cx);
                 }
@@ -413,7 +512,7 @@ pub fn agent_fields(
                 AgentKind::ALL
                     .into_iter()
                     .filter(|a| allowed.contains(a) || *a == value.agent)
-                    .map(|a| SelectOption::new(agent_name(a), agent_name(a)).agent(a))
+                    .map(|a| SelectOption::new(agent_icon(a), agent_name(a), agent_name(a)))
                     .collect(),
                 move |choice, window, cx| {
                     if let Some(agent) = agent_of(choice) {
@@ -468,13 +567,13 @@ pub fn agent_fields(
                 .into_any_element(),
         );
     } else {
-        let mut options = vec![SelectOption::new(DEFAULT, empty.clone())];
+        let mut options = vec![SelectOption::new("circle-dashed", DEFAULT, empty.clone())];
         options.extend(
             models
                 .iter()
-                .map(|m| SelectOption::new(m.id.clone(), m.label.clone()).tip(m.id.clone())),
+                .map(|m| SelectOption::new("cpu", m.id.clone(), m.label.clone()).tip(m.id.clone())),
         );
-        options.push(SelectOption::new(CUSTOM, ui.t("form.modelCustom")));
+        options.push(SelectOption::new("pencil", CUSTOM, ui.t("form.modelCustom")));
         let (on, current, known) = (on.clone(), value.clone(), models.to_vec());
         let default_efforts = cli.map(|c| c.efforts.clone()).unwrap_or_default();
         out.push(
@@ -521,8 +620,12 @@ pub fn agent_fields(
             .into_any_element(),
         );
     }
-    let mut options = vec![SelectOption::new(DEFAULT, empty)];
-    options.extend(efforts.iter().map(|e| SelectOption::new(e.clone(), e.clone())));
+    let mut options = vec![SelectOption::new("circle-dashed", DEFAULT, empty)];
+    options.extend(
+        efforts
+            .iter()
+            .map(|e| SelectOption::new(effort_icon(e), e.clone(), e.clone())),
+    );
     let (on, current) = (on, value.clone());
     out.push(
         Select::new(
@@ -554,4 +657,47 @@ pub fn agent_fields(
         .into_any_element(),
     );
     out
+}
+
+#[cfg(test)]
+mod tests {
+    // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
+    use super::{FullAccess, FullAnswer, effort_icon, permission_icon};
+    use fstack_core::Permission;
+    use gpui_kit::{AssetSource as _, TestAppContext, VisualTestContext};
+    use std::{cell::RefCell, ops::Deref, rc::Rc};
+
+    #[test]
+    fn every_options_icon_can_be_drawn() {
+        let mut names = vec!["circle-dashed", "cpu", "pencil", "eye", "eye-off", "hard-drive"];
+        names.extend([Permission::Read, Permission::Edit, Permission::Auto, Permission::Full].map(permission_icon));
+        names.extend(["minimal", "low", "medium", "high", "xhigh", "max", "ours"].map(effort_icon));
+        for name in names {
+            let svg = crate::assets::Assets.load(&format!("icons/{name}.svg")).unwrap();
+            assert!(svg.is_some(), "{name}");
+        }
+    }
+
+    #[gpui_kit::test]
+    fn escape_refuses_full_access_and_the_red_button_takes_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            crate::prefs::init(crate::prefs::Prefs::default(), None, cx);
+        });
+        let window = cx.add_window(|_, _| FullAccess);
+        let answers = Rc::new(RefCell::new(Vec::new()));
+        let (ask, said) = (window.root(cx).unwrap(), answers.clone());
+        cx.update(|cx| {
+            cx.subscribe(&ask, move |_, a: &FullAnswer, _| said.borrow_mut().push(a.0))
+                .detach()
+        });
+        let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        assert!(answers.borrow().is_empty(), "Enter alone takes no risk");
+        cx.simulate_keystrokes("escape");
+        let accept = cx.debug_bounds("full-access-accept").unwrap();
+        cx.simulate_click(accept.center(), Default::default());
+        assert_eq!(*answers.borrow(), [false, true]);
+    }
 }

@@ -113,7 +113,7 @@ impl Render for FolderPicker {
                 root.clone(),
                 l.roots
                     .iter()
-                    .map(|r| SelectOption::new(r.clone(), r.clone()).mono())
+                    .map(|r| SelectOption::new("hard-drive", r.clone(), r.clone()).mono())
                     .collect(),
                 {
                     let this = cx.entity();
@@ -123,7 +123,7 @@ impl Render for FolderPicker {
                     }
                 },
             )
-            .width(ui.r(5.))
+            .width(ui.r(6.))
             .mono()
         });
         let parent = list.as_ref().and_then(|l| l.parent.clone());

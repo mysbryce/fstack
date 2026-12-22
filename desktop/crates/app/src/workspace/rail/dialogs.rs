@@ -358,7 +358,7 @@ impl BranchesDialog {
             "git.newBranchPh",
             None,
         ));
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let name = cx.new(|cx| InputState::new(window, cx).placeholder(crate::ui::placeholder(&placeholder)));
         autofocus(&name, window, cx);
         let sub = cx.subscribe_in(&name, window, |this, _, event: &InputEvent, window, cx| match event {
             InputEvent::PressEnter { .. } => this.create(window, cx),

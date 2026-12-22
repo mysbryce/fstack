@@ -73,7 +73,7 @@ impl Size {
 
     /// The line height in px at a root size. GPUI rounds a line height to whole pixels, and a half pixel in exact arithmetic
     /// (17.5 at the 14px root) lands either side of it from float noise, so it is rounded up here, where the page keeps the half.
-    fn leading(self, rem: f32) -> Pixels {
+    pub fn leading(self, rem: f32) -> Pixels {
         px((self.rem() * rem * self.line_height() + 0.001).round())
     }
 
@@ -397,16 +397,16 @@ pub fn icon(name: &str, size: Pixels, color: Hsla) -> Svg {
 
 /// The page's `AgentMark`: each CLI's logo in one color.
 pub fn agent_mark(agent: AgentKind, size: Pixels, color: Hsla) -> Svg {
-    icon(
-        match agent {
-            AgentKind::Claude => "agent-claude",
-            AgentKind::Codex => "agent-codex",
-            AgentKind::Agy => "agent-agy",
-            AgentKind::Api => "agent-api",
-        },
-        size,
-        color,
-    )
+    icon(agent_icon(agent), size, color)
+}
+
+pub fn agent_icon(agent: AgentKind) -> &'static str {
+    match agent {
+        AgentKind::Claude => "agent-claude",
+        AgentKind::Codex => "agent-codex",
+        AgentKind::Agy => "agent-agy",
+        AgentKind::Api => "agent-api",
+    }
 }
 
 /// The agent's name as the page prints it.

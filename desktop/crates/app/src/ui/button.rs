@@ -9,6 +9,8 @@ pub enum Variant {
     Default,
     Outline,
     Ghost,
+    /// The answer that takes a risk.
+    Danger,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -159,6 +161,7 @@ impl RenderOnce for Button {
                 transparent_black(),
                 if tk.dark { tk.muted.opacity(0.5) } else { tk.muted },
             ),
+            Variant::Danger => (tk.bad, white(), transparent_black(), tk.bad.opacity(0.8)),
         };
         // Muted text on a ghost or outline button is the caller's: `text_color` on the parent wins over `fg`.
         let disabled = self.disabled;

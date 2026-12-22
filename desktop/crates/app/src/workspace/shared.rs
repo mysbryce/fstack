@@ -50,7 +50,7 @@ impl Render for SharedPanel {
             .border_t_1()
             .border_color(tk.border)
             .px(ui.r(1.25))
-            .py(ui.r(1.))
+            .py(ui.r(0.75))
             .child(
                 div()
                     .flex()
@@ -90,17 +90,33 @@ impl Render for SharedPanel {
             )
             .child(
                 div()
-                    .mt(ui.r(0.375))
-                    .line_clamp(5)
+                    .mt(ui.r(0.25))
+                    // A long line wraps: past the same number of rows it is cut too.
+                    .when(!text.is_empty(), |d| {
+                        d.max_h(Size::Xs.leading(ui.rem) * LINES as f32).overflow_hidden()
+                    })
                     .text(&ui, Size::Xs)
                     .text_color(tk.muted_foreground)
                     .child(if text.is_empty() {
                         ui.t("shared.empty")
                     } else {
-                        breakable(&text).into_owned().into()
+                        breakable(&first_lines(&text)).into_owned().into()
                     }),
             )
     }
+}
+
+/// How many lines of the shared context the rail shows.
+const LINES: usize = 3;
+
+/// The text's first lines, with a mark when there are more: GPUI's `line_clamp` cuts each line by itself, not the text.
+fn first_lines(text: &str) -> String {
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let mut out = lines.by_ref().take(LINES).collect::<Vec<_>>().join("\n");
+    if lines.next().is_some() {
+        out.push_str(" …");
+    }
+    out
 }
 
 pub enum EditEvent {
@@ -128,7 +144,11 @@ impl SharedEdit {
             None,
         ));
         let state = cx.new(|cx| {
-            let mut state = TextareaState::new(window, cx).auto_grow(1, 40).placeholder(placeholder);
+            // The engine sizes the box to its text: an empty one would cut a placeholder of several lines.
+            let rows = placeholder.lines().count();
+            let mut state = TextareaState::new(window, cx)
+                .auto_grow(rows, 16)
+                .placeholder(crate::ui::placeholder(&placeholder));
             state.set_value(text.clone(), window, cx);
             state
         });
@@ -226,7 +246,7 @@ impl Render for SharedEdit {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{EditEvent, SharedEdit};
+    use super::{EditEvent, SharedEdit, first_lines};
     use crate::testing::{self, Lab};
     use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
     use serde_json::json;
@@ -257,6 +277,29 @@ mod tests {
             (shared.text.as_str(), shared.by.as_str(), shared.rev),
             ("Goal: ship", "user", 1)
         );
+    }
+
+    #[test]
+    fn the_rail_shows_three_lines_and_marks_that_there_are_more() {
+        assert_eq!(first_lines("one\n\ntwo\nthree\n"), "one\ntwo\nthree");
+        assert_eq!(first_lines("one\ntwo\nthree\nfour"), "one\ntwo\nthree …");
+    }
+
+    #[gpui_kit::test]
+    fn an_empty_editor_is_as_tall_as_its_placeholder(cx: &mut TestAppContext) {
+        testing::init(cx);
+        let lab = Lab::new(json!([]));
+        let ws = lab.create(json!({}));
+        let mut height = |text: &str| {
+            let (env, id, text) = (lab.env.clone(), ws.id.clone(), text.to_owned());
+            let window = cx.add_window(|window, cx| SharedEdit::new(env, id, text, window, cx));
+            let cx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+            cx.run_until_parked();
+            cx.debug_bounds("shared-text-box").unwrap().size.height
+        };
+        // The placeholder has three lines.
+        assert_eq!(height(""), height("one\ntwo\nthree"));
+        assert!(height("") < height("one\ntwo\nthree\nfour"));
     }
 
     #[gpui_kit::test]

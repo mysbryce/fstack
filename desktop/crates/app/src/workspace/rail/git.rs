@@ -32,7 +32,11 @@ impl Git {
             "git.messagePh",
             None,
         ));
-        let message = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 8).placeholder(placeholder));
+        let message = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(1, 8)
+                .placeholder(crate::ui::placeholder(&placeholder))
+        });
         let sub = cx.observe(&message, |_, _, cx| cx.notify());
         Git {
             overview: Loaded::default(),

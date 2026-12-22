@@ -2,8 +2,8 @@
 
 use crate::backend::{self, Env, Failure};
 use crate::fields::{
-    AgentEdit, AgentRow, AgentSlot, Change, Limits, Models, OnAgent, OnChange, agent_fields, ai_choice, limit_fields,
-    permission_choice,
+    AgentEdit, AgentRow, AgentSlot, Change, FullAccess, Limits, Models, OnAgent, OnChange, agent_fields, ai_choice,
+    limit_fields, permission_choice,
 };
 use crate::folder_picker::{FolderPicker, Picked, unquote};
 use crate::prefs;
@@ -51,6 +51,7 @@ pub struct WorkspaceForm {
     skills: Vec<SkillInfo>,
     advanced: bool,
     confirm_delete: bool,
+    full: Option<Entity<FullAccess>>,
     error: Option<Failure>,
     pub picker: Option<Entity<FolderPicker>>,
 }
@@ -70,7 +71,7 @@ fn text_box(
     value: &str,
 ) -> Entity<InputState> {
     cx.new(|cx| {
-        let mut state = InputState::new(window, cx).placeholder(placeholder);
+        let mut state = InputState::new(window, cx).placeholder(crate::ui::placeholder(&placeholder));
         if !value.is_empty() {
             state.set_value(value.to_owned(), window, cx);
         }
@@ -85,7 +86,11 @@ fn area(
     value: &str,
 ) -> Entity<TextareaState> {
     cx.new(|cx| {
-        let mut state = TextareaState::new(window, cx).auto_grow(1, 20).placeholder(placeholder);
+        // The engine sizes the box to its text: an empty one would cut a placeholder of several lines.
+        let rows = placeholder.lines().count();
+        let mut state = TextareaState::new(window, cx)
+            .auto_grow(rows, 20)
+            .placeholder(crate::ui::placeholder(&placeholder));
         if !value.is_empty() {
             state.set_value(value.to_owned(), window, cx);
         }
@@ -172,6 +177,7 @@ impl WorkspaceForm {
             limits,
             skills,
             confirm_delete: false,
+            full: None,
             error: None,
             picker: None,
         }
@@ -321,7 +327,7 @@ impl WorkspaceForm {
 
     fn on_change(&self, cx: &mut Context<Self>) -> OnChange {
         let this = cx.entity();
-        Rc::new(move |change, _, cx| {
+        Rc::new(move |change, window, cx| {
             this.update(cx, |form, cx| {
                 match change {
                     Change::Orchestrator(o) => {
@@ -330,6 +336,14 @@ impl WorkspaceForm {
                         form.config.orchestrator = o;
                     }
                     Change::Agents(a) => form.config.agents = a,
+                    Change::Permission(Permission::Full) if form.config.permission != Permission::Full => {
+                        form.full = Some(FullAccess::ask(window, cx, |form, yes, _, _| {
+                            form.full = None;
+                            if yes {
+                                form.config.permission = Permission::Full;
+                            }
+                        }));
+                    }
                     Change::Permission(p) => form.config.permission = p,
                     Change::Budget(n) => form.config.budget = n,
                     Change::MaxWorkers(n) => form.config.max_workers = n,
@@ -472,7 +486,7 @@ impl WorkspaceForm {
             ui,
             ui.t("form.orchModel"),
             Some(ui.t("form.orchModelHint")),
-            Self::row_grid(ui, vec![(None, model), (Some(9.), effort)]),
+            Self::row_grid(ui, vec![(None, model), (Some(8.), effort)]),
         )
     }
 
@@ -507,9 +521,9 @@ impl WorkspaceForm {
                             .child(ui.tp("form.fallbackN", &[("n", Param::from(i as u64 + 1))]))
                             .into_any_element(),
                     ),
-                    (Some(8.), agent),
+                    (Some(7.5), agent),
                     (None, model),
-                    (Some(9.), effort),
+                    (Some(8.), effort),
                     (Some(2.), remove.into_any_element()),
                 ],
             )
@@ -556,9 +570,9 @@ impl WorkspaceForm {
                         SharedVisibility::Off => "off",
                     },
                     vec![
-                        SelectOption::new("__default", ui.t("form.sharedAuto")),
-                        SelectOption::new("on", ui.t("form.sharedOn")),
-                        SelectOption::new("off", ui.t("form.sharedOff")),
+                        SelectOption::new("circle-dashed", "__default", ui.t("form.sharedAuto")),
+                        SelectOption::new("eye", "on", ui.t("form.sharedOn")),
+                        SelectOption::new("eye-off", "off", ui.t("form.sharedOff")),
                     ],
                     move |choice, _, cx| {
                         let value = match choice.as_ref() {
@@ -592,9 +606,9 @@ impl WorkspaceForm {
                         ui,
                         vec![
                             (Some(8.), nick.into_any_element()),
-                            (Some(8.), agent),
+                            (Some(7.5), agent),
                             (None, model),
-                            (Some(9.), effort),
+                            (Some(8.), effort),
                             (Some(2.), remove.into_any_element()),
                         ],
                     ))
@@ -961,15 +975,21 @@ impl Render for WorkspaceForm {
                     .child(err.text(ui.locale))
             }))
             .child(footer);
-        div().absolute().inset_0().child(dialog).children(self.picker.clone())
+        div()
+            .absolute()
+            .inset_0()
+            .child(dialog)
+            .children(self.picker.clone())
+            .children(self.full.clone())
     }
 }
 
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{AgentEdit, Env, Slot, WorkspaceForm, prefs};
-    use gpui_kit::TestAppContext;
+    use super::{AgentEdit, Change, Env, Permission, Slot, WorkspaceForm, prefs};
+    use crate::fields::FullAnswer;
+    use gpui_kit::{AppContext as _, TestAppContext};
 
     #[gpui_kit::test]
     fn a_model_typed_by_hand_is_the_rows_model(cx: &mut TestAppContext) {
@@ -998,6 +1018,33 @@ mod tests {
                 assert_eq!(form.collect(cx).orchestrator.model, "my-model");
             })
             .unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn full_access_is_chosen_only_once_the_risk_is_taken(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(prefs::Prefs::default(), None, cx);
+            cx.set_global(crate::fields::Models(fstack_core::Catalog::default()));
+        });
+        let window = cx.add_window(|window, cx| WorkspaceForm::new(env, None, window, cx));
+        for (yes, level) in [(false, Permission::Edit), (true, Permission::Full)] {
+            let on = window.update(cx, |form, _, cx| form.on_change(cx)).unwrap();
+            cx.update_window(window.into(), |_, window, cx| {
+                on(Change::Permission(Permission::Full), window, cx)
+            })
+            .unwrap();
+            let (now, ask) = window
+                .read_with(cx, |f, _| (f.config.permission, f.full.clone()))
+                .unwrap();
+            assert_eq!(now, Permission::Edit);
+            ask.expect("the question is up")
+                .update(cx, |_, cx| cx.emit(FullAnswer(yes)));
+            cx.run_until_parked();
+            assert_eq!(window.read_with(cx, |f, _| f.config.permission).unwrap(), level);
+        }
     }
 
     #[gpui_kit::test]

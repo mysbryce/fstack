@@ -132,6 +132,13 @@ impl RenderOnce for TextField {
     }
 }
 
+/// A box's placeholder, a little to the right: the engine draws the caret of an empty box over the first letter, which then
+/// looks cut.
+pub fn placeholder(text: &str) -> SharedString {
+    let lines: Vec<String> = text.lines().map(|line| format!("\u{2009}\u{2009}{line}")).collect();
+    lines.join("\n").into()
+}
+
 /// The page's `Textarea` (`field-sizing: content`, at least `min-h-16`), around the multi-line engine.
 #[derive(IntoElement)]
 pub struct TextArea {
@@ -187,6 +194,10 @@ impl RenderOnce for TextArea {
             .when(!mono, |i| i.text(ui, size));
         div()
             .id(SharedString::from(format!("{}-box", self.id)))
+            .debug_selector({
+                let id = self.id.clone();
+                move || format!("{id}-box")
+            })
             .w_full()
             .min_h(ui.r(self.min_h))
             .rounded(ui.radius(1.))
