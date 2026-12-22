@@ -1,15 +1,15 @@
 //! The cards of the sessions working now: `LiveCard`, `Brewing`, `Typing`, `HealthChip` and `HealthDetails` of feed.tsx.
 
-use super::feed::{Rows, Who, chevron, flip, plain, reply_card};
+use super::feed::{Rows, Who, chevron, flip, plain, reply_card, text};
 use super::format;
-use super::markdown::md;
+use super::markdown::md_live;
 use super::measure::{Face, widest};
 use crate::fonts;
 use crate::ui::{ScrollY, Size, Tip, Tw, Ui, icon};
 use fstack_core::{Health, HealthState, Param, Session};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// `m:ss` since a turn began.
 fn elapsed(now: u64, since: u64) -> String {
@@ -17,14 +17,61 @@ fn elapsed(now: u64, since: u64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// The last `n` characters, with an ellipsis where the text was cut.
+/// The last `n` characters and up to a quarter of that more, so that the cut does not move with every word, with an
+/// ellipsis where the text was cut.
 fn tail(s: &str, n: usize) -> String {
-    let count = s.chars().count();
-    if count > n {
-        format!("…{}", s.chars().skip(count - n).collect::<String>())
-    } else {
-        s.to_owned()
+    let over = s.chars().count().saturating_sub(n);
+    match over - over % (n / 4) {
+        0 => s.to_owned(),
+        cut => format!("…{}", s.chars().skip(cut).collect::<String>()),
     }
+}
+
+/// `content` in a box that takes a few frames to reach a new height, so a new line slides the feed up instead of making
+/// it jump. A test sees each height at once, as with `looping`.
+fn glide(id: String, content: Div, window: &mut Window, cx: &mut App) -> Div {
+    if cfg!(test) {
+        return content;
+    }
+    struct Height {
+        shown: f32,
+        /// How fast `shown` changes, in px a second.
+        speed: f32,
+        real: f32,
+        at: Instant,
+        born: Instant,
+    }
+    let now = cx.background_executor().now();
+    let height = window.use_keyed_state(SharedString::from(id), cx, |_, _| Height {
+        shown: 0.,
+        speed: 0.,
+        real: 0.,
+        at: now,
+        born: now,
+    });
+    let shown = height.update(cx, |h, _| {
+        let passed = (now - std::mem::replace(&mut h.at, now)).as_secs_f32();
+        // A new card is as tall as it is: it takes some frames to learn its height.
+        let new = now - h.born < Duration::from_millis(150);
+        if new {
+            h.shown = h.real;
+            return None;
+        }
+        // A spring that does not swing: it sets off softly and is there in about a third of a second.
+        const PULL: f32 = 16.;
+        let passed = passed.min(1. / 30.);
+        h.speed += (PULL * PULL * (h.real - h.shown) - 2. * PULL * h.speed) * passed;
+        h.shown += h.speed * passed;
+        Some(h.shown.round())
+    });
+    div()
+        .when_some(shown, |d, shown| d.h(px(shown)).overflow_hidden())
+        .on_children_prepainted(move |bounds, _, cx| {
+            if let Some(inner) = bounds.first() {
+                height.update(cx, |h, _| h.real = inner.size.height.into());
+            }
+        })
+        .child(content)
 }
 
 /// A looping CSS animation: `f` draws the element at a point `0..1` of the cycle. The test scheduler would never go
@@ -218,13 +265,13 @@ fn fold(ui: &Ui, id: String, open: &Entity<bool>, is_open: bool, label: SharedSt
 }
 
 /// A `max-h-* overflow-auto` box: its content scrolls past `max` rem.
-fn capped(ui: &Ui, id: &str, max: f32, content: impl IntoElement) -> Div {
+fn capped(ui: &Ui, id: &str, max: f32, content: impl IntoElement, tail: bool) -> Div {
     div()
         .flex()
         .flex_col()
         .max_h(ui.r(max))
         .overflow_hidden()
-        .child(ScrollY::new(ui, SharedString::from(id.to_owned()), content))
+        .child(ScrollY::new(ui, SharedString::from(id.to_owned()), content).tail(tail))
 }
 
 fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut Window, cx: &mut App) -> Div {
@@ -346,6 +393,7 @@ fn health_details(ui: &Rows, name: &str, health: &Health, now: u64, window: &mut
                                         // The page's mono takes the `text-xs` leading (4/3) around it, not its own 1.6.
                                         .line_height(relative(4. / 3.))
                                         .child(output.to_owned()),
+                                    false,
                                 )),
                         )
                     }),
@@ -380,7 +428,7 @@ pub fn live_card(
             brewing(ui, since, now)
         })
         .children(health.map(|h| health_chip(ui, h)));
-    let thoughts = thinking.map(|text| {
+    let thoughts = thinking.map(|thinking| {
         let open = ui.follow(window, cx, format!("thoughts-{name}"), draft.is_none());
         let is_open = *open.read(cx);
         div()
@@ -405,7 +453,13 @@ pub fn live_card(
                             .line_height(relative(1.625))
                             .text_color(tk.muted_foreground)
                             .italic()
-                            .child(tail(text, 1200)),
+                            // Line by line, so that only the one being written is laid out again.
+                            .children(
+                                tail(thinking, 4000)
+                                    .split('\n')
+                                    .map(|line| div().child(if line.is_empty() { " ".into() } else { text(line) })),
+                            ),
+                        true,
                     )),
                 )
             })
@@ -433,7 +487,7 @@ pub fn live_card(
     let answer = draft.map(|d| {
         div()
             .text_color(tk.muted_foreground)
-            .child(md(ui, format!("live-{name}"), &tail(d, 1500)))
+            .child(md_live(ui, format!("live-{name}"), d))
     });
     let details = health.map(|h| health_details(ui, name, h, now, window, cx));
     let body = div()
@@ -444,6 +498,7 @@ pub fn live_card(
         .children(latest)
         .children(answer)
         .children(details);
+    let body = glide(format!("glide-{name}"), body, window, cx);
     reply_card(ui, name, who, true, meta, body)
 }
 
@@ -464,8 +519,12 @@ mod tests {
     #[test]
     fn a_long_text_keeps_its_tail() {
         assert_eq!(tail("abc", 5), "abc");
-        assert_eq!(tail("abcdef", 3), "…def");
-        assert_eq!(tail("สวัสดี", 2), "…ดี");
+        assert_eq!(tail("abcdefg", 4), "…defg");
+        assert_eq!(tail("สวัสดี", 4), "…ัสดี");
+        // The cut stays where it is until a quarter more has come.
+        let text = "0123456789".repeat(3);
+        assert_eq!(tail(&text[..25], 20), format!("…{}", &text[5..25]));
+        assert_eq!(tail(&text[..29], 20), format!("…{}", &text[5..29]));
     }
 
     #[test]

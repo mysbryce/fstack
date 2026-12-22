@@ -275,15 +275,77 @@ pub fn md(ui: &Ui, id: impl Into<SharedString>, text: &str) -> Div {
     div().child(Body {
         ui: ui.clone(),
         id: id.into(),
-        doc: parse(text),
+        docs: vec![parse(text)],
     })
+}
+
+thread_local! {
+    /// The block being written in each `md_live`: every word makes a new one, which `DOCS` need not keep.
+    static GROWING: RefCell<HashMap<SharedString, (String, Rc<Doc>)>> = RefCell::new(HashMap::new());
+}
+
+/// `md` for a text that is still being written: only its last block is parsed again as it grows.
+pub fn md_live(ui: &Ui, id: impl Into<SharedString>, text: &str) -> Div {
+    let id = id.into();
+    let mut parts = parts(text);
+    let last = parts.pop().unwrap_or_default();
+    let mut docs: Vec<Rc<Doc>> = parts.into_iter().map(parse).collect();
+    docs.push(GROWING.with(|g| {
+        let mut g = g.borrow_mut();
+        match g.get(&id) {
+            Some((was, doc)) if was == last => doc.clone(),
+            _ => {
+                let doc = Rc::new(build(last));
+                g.insert(id.clone(), (last.to_owned(), doc.clone()));
+                doc
+            }
+        }
+    }));
+    div().child(Body {
+        ui: ui.clone(),
+        id,
+        docs,
+    })
+}
+
+/// Whether `line` opens a list item.
+pub(super) fn is_item(line: &str) -> bool {
+    let mark = line.split_once(' ').map_or(line.trim_end(), |(mark, _)| mark);
+    matches!(mark, "-" | "*" | "+")
+        || mark
+            .strip_suffix(['.', ')'])
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// `text` cut where one block has ended and the next has begun: after a blank line, outside a fence and a list.
+fn parts(text: &str) -> Vec<&str> {
+    let (mut out, mut from, mut at) = (Vec::new(), 0, 0);
+    let (mut fence, mut blank) = (0, false);
+    for line in text.split_inclusive('\n') {
+        let words = line.trim();
+        if fence == 0 && blank && !words.is_empty() && !line.starts_with([' ', '\t']) && !is_item(line) {
+            out.push(&text[from..at]);
+            from = at;
+        }
+        let ticks = words.len() - words.trim_start_matches('`').len();
+        if fence == 0 && ticks >= 3 {
+            fence = ticks;
+        } else if fence > 0 && ticks >= fence && ticks == words.len() {
+            fence = 0;
+        }
+        blank = words.is_empty();
+        at += line.len();
+    }
+    out.push(&text[from..]);
+    out
 }
 
 #[derive(IntoElement)]
 struct Body {
     ui: Ui,
     id: SharedString,
-    doc: Rc<Doc>,
+    /// One document, or the parts of one that is being written.
+    docs: Vec<Rc<Doc>>,
 }
 
 /// Where a block sits decides its margins.
@@ -305,24 +367,25 @@ struct Paint<'a> {
     /// The `.md` font size in px: `1em` of everything that is not sized otherwise.
     e: f32,
     /// How many boxes with an id of their own this document has made.
-    ids: Cell<usize>,
+    ids: &'a Cell<usize>,
 }
 
 impl RenderOnce for Body {
     fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
-        let p = Paint {
-            ui: &self.ui,
-            id: &self.id,
-            links: &self.doc.links,
-            e: 0.9375 * self.ui.rem,
-            ids: Cell::new(0),
-        };
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .min_w_0()
-            .children(p.blocks(&self.doc.blocks, Ctx::Top, window))
+        let ids = Cell::new(0);
+        let (mut spread, mut prev, mut blocks) = (Spread::default(), None, Vec::new());
+        for doc in &self.docs {
+            let p = Paint {
+                ui: &self.ui,
+                id: &self.id,
+                links: &doc.links,
+                e: 0.9375 * self.ui.rem,
+                ids: &ids,
+            };
+            blocks.extend(p.blocks_after(prev, &mut spread, &doc.blocks, Ctx::Top, window));
+            prev = doc.blocks.last().or(prev);
+        }
+        div().flex().flex_col().w_full().min_w_0().children(blocks)
     }
 }
 
@@ -374,15 +437,23 @@ impl Paint<'_> {
     }
 
     fn blocks(&self, blocks: &[Block], ctx: Ctx, window: &Window) -> Vec<Div> {
+        self.blocks_after(None, &mut Spread::default(), blocks, ctx, window)
+    }
+
+    /// `blocks` where they follow `prev`.
+    fn blocks_after<'a>(
+        &self,
+        mut prev: Option<&'a Block>,
+        spread: &mut Spread,
+        blocks: &'a [Block],
+        ctx: Ctx,
+        window: &Window,
+    ) -> Vec<Div> {
         let mut out = Vec::with_capacity(blocks.len());
-        let mut spread = Spread::default();
-        for (n, block) in blocks.iter().enumerate() {
-            let above = if n == 0 {
-                0.
-            } else {
-                spread.next(gap(self.e, ctx, &blocks[n - 1], block))
-            };
+        for block in blocks {
+            let above = prev.map_or(0., |prev| spread.next(gap(self.e, ctx, prev, block)));
             out.push(self.block(block, ctx, window).mt(px(above)));
+            prev = Some(block);
         }
         out
     }
@@ -611,11 +682,25 @@ impl Paint<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Block, Ctx, Doc, Spread, gap, parse};
+    use super::{Block, Ctx, Doc, Spread, gap, parse, parts};
     use std::rc::Rc;
 
     fn doc(text: &str) -> Rc<Doc> {
         parse(text)
+    }
+
+    #[test]
+    fn the_parts_of_a_text_being_written_are_the_blocks_of_the_whole() {
+        let text = "# Head\n\nOne **two**.\nstill one\n\n- a\n\n- b\n\n  more of b\n\nAfter.\n\n````md\n```\n\nin\n```\n````\n\n\n\
+                    1. x\n2. y\n\n> q\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\nEnd";
+        let shapes = |doc: Rc<Doc>| doc.blocks.iter().map(shape).collect::<Vec<_>>();
+        // At every length it has on the way, the parts read as the whole does.
+        for at in (0..=text.len()).filter(|&at| text.is_char_boundary(at)) {
+            let split: Vec<String> = parts(&text[..at]).into_iter().flat_map(|p| shapes(parse(p))).collect();
+            assert_eq!(split, shapes(parse(&text[..at])), "{:?}", &text[..at]);
+        }
+        assert_eq!(parts(text).concat(), text);
+        assert!(parts(text).len() >= 7, "{:?}", parts(text));
     }
 
     /// A one-line sketch of a block, to compare a document's shape at a glance.

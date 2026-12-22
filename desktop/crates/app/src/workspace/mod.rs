@@ -6,6 +6,7 @@
 mod attention;
 mod composer;
 mod feed;
+mod flow;
 mod format;
 mod highlight;
 mod live;
@@ -389,6 +390,7 @@ impl WorkspacePage {
             state::reduce(&mut self.state, event);
         }
         self.sync(window, cx);
+        self.feed.update(cx, |feed, _| feed.advance(Duration::from_secs(60)));
         cx.notify();
     }
 
@@ -462,6 +464,11 @@ impl WorkspacePage {
             .state
             .as_ref()
             .is_some_and(|s| s.sessions.iter().any(|x| x.status == SessionStatus::Running) || !s.drafts.is_empty());
+        let ready = self.feed.update(cx, |feed, cx| feed.tick(cx));
+        if ready && let Some(state) = &self.state {
+            self.feed
+                .update(cx, |feed, cx| feed.set(state, self.focus(), self.now, cx));
+        }
         if !self.pump(window, cx) && running && self.now / 1000 != before {
             // Only the running cards read the clock.
             let now = self.now;
@@ -1222,10 +1229,12 @@ mod tests {
             clock.last() > clock.first(),
             "the clock the card counts from moved with the real one: {clock:?}"
         );
-        assert!(
-            rig.feed(cx, |f| f.drafts().is_empty()),
-            "the card goes when the reply is in the log"
-        );
+        // The card stays for its last words, and goes when they are out.
+        pump(cx, "the card to go", |cx| {
+            seen.extend(rig.feed(cx, |f| f.drafts().into_iter().next()));
+            rig.feed(cx, |f| f.drafts().is_empty())
+        });
+        assert_eq!(seen.last().map(String::as_str), Some("Alpha beta gamma delta"));
         rig.show(cx);
     }
 

@@ -400,8 +400,9 @@ fn measured(window: &Window, inline: &Inline, face: Face) -> Rc<Measured> {
     });
     MEASURED.with(|c| {
         let mut c = c.borrow_mut();
-        // shortcut: the whole cache is dropped at 20k blocks; a feed that long redraws what is on screen once.
-        if c.len() > 20_000 {
+        // shortcut: the whole cache is dropped at 4k blocks, about a minute of streaming, since each new word leaves one.
+        // What is on screen is then measured again once.
+        if c.len() > 4_000 {
             c.clear();
         }
         c.insert(key, m.clone());
