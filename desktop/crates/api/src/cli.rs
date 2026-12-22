@@ -31,7 +31,12 @@ pub fn run() -> i32 {
     let turn = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map(|rt| rt.block_on(api_turn(&input, &cwd, &data, std::io::stdout().lock())));
+        .map(|rt| {
+            let done = rt.block_on(api_turn(&input, &cwd, &data, std::io::stdout().lock()));
+            // A process a command left running may hold up a read, which a plain drop would wait for.
+            rt.shutdown_background();
+            done
+        });
     match turn {
         Ok(Ok(())) => 0,
         Ok(Err(err)) => {
