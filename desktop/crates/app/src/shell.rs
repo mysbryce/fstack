@@ -253,8 +253,9 @@ impl Shell {
     /// Opens the create form, or with `existing` the edit form.
     pub fn open_workspace_form(&mut self, existing: Option<Workspace>, window: &mut Window, cx: &mut Context<Self>) {
         let env = self.env.clone();
+        let id = existing.as_ref().map(|w| w.id.clone()).unwrap_or_default();
         let form = cx.new(|cx| WorkspaceForm::new(env, existing, window, cx));
-        cx.subscribe(&form, |this, _, event: &FormEvent, cx| {
+        cx.subscribe(&form, move |this, _, event: &FormEvent, cx| {
             match event {
                 FormEvent::Saved { workspace, created } => {
                     if *created {
@@ -263,7 +264,10 @@ impl Shell {
                 }
                 FormEvent::Deleted => {
                     this.route = Route::Home;
-                    this.tabs.update(cx, |tabs, cx| tabs.show_home(cx));
+                    this.tabs.update(cx, |tabs, cx| {
+                        tabs.forget(&id, cx);
+                        tabs.show_home(cx);
+                    });
                 }
                 FormEvent::Closed => {}
             }
@@ -861,6 +865,16 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         assert!(saved.exists(), "the workspace is kept as a file in the data folder");
+        let file = PageTab::file(saved.file_stem().unwrap().to_str().unwrap(), "keep.txt");
+        let tabs = rig.window.read_with(cx, |shell, _| shell.tabs()).unwrap();
+        tabs.update(cx, |t, cx| {
+            t.go(file.clone(), None, cx);
+            let draft = Draft {
+                text: "x".into(),
+                mtime: 1.,
+            };
+            t.set_draft(&file, Some(draft), cx);
+        });
         rig.window.update(cx, |shell, _, cx| shell.ask_delete(cx)).unwrap();
         cx.run_until_parked();
         assert!(backend::workspaces(&rig.env).is_empty());
@@ -875,6 +889,10 @@ mod tests {
                 assert!(shell.workspaces.is_empty());
             })
             .unwrap();
+        assert!(
+            !tabs.read_with(cx, |t, _| t.has_drafts()),
+            "edits of a workspace that is gone do not stop the window from closing"
+        );
     }
 
     #[gpui_kit::test]

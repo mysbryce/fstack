@@ -169,6 +169,14 @@ impl Tabs {
         cx.notify();
     }
 
+    /// The workspace was deleted: its tabs go, and with them the edits nobody can save any more.
+    pub fn forget(&mut self, ws: &str, cx: &mut Context<Self>) {
+        self.tabs.retain(|t| t.ws != ws);
+        self.drafts.retain(|(of, _), _| of != ws);
+        self.save();
+        cx.notify();
+    }
+
     pub fn draft(&self, tab: &Tab) -> Option<&Draft> {
         self.drafts.get(&draft_key(tab))
     }
