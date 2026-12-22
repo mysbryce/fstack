@@ -10,7 +10,8 @@ use std::{error::Error, fmt};
 
 const MAX_SHOW: usize = 300_000;
 const NET: Duration = Duration::from_secs(120);
-const LOCAL: Duration = Duration::from_secs(60);
+// Long, since a commit hook may run the whole test suite.
+const LOCAL: Duration = Duration::from_secs(600);
 
 /// A refused or failed git action, as a message key the page translates (`fstack_core::translate`).
 #[derive(Debug, Clone, PartialEq)]
