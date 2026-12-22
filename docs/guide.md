@@ -414,6 +414,8 @@ The version users run is the `version` in `desktop/Cargo.toml` at the tag, so it
 
 The CLIs have names of their own for the last two: Auto is claude's auto mode and codex's "approve for me", and Full is claude's bypass permissions, codex's full access and agy's turbo.
 
+The level is the workspace's, for every session in it. Set it with the pill beside the send button, or in the workspace's settings. A turn already running keeps the level it started with.
+
 Codex runs with `approval_policy=never` at every level but Auto, because nobody is there to approve a prompt. In Edit files mode, nobody can approve anything: `agy` refuses every shell command, and `claude` refuses whatever needs approval, such as running tests, a web search or an MCP tool.
 
 At Auto, the CLI's own reviewer answers those prompts. claude decides on each tool call itself. codex gets `approval_policy=on-request`, `approvals_reviewer=auto_review` and `sandbox_mode=workspace-write`, which is what its `--approve-for-me` sets, and `codex exec resume` does not take that flag. agy has an auto mode only on Windows 11 24H2 and api has none, so both work as at Edit files.
