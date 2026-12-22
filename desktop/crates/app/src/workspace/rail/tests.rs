@@ -3,7 +3,7 @@
 
 use super::changes::LINES;
 use super::dialogs::BranchEvent;
-use super::{Act, Rail, RailEvent, Tab, Target, mount};
+use super::{Act, Loaded, Rail, RailEvent, Tab, Target, mount};
 use crate::backend;
 use crate::testing::{self, Lab, meeting, pump};
 use crate::workspace::{POLL, WorkspacePage};
@@ -1016,6 +1016,17 @@ fn a_patch_shown_in_part_says_so(cx: &mut TestAppContext) {
         });
     rig.show(cx);
     assert!(drawn(cx, "patch-cut"));
+}
+
+#[test]
+fn an_answer_to_a_read_from_before_a_reset_is_dropped() {
+    let mut files = Loaded::default();
+    let late = files.start();
+    // The workspace moved to another folder.
+    files = Loaded::default();
+    let now = files.start();
+    assert!(!files.finish(late, Ok("old")) && files.data.is_none());
+    assert!(files.finish(now, Ok("new")));
 }
 
 #[test]
