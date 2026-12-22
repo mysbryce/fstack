@@ -1,7 +1,7 @@
 # Presses Update in the real fstack window on a hidden Win32 desktop, so nothing appears on the user's screen, takes focus
 # or flashes the taskbar, and says what happened. Driven by update-gui-e2e.ts, which serves the releases.
 #   powershell -File desktop/tools/update-gui.ps1 -Exe <fstack.exe> -Data <data folder> -Releases <url> -Out <folder>
-# It prints key=value lines: the bar's button was found (dark theme: the one big light block in the top 40 rows), the
+# It prints key=value lines: the bar's button was found (dark theme: the one big light block in the top 80 rows, under the title bar), the
 # first program exited, a new fstack.exe got a window on the same desktop, and whether that window shows the bar.
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Data, [Parameter(Mandatory)][string]$Releases, [Parameter(Mandatory)][string]$Out)
 Add-Type -AssemblyName System.Drawing
@@ -50,11 +50,11 @@ function Shot([IntPtr]$w, [string]$file) {
   $bmp
 }
 
-# Where the button is: the longest run of light pixels (all channels over 200) in the top 40 rows. Text there is thinner
+# Where the button is: the longest run of light pixels (all channels over 200) in the top 80 rows. Text there is thinner
 # than the run, so only the filled button gives one of its width. Returns the run's middle, or $null.
 function Button($bmp) {
   $best = 0; $at = $null
-  for ($y = 2; $y -lt [Math]::Min(40, $bmp.Height); $y++) {
+  for ($y = 2; $y -lt [Math]::Min(80, $bmp.Height); $y++) {
     $run = 0
     for ($x = 0; $x -lt $bmp.Width; $x++) {
       $p = $bmp.GetPixel($x, $y)
