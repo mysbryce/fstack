@@ -73,6 +73,16 @@ impl Size {
         px((self.rem() * rem * self.line_height() + 0.001).round())
     }
 
+    /// The px size whose face to take: `text-xs` at the 20px root has its own, for its line height (tools/fonts.py).
+    fn cut(self, rem: f32) -> f32 {
+        let px = self.rem() * rem;
+        if matches!(self, Size::Xs) && px == 15. {
+            15.01
+        } else {
+            px
+        }
+    }
+
     fn line_height(self) -> f32 {
         match self {
             Size::Xs => 1. / 0.75,
@@ -141,7 +151,7 @@ impl Ui {
     /// line, centres the font in it as it is and rounds where that puts the baseline, with a half going up the page.
     pub fn lift(&self, size: Size, line: f32, mono: bool) -> Pixels {
         let z = size.rem() * self.rem;
-        let [_, (ascent, descent)] = fonts::metrics(z, mono);
+        let [_, (ascent, descent)] = fonts::metrics(size.cut(self.rem), mono);
         let own = (f32::from(self.line(line)) - (ascent + descent) * z) / 2. + ascent * z;
         px(self.baseline(size, line, mono) - (own - 0.5).ceil())
     }
@@ -187,7 +197,14 @@ pub trait Tw: Styled + Sized {
     fn text(self, ui: &Ui, size: Size) -> Self {
         self.text_size(rems(size.rem()))
             .line_height(size.leading(ui.rem))
-            .font_family(fonts::sans(size.rem() * ui.rem))
+            .font_family(fonts::sans(size.cut(ui.rem)))
+    }
+
+    /// `text-xs leading-relaxed`.
+    fn relaxed(self, ui: &Ui) -> Self {
+        self.text_size(rems(Size::Xs.rem()))
+            .line_height(gpui_kit::relative(1.625))
+            .font_family(fonts::sans(Size::Xs.rem() * ui.rem))
     }
 
     /// `text-*` with `tracking-tight`: the same, in the face whose advances are shortened. SemiBold is the face's only weight.
@@ -340,7 +357,9 @@ mod tests {
             (16., Size::Xs, 1., false, 12., 0.),
             (16., small, relaxed, true, 12., -1.),
             (18., small, relaxed, true, 14., 0.),
-            (20., Size::Xs, 1., false, 14., -1.),
+            // Its face is already a pixel higher (RAISE in tools/fonts.py), so a taller line moves down.
+            (20., Size::Xs, 1., false, 14., 0.),
+            (20., Size::Xs, 0.75 * 1.625, false, 17., 1.),
             // The font is a hair taller than its line, which moves nothing.
             (20., Size::Xs, 1., true, 15., 0.),
         ] {

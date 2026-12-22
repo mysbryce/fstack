@@ -32,11 +32,7 @@ pub fn hint(ui: &Ui, text: impl Into<SharedString>) -> Div {
 
 /// `text-xs leading-relaxed text-muted-foreground`.
 pub fn hint_relaxed(ui: &Ui, text: impl Into<SharedString>) -> Div {
-    div()
-        .text(ui, Size::Xs)
-        .line_height(relative(1.625))
-        .text_color(ui.tk.muted_foreground)
-        .child(text.into())
+    div().relaxed(ui).text_color(ui.tk.muted_foreground).child(text.into())
 }
 
 /// `Field`: a label, the control, and an optional hint, `grid gap-1.5`.

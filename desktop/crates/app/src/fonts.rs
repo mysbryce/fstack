@@ -21,7 +21,7 @@ faces!(
     10, 11, 12, 13, 14, 15, 16, 18, 20, 24, // the default text size
     9.625, 10.5, 11.2, 12.25, 13.125, 15.75, 21, // a 14px root
     12.375, 13.5, 14.4, 16.875, 20.25, 27, // 18px
-    13.75, 17.5, 18.75, 22.5, 30 // 20px
+    13.75, 17.5, 18.75, 22.5, 30, 15.01 // 20px, and its text-xs
 );
 
 /// The one family of the mono faces.
@@ -84,7 +84,13 @@ pub fn metrics(size: f32, mono: bool) -> [(f32, f32); 2] {
     let real = (0.966, 0.286);
     let cut = nearest(SIZES, size);
     let whole = |em: f32| (em * cut).round();
-    [real, ((whole(real.0) - 0.25) / cut, (whole(real.1) + 0.25) / cut)]
+    let up = raise(cut);
+    [real, ((whole(real.0) - up) / cut, (whole(real.1) + up) / cut)]
+}
+
+/// How much higher than its metrics a cut sets its text, in px. Keep in step with RAISE in tools/fonts.py.
+fn raise(cut: f32) -> f32 {
+    if cut == 12.25 || cut == 15.01 { 0.75 } else { 0.25 }
 }
 
 /// The family for tight text of `size` px: SemiBold only.

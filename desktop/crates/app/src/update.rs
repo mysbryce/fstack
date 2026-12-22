@@ -554,8 +554,7 @@ impl Render for Run {
                 )
                 .child(
                     div()
-                        .text(&ui, Size::Xs)
-                        .line_height(relative(1.625))
+                        .relaxed(&ui)
                         .text_color(tk.muted_foreground)
                         .child(ui.t("update.keepOpenApp")),
                 ),
