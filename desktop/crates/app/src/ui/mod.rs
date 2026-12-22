@@ -14,6 +14,7 @@ mod lines;
 pub mod menu;
 mod scroll;
 mod select;
+mod title_bar;
 mod tooltip;
 
 pub use answer::*;
@@ -24,6 +25,7 @@ pub use form::*;
 pub use lines::*;
 pub use scroll::*;
 pub use select::*;
+pub use title_bar::*;
 pub use tooltip::*;
 
 use crate::fonts;
@@ -41,6 +43,8 @@ pub struct Ui {
     pub rem: f32,
     pub locale: Locale,
     pub width: f32,
+    /// The window's height under its title bar.
+    pub height: f32,
 }
 
 /// Tailwind's `text-*` sizes: the font size in rem and the line height that goes with it.
@@ -121,12 +125,21 @@ impl Steps {
 
 impl Ui {
     pub fn new(window: &Window, cx: &App) -> Self {
-        Ui {
+        let size = window.viewport_size();
+        let mut ui = Ui {
             tk: *cx.global::<Tokens>(),
             rem: window.rem_size().into(),
             locale: prefs::get(cx).locale,
-            width: window.viewport_size().width.into(),
-        }
+            width: size.width.into(),
+            height: 0.,
+        };
+        ui.height = f32::from(size.height - ui.bar());
+        ui
+    }
+
+    /// The height of the window's title bar, in whole px, so that what is under it starts on one.
+    pub fn bar(&self) -> Pixels {
+        px(snap(2.25 * self.rem))
     }
 
     /// `n` rem in px. GPUI takes a length to whole pixels before it lays anything out, a half toward zero: where lengths add up,
@@ -416,6 +429,7 @@ mod tests {
             rem,
             locale: Locale::En,
             width: 1280.,
+            height: 800.,
         }
     }
 

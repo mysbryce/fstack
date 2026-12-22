@@ -1,7 +1,7 @@
 //! `client/src/routes/workspace.tsx`: a workspace's page. The feed with its composer in the middle, the right rail beside it.
 //!
-//! Phase 9 mounts the rail with `set_rail`, Phase 10 the tab strip with `set_tabs` and a file or graph view with
-//! `set_tab_content`; the feed, the paused banner, the review card, the composer and the shared-context panel are here.
+//! The shell mounts the rail with `set_rail` and a file or graph view with `set_tab_content`;
+//! the feed, the paused banner, the review card, the composer and the shared-context panel are here.
 
 mod attention;
 mod composer;
@@ -57,7 +57,6 @@ struct Slots {
     rail: Option<AnyView>,
     /// Dialogs of the rail, which draws them when it has one open.
     rail_dialogs: Option<AnyView>,
-    tabs: Option<AnyView>,
     tab_content: Option<AnyView>,
 }
 
@@ -111,6 +110,12 @@ fn rail_rem(ui: &Ui) -> f32 {
     } else {
         20.
     }
+}
+
+/// The middle column's width in rem: what the sidebar and the rail leave.
+fn column_rem(ui: &Ui) -> f32 {
+    let rail = if ui.width >= 1024. { rail_rem(ui) } else { 0. };
+    ui.width / ui.rem - 15. - rail
 }
 
 impl WorkspacePage {
@@ -258,12 +263,6 @@ impl WorkspacePage {
     /// The view that draws the rail's dialogs over the window.
     pub fn set_rail_dialogs(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
         self.slots.rail_dialogs = view;
-        cx.notify();
-    }
-
-    /// The strip of tabs above the page.
-    pub fn set_tabs(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
-        self.slots.tabs = view;
         cx.notify();
     }
 
@@ -598,7 +597,8 @@ impl Render for WorkspacePage {
                         .bg(tk.muted)
                         .child(div().h_full().w(relative(fraction)).rounded_full().bg(meter)),
                 )
-                .when(ui.md(), |d| {
+                // With no room for it, the bar alone says it: the text would push the name and Settings out.
+                .when(ui.md() && column_rem(&ui) >= 32., |d| {
                     d.child(
                         div()
                             .when(used >= budget, |d| d.semibold().text_color(tk.bad))
@@ -795,23 +795,16 @@ impl Render for WorkspacePage {
             .children(banner)
             .children(self.review.clone())
             .child(self.composer.clone());
-        let main = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .children(self.slots.tabs.clone())
-            .child(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .child(feed_pane)
-                    .children(self.slots.tab_content.clone()),
-            );
+        let main = div().flex().flex_col().flex_1().min_w_0().min_h_0().child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .child(feed_pane)
+                .children(self.slots.tab_content.clone()),
+        );
         div()
             .flex()
             .flex_1()

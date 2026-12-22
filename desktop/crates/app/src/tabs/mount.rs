@@ -1,10 +1,9 @@
-//! What `client/src/routes/workspace.tsx` does with the tabs: the strip above the middle column, the file or code graph that
+//! What `client/src/routes/workspace.tsx` does with the tabs: the file or code graph that
 //! covers the feed, a path going into the message box on the workspace's own tab, and a read of the open file and graph again
 //! when a turn ends.
 
 use super::body::{BodyEvent, TabBody};
 use super::model::{Tab, Tabs};
-use super::strip::TabStrip;
 use crate::backend::Env;
 use crate::workspace::{WorkspaceEvent, WorkspacePage};
 use gpui_kit::*;
@@ -12,7 +11,6 @@ use gpui_kit::*;
 pub struct Mount {
     page: Entity<WorkspacePage>,
     tabs: Entity<Tabs>,
-    strip: Entity<TabStrip>,
     body: Entity<TabBody>,
     /// Whether the page shows the body over its feed now.
     covered: bool,
@@ -22,7 +20,7 @@ pub struct Mount {
 }
 
 impl Mount {
-    /// Puts the strip in `page`'s slot and keeps the body there while a file or the code graph is on show.
+    /// Keeps the body in `page`'s slot while a file or the code graph is on show.
     pub fn new(
         page: Entity<WorkspacePage>,
         tabs: Entity<Tabs>,
@@ -30,9 +28,7 @@ impl Mount {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let strip = cx.new(|cx| TabStrip::new(env.clone(), tabs.clone(), cx));
         let body = cx.new(|cx| TabBody::new(env, tabs.clone(), cx));
-        page.update(cx, |page, cx| page.set_tabs(Some(strip.clone().into()), cx));
         let mut mount = Mount {
             turn: last_turn(&page, cx),
             covered: false,
@@ -48,7 +44,6 @@ impl Mount {
             ],
             page,
             tabs,
-            strip,
             body,
         };
         mount.cover(cx);
@@ -85,12 +80,6 @@ impl Mount {
             self.turn = turn;
             self.body.update(cx, |body, cx| body.reload(window, cx));
         }
-    }
-
-    /// A workspace was added, renamed or deleted: the strip names its tabs again.
-    pub fn workspaces_changed(&self, cx: &mut App) {
-        let strip = self.strip.clone();
-        strip.update(cx, |strip, cx| strip.reload(cx));
     }
 
     /// Whether the page shows the file or the code graph over its feed.

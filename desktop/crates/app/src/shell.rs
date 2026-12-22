@@ -6,7 +6,7 @@ use crate::settings::{Settings, Tab};
 use crate::tabs::{Mount, Tab as PageTab, TabStrip, Tabs, TabsEvent};
 use crate::ui::{
     BtnSize, Button, Dialog, HoverIf, Size, Tw, Ui, Variant, agent_mark, dialog_footer, dialog_header, icon,
-    ring_shadow,
+    ring_shadow, title_bar,
 };
 use crate::update::{Ready, UpdateNotice};
 use crate::workspace::{Composer, Rail, RailEvent, WorkspaceEvent, WorkspacePage, window_title};
@@ -36,10 +36,10 @@ pub struct Shell {
     composers: HashMap<String, Entity<Composer>>,
     /// The open tabs of every workspace and the edits not saved in them, which outlive a page.
     tabs: Entity<Tabs>,
-    /// The tab strip and the file or graph view that sit in `page`.
+    /// The file or graph view that sits in `page`.
     mounted: Option<Entity<Mount>>,
-    /// The strip over the home page, which lists the open tabs with none on show.
-    home_strip: Entity<TabStrip>,
+    /// The open tabs, in the title bar.
+    strip: Entity<TabStrip>,
     /// The title and the unseen count the window was last given.
     chrome: (String, usize),
     /// The bar that says a newer release is out, over every page.
@@ -106,7 +106,9 @@ impl Shell {
             TabsEvent::Saved(_) => {}
         })
         .detach();
-        let home_strip = cx.new(|cx| TabStrip::new(env.clone(), tabs.clone(), cx));
+        let strip = cx.new(|cx| TabStrip::new(env.clone(), tabs.clone(), cx));
+        // Its question is drawn over the page.
+        cx.observe(&strip, |_, _, cx| cx.notify()).detach();
         Shell {
             workspaces: backend::workspaces(&env),
             env,
@@ -117,7 +119,7 @@ impl Shell {
             composers: HashMap::new(),
             tabs,
             mounted: None,
-            home_strip,
+            strip,
             chrome: Default::default(),
             update,
             leaving: false,
@@ -264,10 +266,7 @@ impl Shell {
                 FormEvent::Closed => {}
             }
             this.workspaces = backend::workspaces(&this.env);
-            if let Some(mount) = this.mounted.clone() {
-                mount.update(cx, |mount, cx| mount.workspaces_changed(cx));
-            }
-            this.home_strip.update(cx, |strip, cx| strip.reload(cx));
+            this.strip.update(cx, |strip, cx| strip.reload(cx));
             this.form = None;
             cx.notify();
         })
@@ -292,9 +291,13 @@ impl Shell {
             .relative()
             .flex()
             .flex_none()
-            .h(ui.r(4.))
+            // As wide as the sidebar under it.
+            .w(ui.r(15.))
+            .h_full()
             .items_center()
             .px(pad)
+            .border_r_1()
+            .border_color(tk.border)
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| this.go(Route::Home, cx)))
             .children(keyed.then(|| crate::ui::ring_2(ui, px(0.), 0.)))
@@ -308,7 +311,7 @@ impl Shell {
         let list_pad = across.next(0.75);
         let (pad, mark, gap) = (across.next(0.75), across.next(1.), across.next(0.625));
         let mut down = ui.steps();
-        down.next(6.75);
+        down.next(3.5);
         let items = self
             .workspaces
             .iter()
@@ -382,17 +385,20 @@ impl Shell {
             .border_r_1()
             .border_color(tk.border)
             .bg(tk.surface)
-            .child(self.logo(ui, window, cx))
             .child(
-                div().px(ui.r(0.75)).pb(ui.r(0.75) + ui.strut(0.6)).child(
-                    Button::new("new-workspace", ui)
-                        .variant(Variant::Outline)
-                        .block_start()
-                        .pill()
-                        .on_click(cx.listener(|this, _, window, cx| this.open_workspace_form(None, window, cx)))
-                        .child(icon("plus", ui.r(1.), tk.foreground))
-                        .child(ui.t("nav.new")),
-                ),
+                div()
+                    .px(ui.r(0.75))
+                    .pt(ui.r(0.75))
+                    .pb(ui.r(0.75) + ui.strut(0.6))
+                    .child(
+                        Button::new("new-workspace", ui)
+                            .variant(Variant::Outline)
+                            .block_start()
+                            .pill()
+                            .on_click(cx.listener(|this, _, window, cx| this.open_workspace_form(None, window, cx)))
+                            .child(icon("plus", ui.r(1.), tk.foreground))
+                            .child(ui.t("nav.new")),
+                    ),
             )
             .child(
                 div()
@@ -468,77 +474,72 @@ impl Shell {
                 .bg(tk.muted)
                 .child(agent_mark(agent, ui.r(1.), tk.foreground))
         };
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .child(self.home_strip.clone())
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .max_w(ui.r(28.))
-                            .px(ui.r(1.5))
-                            .py(ui.r(2.5))
-                            .text_center()
-                            .child(
-                                div()
-                                    .flex()
-                                    .justify_center()
-                                    .gap(ui.r(0.5))
-                                    .child(avatar(AgentKind::Claude))
-                                    .child(avatar(AgentKind::Codex))
-                                    .child(avatar(AgentKind::Agy)),
-                            )
-                            .child(div().mt(ui.r(1.5)).text_tight(ui, Size::X2).child(ui.t(
-                                if self.workspaces.is_empty() {
-                                    "home.start"
-                                } else {
-                                    "home.pick"
-                                },
-                            )))
-                            .child(
-                                div()
-                                    .mt(ui.r(0.75))
-                                    .text(ui, Size::Sm)
-                                    .line_height(relative(1.625))
-                                    .text_color(tk.muted_foreground)
-                                    .child(ui.t("home.body")),
-                            )
-                            .child(
-                                div()
-                                    .mt(ui.r(1.5))
-                                    .child(
-                                        Button::new("home-create", ui)
-                                            .pill()
-                                            .on_click(cx.listener(|this, _, window, cx| {
+        div().flex().flex_col().flex_1().min_w_0().min_h_0().child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .max_w(ui.r(28.))
+                        .px(ui.r(1.5))
+                        .py(ui.r(2.5))
+                        .text_center()
+                        .child(
+                            div()
+                                .flex()
+                                .justify_center()
+                                .gap(ui.r(0.5))
+                                .child(avatar(AgentKind::Claude))
+                                .child(avatar(AgentKind::Codex))
+                                .child(avatar(AgentKind::Agy)),
+                        )
+                        .child(div().mt(ui.r(1.5)).text_tight(ui, Size::X2).child(ui.t(
+                            if self.workspaces.is_empty() {
+                                "home.start"
+                            } else {
+                                "home.pick"
+                            },
+                        )))
+                        .child(
+                            div()
+                                .mt(ui.r(0.75))
+                                .text(ui, Size::Sm)
+                                .line_height(relative(1.625))
+                                .text_color(tk.muted_foreground)
+                                .child(ui.t("home.body")),
+                        )
+                        .child(
+                            div()
+                                .mt(ui.r(1.5))
+                                .child(
+                                    Button::new("home-create", ui)
+                                        .pill()
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| {
                                                 this.open_workspace_form(None, window, cx)
-                                            }))
-                                            .child(icon("plus", ui.r(1.), tk.primary_foreground))
-                                            .child(ui.t("home.create")),
-                                    )
-                                    .px(ui.r(0.)),
-                            )
-                            .child(
-                                div()
-                                    .mt(ui.r(2.) + ui.strut(0.6))
-                                    .text(ui, Size::Xs)
-                                    .text_color(tk.muted_foreground)
-                                    .child(ui.t("home.local")),
-                            ),
-                    ),
-            )
+                                            }),
+                                        )
+                                        .child(icon("plus", ui.r(1.), tk.primary_foreground))
+                                        .child(ui.t("home.create")),
+                                )
+                                .px(ui.r(0.)),
+                        )
+                        .child(
+                            div()
+                                .mt(ui.r(2.) + ui.strut(0.6))
+                                .text(ui, Size::Xs)
+                                .text_color(tk.muted_foreground)
+                                .child(ui.t("home.local")),
+                        ),
+                ),
+        )
     }
 
     /// The page of the workspace the route shows, made when the route first reaches it and dropped when it leaves, so each
@@ -646,18 +647,18 @@ impl Render for Shell {
             },
             Route::Settings(_) => div().flex_1().min_w_0().child(self.settings.clone()).into_any_element(),
         };
-        div()
+        // Settings has a sidebar of its own, and no page a tab could be of.
+        let lead = [
+            Some(self.logo(&ui, window, cx).into_any_element()),
+            (!settings).then(|| self.strip.clone().into_any_element()),
+        ];
+        let bar = title_bar(&ui, lead.into_iter().flatten(), window);
+        let page = div()
             .relative()
-            .size_full()
             .flex()
             .flex_col()
-            .bg(tk.background)
-            .text_color(tk.foreground)
-            // The page's body: font-sans at the root size, line height 1.6.
-            .font_family(crate::fonts::sans(ui.rem))
-            .font_features(crate::fonts::features())
-            .text_size(px(ui.rem))
-            .line_height(relative(1.6))
+            .flex_1()
+            .min_h_0()
             // Above the sidebar and the page, and above Settings too.
             .child(self.update.clone())
             .child(
@@ -671,7 +672,21 @@ impl Render for Shell {
             .children(workspace.iter().flat_map(|page| page.read(cx).overlays()))
             .children(self.update.read(cx).overlays())
             .children(self.form.clone())
-            .children(self.leaving.then(|| self.leave_dialog(&ui, cx)))
+            .children(self.strip.update(cx, |strip, cx| strip.dialog(&ui, cx)))
+            .children(self.leaving.then(|| self.leave_dialog(&ui, cx)));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(tk.background)
+            .text_color(tk.foreground)
+            // The page's body: font-sans at the root size, line height 1.6.
+            .font_family(crate::fonts::sans(ui.rem))
+            .font_features(crate::fonts::features())
+            .text_size(px(ui.rem))
+            .line_height(relative(1.6))
+            .child(bar)
+            .child(page)
     }
 }
 
@@ -1078,6 +1093,33 @@ mod tests {
         tabs.update(cx, |t, cx| t.set_draft(&file, None, cx));
         let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
         assert!(window.simulate_close());
+    }
+
+    #[gpui_kit::test]
+    fn closing_a_tab_with_edits_not_saved_asks_over_the_whole_page(cx: &mut TestAppContext) {
+        let rig = rig(cx, |_| Route::Home);
+        let shell = rig.window.root(cx).unwrap();
+        let (tabs, strip) = shell.read_with(cx, |shell, _| (shell.tabs(), shell.strip.clone()));
+        let file = PageTab::file("w", "a.ts");
+        let draft = Draft {
+            text: "x".into(),
+            mtime: 1.,
+        };
+        tabs.update(cx, |t, cx| t.set_draft(&file, Some(draft), cx));
+        let mut window = VisualTestContext::from_window(*rig.window.deref(), cx);
+        for keep in [true, false] {
+            strip.update(&mut window, |strip, cx| strip.close(file.clone(), cx));
+            window.run_until_parked();
+            assert!(strip.read_with(&window, |strip, _| strip.asks()));
+            if keep {
+                window.simulate_click(point(px(20.), px(300.)), Modifiers::none());
+                assert!(
+                    strip.read_with(&window, |strip, _| !strip.asks()),
+                    "a press beside the box"
+                );
+                assert!(tabs.read_with(&window, |t, _| t.has_drafts()));
+            }
+        }
     }
 
     #[gpui_kit::test]

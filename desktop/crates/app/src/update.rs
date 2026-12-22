@@ -3,7 +3,7 @@
 
 use crate::backend::{self, Env};
 use crate::prefs;
-use crate::ui::{BtnSize, Button, Dialog, ScrollY, Size, Tip as _, Tw, Ui, Variant, icon, on_answer};
+use crate::ui::{BtnSize, Button, Dialog, ScrollY, Size, Tip as _, Tw, Ui, Variant, icon, on_answer, title_bar};
 use crate::workspace::md;
 use fstack_core::translate;
 use fstack_updater::{Applied, Info, Phase, UpdateError};
@@ -41,10 +41,7 @@ pub fn report(
     cx: &mut App,
 ) -> Task<Result<(AnyWindowHandle, Entity<RestartFailed>)>> {
     let options = WindowOptions {
-        titlebar: Some(TitlebarOptions {
-            title: Some("fstack".into()),
-            ..Default::default()
-        }),
+        titlebar: Some(crate::ui::titlebar_options("fstack")),
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
             size(px(560.), px(320.)),
@@ -75,16 +72,25 @@ impl Render for RestartFailed {
         crate::theme::apply(prefs::get(cx).theme, window, cx);
         window.set_rem_size(px(prefs::get(cx).text_size.px()));
         let ui = Ui::new(window, cx);
+        let name = div()
+            .flex()
+            .items_center()
+            .px(ui.r(1.))
+            .text(&ui, Size::Sm)
+            .child("fstack")
+            .into_any_element();
         div()
-            .relative()
             .size_full()
+            .flex()
+            .flex_col()
             .bg(ui.tk.background)
             .text_color(ui.tk.foreground)
             .font_family(crate::fonts::sans(ui.rem))
             .font_features(crate::fonts::features())
             .text_size(px(ui.rem))
             .line_height(relative(1.6))
-            .child(self.run.clone())
+            .child(title_bar(&ui, [name], window))
+            .child(div().relative().flex_1().min_h_0().child(self.run.clone()))
     }
 }
 
@@ -376,7 +382,7 @@ impl Render for Notes {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ui = Ui::new(window, cx);
         let tk = ui.tk;
-        let height: f32 = window.viewport_size().height.into();
+        let height = ui.height;
         let this = cx.entity();
         let url = self.url.clone();
         let body = if self.notes.trim().is_empty() {

@@ -329,10 +329,9 @@ pub fn run() {
         })
         .detach();
         let options = WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some(TITLE.into()),
-                ..Default::default()
-            }),
+            titlebar: Some(ui::titlebar_options(TITLE)),
+            // The sidebar, the message box and a dialog fit at every text size.
+            window_min_size: Some(size(px(800.), px(560.))),
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
                 size(px(1280.), px(800.)),
@@ -404,6 +403,7 @@ mod tests {
             include_str!("ui/dialog.rs"),
             include_str!("ui/form.rs"),
             include_str!("ui/select.rs"),
+            include_str!("ui/title_bar.rs"),
             include_str!("update.rs"),
             include_str!("workspace/composer.rs"),
             include_str!("workspace/feed.rs"),
