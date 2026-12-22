@@ -135,6 +135,8 @@ pub struct Running {
     pub warned: HashSet<&'static str>,
     /// The session's usage when the turn started, to count this turn's own.
     pub usage0: Usage,
+    /// How long the CLI's conversation is, in tokens; 0 when it has not said.
+    pub context: u64,
     /// When the CLI was launched.
     pub at: u64,
     /// The folder it was launched in.
@@ -274,6 +276,7 @@ pub fn new_session(name: &str, role: Role, cfg: &AgentConfig, shared: bool) -> S
         protocol_strikes: 0,
         board_rev: 0,
         usage: Usage::default(),
+        cli_total: None,
         error: None,
         started_at: None,
         turn: None,

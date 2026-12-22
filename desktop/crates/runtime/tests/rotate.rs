@@ -1,5 +1,5 @@
-//! Session rotation: a turn whose input reaches FSTACK_ROTATE_AT makes the session write a handoff note, and its next turn
-//! starts a new CLI conversation that carries the note.
+//! Session rotation: a turn that leaves the CLI conversation at FSTACK_ROTATE_AT tokens or more makes the session write a
+//! handoff note, and its next turn starts a new CLI conversation that carries the note.
 
 mod common;
 
@@ -102,6 +102,31 @@ fn a_long_turn_is_followed_by_a_handoff_note_and_the_next_turn_starts_a_new_conv
         after(&claude[2].args, "--session-id")
     );
     assert!(claude[3].prompt.contains("[from user]\nthird") && !claude[3].prompt.contains(CARRIED));
+    lab.stop();
+}
+
+#[test]
+fn a_turn_of_many_small_requests_keeps_its_conversation_and_counts_its_own_tokens() {
+    rotate_at_50();
+    let mut lab = Lab::new(json!([
+        // Ten requests of 20 tokens: the turn used 200, and the conversation is 20 long.
+        { "match": ["go"], "reply": "Done.", "usage": [200, 100, 5], "tools": 9 },
+    ]));
+    lab.start();
+    for agent in ["claude", "codex", "agy"] {
+        let ws = lab.create(json!({ "orchestrator": { "agent": agent, "model": "", "effort": "" }, "roster": [] }));
+        for _ in 0..3 {
+            lab.rt().send(&ws.id, "orchestrator", "go", None, false).unwrap();
+            lab.settle(&ws.id);
+        }
+        let s = lab.state(&ws.id);
+        assert_eq!(lab.calls_of(agent).len(), 3, "{}", show(&s));
+        assert!(notes(&s, "note.rotated").is_empty(), "{}", show(&s));
+        // codex and agy report what the whole conversation used: each turn counts only what it added.
+        let turns: Vec<(u64, u64, u64)> = s.turns.iter().map(|t| (t.input, t.cached, t.output)).collect();
+        assert_eq!(turns, [(200, 100, 5); 3], "{agent}");
+        assert_eq!(s.sessions[0].usage.input, 600, "{agent}");
+    }
     lab.stop();
 }
 

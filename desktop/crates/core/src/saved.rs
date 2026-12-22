@@ -83,6 +83,9 @@ pub struct SessionRecord {
     pub board_rev: u64,
     #[serde(default)]
     pub usage: Usage,
+    /// What a CLI conversation, by its id, had used in all when its last turn ended: codex and agy report that sum.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli_total: Option<(String, Usage)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

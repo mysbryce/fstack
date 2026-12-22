@@ -327,6 +327,7 @@ fn begin(
             health: None,
             warned: Default::default(),
             usage0,
+            context: 0,
             at,
             cwd: config.cwd.clone(),
             resolved: None,
@@ -341,6 +342,13 @@ fn begin(
         },
     );
     rt.last_ran.insert(name.to_string(), (at, config.cwd));
+    let mut parser = Parser::new(agent);
+    if let Some(s) = rt.session(name)
+        && let Some((id, total)) = &s.cli_total
+        && s.cli_session_id.as_ref() == Some(id)
+    {
+        parser.total = total.clone();
+    }
     Some(Launch {
         name: name.into(),
         batch,
@@ -348,7 +356,7 @@ fn begin(
         bin: cmd.bin,
         stdin: cmd.stdin,
         launch,
-        parser: Parser::new(agent),
+        parser,
         seen,
     })
 }
@@ -388,6 +396,7 @@ async fn drive(ws: Arc<Ws>, l: Launch) {
     let Some(p) = rt.procs.get_mut(&name).filter(|p| p.launch == launch) else {
         return;
     };
+    p.context = parser.context;
     let (stopped, draft) = (p.stopped, p.draft.trim().to_string());
     let output = p.output.trim().to_string();
     for timer in [p.draft_timer.take(), p.thinking_timer.take()].into_iter().flatten() {
@@ -406,6 +415,12 @@ async fn drive(ws: Arc<Ws>, l: Launch) {
         None => (draft, None),
     };
     let error = error.or(result_error);
+    if let Some(s) = rt.session_mut(&name)
+        && let Some(id) = &s.cli_session_id
+        && parser.total.input > 0
+    {
+        s.cli_total = Some((id.clone(), parser.total));
+    }
     // The CLI may not have kept a turn that failed or was stopped, so resend the shared context next time.
     if (error.is_some() || stopped)
         && let Some(s) = rt.session_mut(&name)
@@ -613,8 +628,9 @@ fn finish_turn(rt: &mut Rt, name: &str, batch: Vec<Msg>, text: &str, error: Opti
     let proc = rt.procs.get(name);
     // Taken before the turn's state is cleared. A turn whose process never started used nothing.
     let u0 = proc.map_or_else(|| s.usage.clone(), |p| p.usage0.clone());
-    let (agent, quiet, gave_handoff) = (
+    let (agent, context, quiet, gave_handoff) = (
         proc.map_or(s.agent, |p| p.agent),
+        proc.map_or(0, |p| p.context),
         proc.is_some_and(|p| p.quiet),
         proc.is_some_and(|p| p.gave_handoff),
     );
@@ -901,7 +917,7 @@ fn finish_turn(rt: &mut Rt, name: &str, batch: Vec<Msg>, text: &str, error: Opti
         .session(name)
         .is_some_and(|s| s.inbox.iter().any(|m| m.handoff == Some(true)));
     let open = rt.session(name).is_some_and(|s| s.cli_session_id.is_some());
-    if error.is_none() && !stopped && !handoff && !moved && open && stat.input as f64 >= rotate_at() && !has_handoff {
+    if error.is_none() && !stopped && !handoff && !moved && open && context as f64 >= rotate_at() && !has_handoff {
         enqueue(
             rt,
             name,

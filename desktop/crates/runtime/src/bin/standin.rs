@@ -11,7 +11,8 @@
 //! stderr, exit code 1), `stderr`, `exit`, `delay_ms` (before the answer), `stdout` (plain text printed first), `child`
 //! (starts a process of its own that waits forever, and writes its id to `child.pid`) and `hang` (print, then wait to be
 //! killed). `chunks` (strings) with `chunk_ms` make a claude or agy answer stream: one delta for each chunk, that many ms
-//! apart, and the reply is their sum unless `reply` is given. A prompt no rule fits is answered "ok". Each launch is also
+//! apart, and the reply is their sum unless `reply` is given. `tools` is how many tool calls the turn makes: each is one
+//! more request, and `usage` is what all of them used. A prompt no rule fits is answered "ok". Each launch is also
 //! written, as one JSON line (`as`, `args`, `prompt`), to `standin-calls.jsonl` beside the script.
 
 use serde_json::{Value, json};
@@ -39,6 +40,19 @@ fn used(dir: &std::path::Path, i: usize, count: bool) -> usize {
         let _ = std::fs::write(&file, "x".repeat(n + 1));
     }
     n
+}
+
+/// codex and agy report what their conversation has used in all: this turn's `usage` added to what a file beside the
+/// script holds for it.
+fn total(dir: &std::path::Path, id: &str, usage: [u64; 3]) -> [u64; 3] {
+    let file = dir.join(format!("standin-{id}.total"));
+    let before: [u64; 3] = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    let sum = [0, 1, 2].map(|i| before[i] + usage[i]);
+    let _ = std::fs::write(&file, json!(sum).to_string());
+    sum
 }
 
 fn main() {
@@ -145,6 +159,8 @@ fn main() {
         .as_array()
         .map(|u| [0, 1, 2].map(|i| u.get(i).and_then(Value::as_u64).unwrap_or(0)))
         .unwrap_or([10, 0, 5]);
+    let tools = rule["tools"].as_u64().unwrap_or(0);
+    let each = input / (tools + 1);
     // The first line, as each CLI starts its stream.
     match me.as_str() {
         "claude" => say(
@@ -186,12 +202,25 @@ fn main() {
             stream(
                 &|piece| json!({ "type": "stream_event", "event": { "type": "content_block_delta", "delta": { "type": "text_delta", "text": piece } } }),
             );
-            say(json!({ "type": "assistant", "message": { "content": [{ "type": "text", "text": text }] } }));
+            for i in 0..tools {
+                let call =
+                    json!([{ "type": "tool_use", "name": "Read", "input": { "file_path": format!("{i}.txt") } }]);
+                say(json!({ "type": "assistant", "message": { "content": call, "usage": { "input_tokens": each } } }));
+            }
+            let content = json!([{ "type": "text", "text": text }]);
+            say(json!({ "type": "assistant", "message": { "content": content, "usage": { "input_tokens": each } } }));
             let usage = json!({ "input_tokens": input.saturating_sub(cached), "cache_read_input_tokens": cached, "output_tokens": output });
             say(json!({ "type": "result", "is_error": false, "result": text, "usage": usage }));
         }
         "codex" => {
+            for i in 0..tools {
+                for at in ["started", "completed"] {
+                    let item = json!({ "type": "command_execution", "command": format!("run {i}") });
+                    say(json!({ "type": format!("item.{at}"), "item": item }));
+                }
+            }
             say(json!({ "type": "item.completed", "item": { "type": "agent_message", "text": text } }));
+            let [input, cached, output] = total(&dir, &id, [input, cached, output]);
             say(
                 json!({ "type": "turn.completed", "usage": { "input_tokens": input, "cached_input_tokens": cached, "output_tokens": output } }),
             );
@@ -200,7 +229,11 @@ fn main() {
             stream(
                 &|piece| json!({ "event": "step_update", "step_update": { "step_type": "agent_response", "text_delta": piece } }),
             );
-            let usage = json!({ "input_tokens": input, "cache_read_tokens": cached, "output_tokens": output });
+            say(
+                json!({ "event": "step_update", "step_update": { "step_type": "agent_response", "usage": { "input_tokens": each } } }),
+            );
+            let [input, cached, output] = total(&dir, &id, [input, cached, output]);
+            let usage = json!({ "input_tokens": input - cached, "cache_read_tokens": cached, "output_tokens": output });
             say(json!({ "event": "result", "result": { "status": "SUCCESS", "response": text, "usage": usage } }));
         }
     }

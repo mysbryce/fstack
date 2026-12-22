@@ -233,6 +233,16 @@ fn tokens(v: &Value) -> u64 {
     v.as_u64().unwrap_or(0)
 }
 
+/// claude counts what it wrote to its cache and read from it apart from the rest of the input.
+fn claude_input(u: &Value) -> u64 {
+    tokens(&u["input_tokens"]) + tokens(&u["cache_creation_input_tokens"]) + tokens(&u["cache_read_input_tokens"])
+}
+
+/// agy too: its `input_tokens` leaves out what it read from the cache.
+fn agy_input(u: &Value) -> u64 {
+    tokens(&u["input_tokens"]) + tokens(&u["cache_read_tokens"])
+}
+
 /// Reads the parsed JSON lines of one CLI's output, one at a time. It keeps what it needs between lines.
 pub struct Parser {
     agent: AgentKind,
@@ -242,6 +252,14 @@ pub struct Parser {
     last: String,
     /// agy: the steps whose tool was already shown.
     seen_tools: HashSet<String>,
+    /// codex: the tools it ran this turn.
+    tools: u64,
+    /// How long the conversation is: the input of the turn's last request, 0 when the CLI has not said. A turn's own
+    /// usage adds up every request, and each tool call is one more request with the whole conversation in it.
+    pub context: u64,
+    /// codex and agy: what the conversation has used in all, which is what they report. The caller sets it to what it
+    /// was when the last turn ended.
+    pub total: Usage,
 }
 
 impl Parser {
@@ -251,6 +269,9 @@ impl Parser {
             streamed: false,
             last: String::new(),
             seen_tools: HashSet::new(),
+            tools: 0,
+            context: 0,
+            total: Usage::default(),
         }
     }
 
@@ -262,7 +283,29 @@ impl Parser {
             AgentKind::Agy => self.agy(e, &mut out),
             AgentKind::Api => api(e, &mut out),
         }
+        for e in &out {
+            // The api agent says what each request used, as it goes.
+            if let TurnEvent::Usage(u) = e
+                && (self.context == 0 || self.agent == AgentKind::Api)
+            {
+                self.context = u.input;
+            }
+        }
         out
+    }
+
+    /// This turn's part of what the whole conversation has used.
+    fn own(&mut self, total: Usage) -> Usage {
+        let before = std::mem::replace(&mut self.total, total.clone());
+        // Less than before is a count that started over.
+        if total.input < before.input {
+            return total;
+        }
+        Usage {
+            input: total.input - before.input,
+            cached: total.cached.saturating_sub(before.cached),
+            output: total.output.saturating_sub(before.output),
+        }
     }
 
     fn claude(&mut self, e: &Value, out: &mut Vec<TurnEvent>) {
@@ -323,14 +366,18 @@ impl Parser {
                 }
                 if !nested {
                     self.streamed = false;
+                    // A message the CLI wrote itself, such as an error, used nothing.
+                    self.context = match claude_input(&e["message"]["usage"]) {
+                        0 => self.context,
+                        input => input,
+                    };
                 }
             }
             Some("result") => {
                 let u = &e["usage"];
-                let cached = tokens(&u["cache_read_input_tokens"]);
                 out.push(TurnEvent::Usage(Usage {
-                    input: tokens(&u["input_tokens"]) + tokens(&u["cache_creation_input_tokens"]) + cached,
-                    cached,
+                    input: claude_input(u),
+                    cached: tokens(&u["cache_read_input_tokens"]),
                     output: tokens(&u["output_tokens"]),
                 }));
                 let error = truthy(e.get("is_error")).then(|| {
@@ -359,49 +406,60 @@ impl Parser {
             Some("item.started") if item["type"] == "command_execution" => {
                 out.push(TurnEvent::Activity(format!("$ {}", show(item.get("command")))));
             }
-            Some("item.completed") => match item["type"].as_str() {
-                Some("agent_message") => {
-                    self.last = item["text"].as_str().unwrap_or("").into();
-                    out.push(TurnEvent::Append(format!("{}\n\n", self.last)));
+            Some("item.completed") => {
+                if let Some("command_execution" | "file_change" | "mcp_tool_call" | "web_search") =
+                    item["type"].as_str()
+                {
+                    self.tools += 1;
                 }
-                Some("file_change") => {
-                    let paths: Vec<String> = item["changes"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .map(|c| c.get("path").map_or_else(String::new, joined))
-                        .collect();
-                    out.push(TurnEvent::Activity(format!("edit {}", paths.join(", "))));
+                match item["type"].as_str() {
+                    Some("agent_message") => {
+                        self.last = item["text"].as_str().unwrap_or("").into();
+                        out.push(TurnEvent::Append(format!("{}\n\n", self.last)));
+                    }
+                    Some("file_change") => {
+                        let paths: Vec<String> = item["changes"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|c| c.get("path").map_or_else(String::new, joined))
+                            .collect();
+                        out.push(TurnEvent::Activity(format!("edit {}", paths.join(", "))));
+                    }
+                    Some("reasoning") if text(&item["text"]).is_some() => {
+                        out.push(TurnEvent::Thinking(format!(
+                            "{}\n\n",
+                            item["text"].as_str().unwrap_or("")
+                        )));
+                    }
+                    Some("mcp_tool_call") => {
+                        out.push(TurnEvent::Activity(format!(
+                            "{}.{}",
+                            show(item.get("server")),
+                            show(item.get("tool"))
+                        )));
+                    }
+                    Some("web_search") => {
+                        out.push(TurnEvent::Activity(format!(
+                            "web_search {}",
+                            item.get("query").map_or_else(String::new, joined)
+                        )));
+                    }
+                    Some("error") => out.push(TurnEvent::Activity(format!("error {}", show(item.get("message"))))),
+                    _ => {}
                 }
-                Some("reasoning") if text(&item["text"]).is_some() => {
-                    out.push(TurnEvent::Thinking(format!(
-                        "{}\n\n",
-                        item["text"].as_str().unwrap_or("")
-                    )));
-                }
-                Some("mcp_tool_call") => {
-                    out.push(TurnEvent::Activity(format!(
-                        "{}.{}",
-                        show(item.get("server")),
-                        show(item.get("tool"))
-                    )));
-                }
-                Some("web_search") => {
-                    out.push(TurnEvent::Activity(format!(
-                        "web_search {}",
-                        item.get("query").map_or_else(String::new, joined)
-                    )));
-                }
-                Some("error") => out.push(TurnEvent::Activity(format!("error {}", show(item.get("message"))))),
-                _ => {}
-            },
+            }
             Some("turn.completed") => {
                 let u = &e["usage"];
-                out.push(TurnEvent::Usage(Usage {
+                let own = self.own(Usage {
                     input: tokens(&u["input_tokens"]),
                     cached: tokens(&u["cached_input_tokens"]),
                     output: tokens(&u["output_tokens"]),
-                }));
+                });
+                // shortcut: codex gives no usage per request, so this is the turn's mean one; read the last one's own
+                // when `codex exec` prints it.
+                self.context = own.input / (self.tools + 1);
+                out.push(TurnEvent::Usage(own));
                 out.push(TurnEvent::Done {
                     text: self.last.clone(),
                     error: None,
@@ -428,6 +486,9 @@ impl Parser {
             }
             Some("step_update") => {
                 let s = &e["step_update"];
+                if s["usage"].is_object() {
+                    self.context = agy_input(&s["usage"]);
+                }
                 if s["step_type"] == "agent_response"
                     && let Some(t) = text(&s["text_delta"])
                 {
@@ -440,18 +501,30 @@ impl Parser {
             Some("result") => {
                 let r = &e["result"];
                 let u = &r["usage"];
-                out.push(TurnEvent::Usage(Usage {
-                    input: tokens(&u["input_tokens"]),
+                let own = self.own(Usage {
+                    input: agy_input(u),
                     cached: tokens(&u["cache_read_tokens"]),
                     output: tokens(&u["output_tokens"]),
-                }));
+                });
+                out.push(TurnEvent::Usage(own));
                 let error = if r["status"] == "SUCCESS" {
                     None
                 } else {
                     text(&r["error"]).or(r["status"].as_str())
                 };
+                let mut reply = r["response"].as_str().unwrap_or("").to_string();
+                // agy ends its turn at the first action it may not take, and says so on stderr alone.
+                let denied = r["denied_actions"].as_array().into_iter().flatten();
+                let denied: Vec<&str> = denied.filter_map(|a| text(&a["action"])).collect();
+                if reply.is_empty() && error.is_none() && !denied.is_empty() {
+                    reply = format!(
+                        "agy stopped here, its work may not be done: this workspace's permission does not allow what it tried ({}). \
+                         Allow the command in the workspace's settings, or give the work again without it.",
+                        denied.join(", ")
+                    );
+                }
                 out.push(TurnEvent::Done {
-                    text: r["response"].as_str().unwrap_or("").into(),
+                    text: reply,
                     error: error.map(String::from),
                 });
             }
@@ -725,6 +798,104 @@ mod tests {
         );
         assert_eq!(out.text, "391");
         assert_eq!(out.usage, [usage(10894, 0, 161)]);
+    }
+
+    #[test]
+    fn codex_and_agy_report_the_whole_conversation_and_a_turn_counts_its_own_part() {
+        // Two turns of one conversation, as codex-cli 0.177 and agy 1.6 reported them.
+        let codex = |input: u64, cached: u64, output: u64| {
+            json!({ "type": "turn.completed",
+                "usage": { "input_tokens": input, "cached_input_tokens": cached, "output_tokens": output } })
+        };
+        let agy = |input: u64, cached: u64, output: u64| {
+            json!({ "event": "result", "result": { "status": "SUCCESS", "response": "ok",
+                "usage": { "input_tokens": input, "cache_read_tokens": cached, "output_tokens": output } } })
+        };
+        for (agent, first, second, turns) in [
+            (
+                AgentKind::Codex,
+                codex(34956, 17319, 211),
+                codex(52611, 34950, 228),
+                [usage(34956, 17319, 211), usage(17655, 17631, 17)],
+            ),
+            (
+                AgentKind::Agy,
+                agy(14897, 10111, 368),
+                agy(17335, 20726, 405),
+                [usage(25008, 10111, 368), usage(13053, 10615, 37)],
+            ),
+        ] {
+            let mut parser = Parser::new(agent);
+            let one = parser.parse(&first);
+            assert!(one.contains(&TurnEvent::Usage(turns[0].clone())), "{one:?}");
+            let mut next = Parser::new(agent);
+            next.total = parser.total;
+            let two = next.parse(&second);
+            assert!(two.contains(&TurnEvent::Usage(turns[1].clone())), "{two:?}");
+            // A conversation whose count is not known, or started over, counts whole.
+            next.total = usage(99999, 0, 0);
+            let lost = next.parse(&first);
+            assert!(lost.contains(&TurnEvent::Usage(turns[0].clone())), "{lost:?}");
+        }
+    }
+
+    #[test]
+    fn a_conversation_is_as_long_as_its_last_request_not_as_the_turns_sum() {
+        let size = |agent: AgentKind, events: &[Value]| {
+            let mut parser = Parser::new(agent);
+            for e in events {
+                parser.parse(e);
+            }
+            parser.context
+        };
+        let claude = |input: u64, cached: u64| {
+            json!({ "type": "assistant", "message": { "content": [],
+                "usage": { "input_tokens": 2, "cache_creation_input_tokens": input, "cache_read_input_tokens": cached } } })
+        };
+        let result = json!({ "type": "result", "result": "ok",
+            "usage": { "input_tokens": 6, "cache_creation_input_tokens": 26386, "cache_read_input_tokens": 112841 } });
+        let mut subagent = claude(900_000, 0);
+        subagent["parent_tool_use_id"] = json!("t");
+        let turn = [
+            claude(26009, 20184),
+            claude(271, 46193),
+            subagent,
+            claude(106, 46464),
+            result.clone(),
+        ];
+        assert_eq!(size(AgentKind::Claude, &turn), 46572);
+        // One that never said is as long as the turn's sum.
+        assert_eq!(size(AgentKind::Claude, &[result]), 139233);
+
+        let tool = json!({ "type": "item.completed", "item": { "type": "command_execution" } });
+        let done = json!({ "type": "turn.completed", "usage": { "input_tokens": 72000 } });
+        assert_eq!(size(AgentKind::Codex, &[tool.clone(), tool, done]), 24000);
+
+        let step = |input: u64, cached: u64| {
+            json!({ "event": "step_update", "step_update": { "step_type": "agent_response",
+                "usage": { "input_tokens": input, "cache_read_tokens": cached } } })
+        };
+        let done = json!({ "event": "result", "result": { "status": "SUCCESS", "usage": { "input_tokens": 14897 } } });
+        assert_eq!(size(AgentKind::Agy, &[step(12344, 0), step(2553, 10111), done]), 12664);
+
+        let used = |input: u64| json!({ "type": "usage", "input": input, "cached": 0, "output": 1 });
+        assert_eq!(size(AgentKind::Api, &[used(10), used(30)]), 30);
+    }
+
+    #[test]
+    fn an_agy_turn_that_a_denied_action_ended_says_so() {
+        let result = |response: &str| {
+            json!({ "event": "result", "result": { "status": "SUCCESS", "response": response,
+                "denied_actions": [{ "action": "command", "display_name": "Bash" }] } })
+        };
+        let (text, error) = collect(AgentKind::Agy, &[result("")]).done.unwrap();
+        assert!(
+            text.starts_with("agy stopped here") && text.contains("(command)"),
+            "{text}"
+        );
+        assert_eq!(error, None);
+        // One that went on after it has its own words.
+        assert_eq!(collect(AgentKind::Agy, &[result("Done.")]).done.unwrap().0, "Done.");
     }
 
     fn spec(agent: AgentKind, permission: Permission) -> TurnSpec {
