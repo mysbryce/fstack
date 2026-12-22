@@ -1,5 +1,6 @@
 //! `components/rail/file-explorer.tsx`: the workspace folder as a tree, read one folder at a time.
 
+use super::Mend as _;
 use super::{Loaded, Rail, RailEvent, Target};
 use crate::backend;
 use crate::tabs::file_icon::{dir_icon, file_icon};
@@ -122,7 +123,16 @@ impl Rail {
             .px(ui.r(0.25))
             .text(ui, Size::Xs)
             .text_color(tk.muted_foreground)
-            .child(div().flex_1().min_w_0().truncate().child(ui.t("tree.hint")))
+            .mend(ui, ui.lost(&[1.75, 0.5]))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .shift(ui, ui.lost(&[0.25]))
+                    .lifted(ui, Size::Xs, 1.)
+                    .child(ui.t("tree.hint")),
+            )
             .child(
                 Button::new("files-graph", ui)
                     .variant(Variant::Ghost)
@@ -169,6 +179,7 @@ impl Rail {
             .flex_col()
             .gap(ui.r(0.5))
             .px(ui.r(0.75))
+            .shift(ui, ui.lost(&[0.75]))
             .pb(ui.r(1.))
             .child(bar)
             .child(tree);
@@ -196,6 +207,7 @@ impl Rail {
                 .id(SharedString::from(format!("note-{rel}-{id}")))
                 .pl(pad)
                 .py(ui.r(0.25))
+                .mend(ui, ui.lost(&[0.25, 0.25]))
                 .text(ui, Size::Xs)
                 .text_color(tk.muted_foreground)
                 .child(text)
@@ -285,6 +297,7 @@ impl Rail {
             .gap(ui.r(0.375))
             .rounded(ui.radius(0.8))
             .py(ui.r(0.25))
+            .mend(ui, ui.lost(&[0.25, 0.25]))
             .pr(ui.r(0.375))
             .pl(ui.r(depth as f32 * 0.75 + 0.25))
             .cursor_pointer()
@@ -313,23 +326,31 @@ impl Rail {
                     )
                 }),
             )
-            .child(div().flex_none().size(ui.r(0.75)).when(e.dir, |d| {
-                d.child(icon(
-                    if open { "chevron-down" } else { "chevron-right" },
-                    ui.r(0.75),
-                    tk.muted_foreground,
-                ))
-            }))
-            .child(if e.dir {
-                dir_icon(&tk, open, ui.r(1.))
+            .child(
+                div()
+                    .flex_none()
+                    .size(ui.r(0.75))
+                    .shift(ui, ui.lost(&[depth as f32 * 0.75 + 0.25]))
+                    .when(e.dir, |d| {
+                        d.child(icon(
+                            if open { "chevron-down" } else { "chevron-right" },
+                            ui.r(0.75),
+                            tk.muted_foreground,
+                        ))
+                    }),
+            )
+            .child(div().flex_none().shift(ui, ui.lost(&[0.75, 0.375])).child(if e.dir {
+                dir_icon(&tk, open, ui.r(1.)).into_any_element()
             } else {
-                file_icon(&tk, &e.name, ui.r(1.))
-            })
+                file_icon(&tk, &e.name, ui.r(1.)).into_any_element()
+            }))
             .child(
                 div()
                     .min_w_0()
                     .flex_1()
                     .truncate()
+                    .shift(ui, ui.lost(&[0.375]))
+                    .lifted_mono(ui, Size::Xs, 1.)
                     .when(e.link == Some(true), |d| d.italic())
                     .child(e.name.clone()),
             )

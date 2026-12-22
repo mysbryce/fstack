@@ -1,6 +1,7 @@
 //! The Team tab of `session-rail.tsx`: the orchestrator and its workers as cards, and the roster's workers not started yet.
 
 use super::super::live::looping;
+use super::Mend as _;
 use super::board::{task_icon, tone};
 use super::eid;
 use super::{Rail, format};
@@ -22,6 +23,7 @@ fn chips(ui: &Ui, items: &[String]) -> Div {
         .flex()
         .flex_wrap()
         .gap(ui.r(0.25))
+        .mend(ui, ui.lost(&[0.125, 0.125]) + ui.lost_line(1.1))
         .children(items.iter().filter(|x| !x.is_empty()).enumerate().map(|(i, x)| {
             div()
                 .id(("chip", i))
@@ -31,7 +33,8 @@ fn chips(ui: &Ui, items: &[String]) -> Div {
                 .py(ui.r(0.125))
                 .mono(ui, Size::Rem(0.6875))
                 .text_color(tk.muted_foreground)
-                .child(x.clone())
+                .line_height(ui.line(1.1))
+                .child(div().lifted_mono(ui, Size::Rem(0.6875), 1.1).child(x.clone()))
         }))
 }
 
@@ -59,11 +62,12 @@ fn group(ui: &Ui, title: SharedString, count: usize, cards: Vec<AnyElement>) -> 
                 .px(ui.r(0.5))
                 .pt(ui.r(0.5))
                 .pb(ui.r(0.375))
+                .mend(ui, ui.lost(&[0.5, 0.375]))
                 .text(ui, Size::Xs)
                 .medium()
                 .text_color(tk.muted_foreground)
-                .child(title)
-                .child(div().font_features(crate::fonts::tabular()).child(count.to_string())),
+                .child(super::xs(ui, title))
+                .child(super::xs(ui, count.to_string()).font_features(crate::fonts::tabular())),
         )
         .child(div().flex().flex_col().gap(ui.r(0.5)).children(cards))
 }
@@ -78,6 +82,7 @@ impl Rail {
         health: &IndexMap<String, Health>,
         roster: &[RosterEntry],
         focus: Option<&str>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let tk = ui.tk;
@@ -91,6 +96,8 @@ impl Rail {
             .iter()
             .filter(|r| !sessions.iter().any(|s| s.name == r.name))
             .collect();
+        // Under a card: its lower padding and the gap to the next, less the gap its last row counted.
+        let end = ui.lost(&[0.75, 0.5]) - ui.lost(&[0.625]);
         let (lead_count, worker_count) = (lead.len(), workers.len() + waiting.len());
         let worker_cards: Vec<AnyElement> = workers
             .iter()
@@ -106,10 +113,14 @@ impl Rail {
                     .border_dashed()
                     .border_color(tk.border)
                     .p(ui.r(0.75))
+                    .mend(ui, end)
                     .text_color(tk.muted_foreground)
                     .child(
                         div()
                             .flex()
+                            .mend(ui, head_lost(ui) + ui.lost(&[0.625]))
+                            .drop(ui, ui.lost(&[0.75]))
+                            .shift(ui, ui.lost(&[0.75]))
                             .items_center()
                             .gap(ui.r(0.625))
                             .child(avatar(ui, r.agent, false).opacity(0.6))
@@ -135,11 +146,21 @@ impl Rail {
                     .into_any_element()
             }))
             .collect();
+        // The page's `leading-relaxed`.
+        let line = 0.75 * 1.625;
+        let hint = div()
+            .text(ui, Size::Xs)
+            .line_height(ui.line(line))
+            .text_color(tk.muted_foreground)
+            .lifted(ui, Size::Xs, line)
+            .child(ui.t("rail.hint"));
+        let hint = super::wrapped(ui, "rail-hint", line, hint, window, cx);
         let list = div()
             .flex()
             .flex_col()
             .gap(ui.r(0.5))
             .px(ui.r(0.75))
+            .shift(ui, ui.lost(&[0.75]))
             .pb(ui.r(0.75))
             .child(group(ui, ui.t("rail.groupLead"), lead_count, lead))
             .when(worker_count > 0, |d| {
@@ -153,12 +174,10 @@ impl Rail {
             .child(
                 div()
                     .px(ui.r(1.25))
+                    .shift(ui, ui.lost(&[1.25]))
                     .pb(ui.r(0.25))
-                    .text(ui, Size::Xs)
-                    // The page's `leading-relaxed` is 19.5px, which GPUI keeps whole: 20 puts the cards that follow in its pixel rows.
-                    .line_height(px(20.))
-                    .text_color(tk.muted_foreground)
-                    .child(ui.t("rail.hint")),
+                    .mend(ui, ui.lost(&[0.25]))
+                    .child(hint),
             )
             .child(
                 div()
@@ -207,6 +226,7 @@ impl Rail {
         };
         let name = s.name.clone();
         let lead = s.role == Role::Orchestrator;
+        let gap = ui.lost(&[0.625]);
         let card = div()
             .id(eid("rail-session", s.name.clone()))
             .flex()
@@ -237,6 +257,9 @@ impl Rail {
                     .flex()
                     .items_center()
                     .gap(ui.r(0.625))
+                    .mend(ui, head_lost(ui) + gap)
+                    .drop(ui, ui.lost(&[0.75]))
+                    .shift(ui, ui.lost(&[0.75]))
                     .pr(ui.r(2.))
                     .child(avatar(ui, s.agent, lead))
                     .child(div().min_w_0().child(name_line(ui, &s.name)).child(sub_line(
@@ -264,6 +287,8 @@ impl Rail {
                     .flex()
                     .items_center()
                     .gap(ui.r(0.5))
+                    .mend(ui, gap)
+                    .shift(ui, ui.lost(&[0.75]))
                     .text(ui, Size::Xs)
                     .child(div().flex_none().size(ui.r(0.5)).rounded_full().bg(if running {
                         tk.foreground
@@ -272,14 +297,15 @@ impl Rail {
                     } else {
                         tk.muted_foreground.opacity(0.4)
                     }))
-                    .child(status)
-                    .children(alarm.map(|key| div().semibold().text_color(tk.warn).child(format!(", {}", ui.t(key)))))
+                    .child(super::xs(ui, status))
+                    .children(alarm.map(|key| super::xs(ui, format!(", {}", ui.t(key))).semibold().text_color(tk.warn)))
                     .when(used > 0, |d| {
                         d.child(
                             div()
                                 .id(eid("rail-usage", s.name.clone()))
                                 .tip(format!("{} / {}", s.usage.input, s.usage.output))
                                 .ml_auto()
+                                .lifted(ui, Size::Xs, 1.)
                                 .text_color(tk.muted_foreground)
                                 .font_features(crate::fonts::tabular())
                                 .child(ui.tp(
@@ -299,6 +325,8 @@ impl Rail {
                     .flex_wrap()
                     .items_center()
                     .gap(ui.r(0.375))
+                    .mend(ui, gap)
+                    .shift(ui, ui.lost(&[0.75]))
                     .tip(if s.turn.is_some() {
                         ui.t("rail.thisTurnTitle")
                     } else {
@@ -330,11 +358,13 @@ impl Rail {
                     .flex()
                     .items_center()
                     .gap(ui.r(0.375))
+                    .mend(ui, gap)
+                    .shift(ui, ui.lost(&[0.75]))
                     .tip(ui.tp("rail.current", &[("title", Param::from(t.title.as_str()))]))
                     .text(ui, Size::Xs)
                     .text_color(tk.muted_foreground)
                     .child(icon(task_icon(t.status), ui.r(0.875), tone(&tk, t.status)))
-                    .child(div().min_w_0().truncate().child(t.title.clone()))
+                    .child(super::xs(ui, t.title.clone()).min_w_0().truncate())
             }))
             .when(!s.shared && !lead, |d| {
                 d.child(
@@ -342,10 +372,12 @@ impl Rail {
                         .flex()
                         .items_center()
                         .gap(ui.r(0.375))
+                        .mend(ui, gap)
+                        .shift(ui, ui.lost(&[0.75]))
                         .text(ui, Size::Xs)
                         .text_color(tk.muted_foreground)
                         .child(icon("eye-off", ui.r(0.875), tk.muted_foreground))
-                        .child(ui.t("rail.noShared")),
+                        .child(super::xs(ui, ui.t("rail.noShared"))),
                 )
             })
             .children(retry_at.map(|at| {
@@ -353,10 +385,15 @@ impl Rail {
                     .flex()
                     .items_center()
                     .gap(ui.r(0.375))
+                    .mend(ui, gap)
+                    .shift(ui, ui.lost(&[0.75]))
                     .text(ui, Size::Xs)
                     .text_color(tk.warn)
                     .child(icon("rotate-cw", ui.r(0.875), tk.warn))
-                    .child(ui.tp("rail.retryAt", &[("time", Param::from(format::time(ui.locale, at)))]))
+                    .child(super::xs(
+                        ui,
+                        ui.tp("rail.retryAt", &[("time", Param::from(format::time(ui.locale, at)))]),
+                    ))
             }))
             .children(
                 s.error
@@ -371,6 +408,7 @@ impl Rail {
                             .bg(tk.bad.opacity(0.1))
                             .px(ui.r(0.5))
                             .py(ui.r(0.375))
+                            .mend(ui, ui.lost(&[0.375, 0.375]) + gap)
                             .text(ui, Size::Xs)
                             .text_color(tk.bad)
                             .child(error.clone())
@@ -405,30 +443,38 @@ impl Rail {
         });
         let primary = (lead && !running && (s.fallback > 0 || retry_at.is_some())).then(|| {
             let fallback = s.fallback > 0;
-            // The button is inline-flex on a line, whose strut is taller than the button: 2.59px in the page, and 2 here,
-            // where the hint above is 19px and not 19.5, so the column already starts half a pixel high.
-            div().flex().mt(ui.r(0.25)).pb(ui.strut(2.)).child(
-                Button::new("rail-primary", ui)
-                    .variant(Variant::Ghost)
-                    .size(BtnSize::Xs)
-                    .pill()
-                    .on_click(cx.listener(|rail, _, _, cx| {
-                        rail.page_do(cx, |page| page.use_primary());
-                    }))
-                    .child(icon(
-                        if fallback { "undo-2" } else { "rotate-cw" },
-                        ui.r(0.75),
-                        tk.muted_foreground,
-                    ))
-                    .child(div().text_color(tk.muted_foreground).child(ui.t(if fallback {
-                        "rail.usePrimary"
-                    } else {
-                        "rail.retryNow"
-                    }))),
-            )
+            // The button is inline-flex on a line of the page's 1.6, whose strut goes lower than the button: the button sits on
+            // the baseline by its icon, which ends 0.375rem above its edge.
+            let strut = 1.6 * ui.rem - ui.baseline(Size::Base, 1.6, false) - 0.375 * ui.rem;
+            let strut = (strut / ui.rem).max(0.);
+            div()
+                .flex()
+                .mt(ui.r(0.25))
+                .pb(ui.r(strut))
+                .mend(ui, ui.lost(&[0.25, 1.5, strut]))
+                .child(
+                    Button::new("rail-primary", ui)
+                        .variant(Variant::Ghost)
+                        .size(BtnSize::Xs)
+                        .pill()
+                        .on_click(cx.listener(|rail, _, _, cx| {
+                            rail.page_do(cx, |page| page.use_primary());
+                        }))
+                        .child(icon(
+                            if fallback { "undo-2" } else { "rotate-cw" },
+                            ui.r(0.75),
+                            tk.muted_foreground,
+                        ))
+                        .child(div().text_color(tk.muted_foreground).child(ui.t(if fallback {
+                            "rail.usePrimary"
+                        } else {
+                            "rail.retryNow"
+                        }))),
+                )
         });
         div()
             .relative()
+            .mend(ui, ui.lost(&[0.75, 0.5]) - gap)
             .child(card)
             .children(stop.map(|b| div().absolute().top(ui.r(0.75)).right(ui.r(0.75)).child(b)))
             .children(remove.map(|b| div().absolute().top(ui.r(0.75)).right(ui.r(0.75)).child(b)))
@@ -451,15 +497,20 @@ impl Rail {
     }
 }
 
+/// What `name_line` and `sub_line` lose of the page's 1.171875 and 1.6 rem.
+fn head_lost(ui: &Ui) -> f32 {
+    0.046875 * ui.rem + ui.lost(&[1.125]) + ui.lost_line(1.6)
+}
+
 /// The session's name: `block truncate text-[0.9375rem] leading-tight font-semibold`. Its line is 18.75px in the page and
-/// the line under it 25.6px, and GPUI snaps lengths to whole pixels before it lays out (19 and 26, 45 together, where the
-/// page has 44.34), so the name's box is 18 and the pair 44: every row below then keeps within a pixel of the page's.
+/// the line under it 25.6px, which GPUI rounds to 19 and 26, 45 together where the page has 44.34, so the name's box is 18.
 fn name_line(ui: &Ui, name: &str) -> Div {
     div().h(ui.r(1.125)).child(
         div()
             .truncate()
             .text(ui, Size::Rem(0.9375))
-            .line_height(relative(1.25))
+            .line_height(ui.line(0.9375 * 1.25))
+            .lifted(ui, Size::Rem(0.9375), 0.9375 * 1.25)
             .semibold()
             .child(crate::thai::breakable(name).into_owned()),
     )
@@ -470,7 +521,12 @@ fn name_line(ui: &Ui, name: &str) -> Div {
 fn sub_line(ui: &Ui, text: String) -> Div {
     div()
         .text(ui, Size::Xs)
-        .line_height(ui.r(1.6))
+        .line_height(ui.line(1.6))
+        .relative()
+        // The span sits on the baseline of its block's own 1rem text.
+        .top(
+            ui.lift(Size::Xs, 1.6, false) + px(ui.baseline(Size::Base, 1.6, false) - ui.baseline(Size::Xs, 1.6, false)),
+        )
         .text_color(ui.tk.muted_foreground)
         .child(text)
 }

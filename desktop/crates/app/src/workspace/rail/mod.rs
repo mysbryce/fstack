@@ -13,7 +13,7 @@ mod team;
 #[cfg(test)]
 mod tests;
 
-use super::{WorkspaceEvent, WorkspacePage, format};
+use super::{WorkspaceEvent, WorkspacePage, format, rail_rem};
 use crate::backend::{self, Answer, Env, Failure};
 use crate::tabs::path_menu::{Insert, path_menu, prompt_path};
 use crate::ui::ContextMenu;
@@ -538,6 +538,55 @@ fn translate_with(cx: &App, key: &str, params: &[(&str, fstack_core::Param)]) ->
     fstack_core::translate(crate::prefs::get(cx).locale, key, Some(&params))
 }
 
+/// Gives a box back, as a margin under it, the px that GPUI's rounding took from its heights (`Ui::lost`): a percentage is
+/// the one length GPUI does not round. So the boxes below keep to the page's rows.
+trait Mend: Styled {
+    /// `lost` is px, negative when the box came out too tall.
+    fn mend(self, ui: &Ui, lost: f32) -> Self {
+        // A percentage is of the parent's width: the rail less its padding, its border and the scroll bar. A list a little
+        // narrower is off by that share of a pixel.
+        self.mb(relative(lost / ((rail_rem(ui) - 1.5) * ui.rem - 11.)))
+    }
+
+    /// The same for what is above the box, inside its parent: the parent's upper padding.
+    fn drop(self, ui: &Ui, lost: f32) -> Self {
+        self.mt(relative(lost / ((rail_rem(ui) - 1.5) * ui.rem - 11.)))
+    }
+
+    /// And for what is left of it: a padding, or the box and the gap before it in a row.
+    fn shift(self, ui: &Ui, lost: f32) -> Self {
+        self.ml(relative(lost / ((rail_rem(ui) - 1.5) * ui.rem - 11.)))
+    }
+}
+
+impl<T: Styled> Mend for T {}
+
+/// Words in a line of `text-xs`, on the page's baseline.
+fn xs(ui: &Ui, text: impl IntoElement) -> Div {
+    div().lifted(ui, Size::Xs, 1.).child(text)
+}
+
+/// Words that may wrap, over lines of `line` rem. How many lines shows once they are drawn, so the mend is a frame late.
+fn wrapped(ui: &Ui, id: impl std::fmt::Display, line: f32, words: Div, window: &mut Window, cx: &mut App) -> Div {
+    let lines = window.use_keyed_state(SharedString::from(format!("{id}-lines")), cx, |_, _| 0f32);
+    let (each, lost) = (f32::from(ui.line(line)), ui.lost_line(line));
+    let words = div()
+        .mend(ui, *lines.read(cx) * lost)
+        .on_children_prepainted(move |bounds, _, cx| {
+            let Some(words) = bounds.first() else { return };
+            let now = (f32::from(words.size.height) / each).round();
+            lines.update(cx, |l, cx| {
+                if *l != now {
+                    *l = now;
+                    cx.notify();
+                }
+            });
+        })
+        .child(words);
+    // A flex box keeps the margin inside: in a plain one it would merge with the parent's own.
+    div().flex().flex_col().child(words)
+}
+
 impl Render for Rail {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ui = Ui::new(window, cx);
@@ -601,6 +650,8 @@ impl Render for Rail {
             .flex()
             .flex_none()
             .h(ui.r(4.))
+            // The browser rounds a half pixel down the page and GPUI up it: a hair lower, every half goes the page's way.
+            .drop(&ui, 0.002)
             .items_center()
             .gap(ui.r(0.25))
             .px(ui.r(0.75))
@@ -608,6 +659,7 @@ impl Render for Rail {
                 div()
                     .flex()
                     .gap(ui.r(0.25))
+                    .shift(&ui, ui.lost(&[0.75]))
                     .children(tabs.into_iter().map(|(tab, key, extra)| {
                         let selected = self.tab == tab;
                         let (ringed, lifted) = (soft.clone(), soft.clone());
@@ -628,7 +680,7 @@ impl Render for Rail {
                             .gap(ui.r(0.375))
                             .rounded_full()
                             .px(ui.r(0.75))
-                            .py(ui.r(0.375))
+                            .h(ui.r(2.))
                             .text(&ui, Size::Sm)
                             .cursor_pointer()
                             .when(!selected, |d| {
@@ -642,11 +694,17 @@ impl Render for Rail {
                                     .shadow(vec![lifted])
                             })
                             .on_click(cx.listener(move |rail, _, window, cx| rail.set_tab(tab, window, cx)))
-                            .child(ui.t(key))
+                            .child(
+                                div()
+                                    .shift(&ui, ui.lost(&[0.75]))
+                                    .lifted(&ui, Size::Sm, 1.25)
+                                    .child(ui.t(key)),
+                            )
                             .when(!extra.is_empty(), |d| {
                                 d.child(
                                     div()
                                         .text(&ui, Size::Xs)
+                                        .lifted(&ui, Size::Xs, 1.)
                                         .font_weight(FontWeight(400.))
                                         .text_color(tk.muted_foreground)
                                         .font_features(crate::fonts::tabular())
@@ -669,7 +727,7 @@ impl Render for Rail {
             });
         let body = match self.tab {
             Tab::Team => self
-                .team(&ui, &sessions, &board, &health, &roster, focus.as_deref(), cx)
+                .team(&ui, &sessions, &board, &health, &roster, focus.as_deref(), window, cx)
                 .into_any_element(),
             Tab::Tasks => self.tasks(&ui, &board, &sessions, window, cx).into_any_element(),
             Tab::Files => self.tree(&ui, window, cx).into_any_element(),

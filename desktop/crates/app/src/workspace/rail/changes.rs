@@ -1,5 +1,6 @@
 //! `components/rail/changes-panel.tsx`: the files `git status` lists, grouped by who changed them, each with its diff.
 
+use super::Mend as _;
 use super::eid;
 use super::files::{letter, tone};
 use super::{Loaded, Rail, Target};
@@ -46,12 +47,6 @@ pub fn diff_lines(text: &str) -> Vec<&str> {
         })
         .map(|(_, l)| l)
         .collect()
-}
-
-/// 11px text under a fractional line height. The browser rounds the space above such a line down and GPUI does not, so the
-/// words go a pixel up.
-pub(super) fn raised(text: impl Into<SharedString>) -> Div {
-    div().relative().top(px(-1.)).child(text.into())
 }
 
 impl Rail {
@@ -119,7 +114,14 @@ impl Rail {
         let mut rows: Vec<AnyElement> = Vec::new();
         // `leading-relaxed` at 11px is 17.875px a line, which GPUI rounds: each line's box takes whole pixels that keep the total.
         let mut spread = Spread::default();
-        let mut line = |text: SharedString| raised(text).h(px(spread.next(ui.rem * 0.6875 * 1.625)));
+        let height = 0.6875 * 1.625;
+        // `lost` is what the padding above the line lost.
+        let mut line = |text: SharedString, lost: f32| {
+            div()
+                .h(px(spread.next(height * ui.rem + lost)))
+                .lifted_mono(ui, Size::Rem(0.6875), height)
+                .child(text)
+        };
         for (n, part) in data.parts.iter().enumerate() {
             if headed {
                 let key = match part.layer {
@@ -134,10 +136,10 @@ impl Rail {
                         .pt(ui.r(0.375))
                         .pb(ui.r(0.125))
                         .text(ui, Size::Rem(0.6875))
-                        .line_height(relative(1.625))
+                        .line_height(ui.line(0.6875 * 1.625))
                         .medium()
                         .text_color(tk.muted_foreground)
-                        .child(line(ui.t(key)))
+                        .child(line(ui.t(key), ui.lost(&[0.375, 0.125])))
                         .into_any_element(),
                 );
             }
@@ -147,9 +149,9 @@ impl Rail {
                         .id(("binary", n))
                         .px(ui.r(0.75))
                         .text(ui, Size::Rem(0.6875))
-                        .line_height(relative(1.625))
+                        .line_height(ui.line(0.6875 * 1.625))
                         .text_color(tk.muted_foreground)
-                        .child(line(ui.t("files.binary")))
+                        .child(line(ui.t("files.binary"), 0.))
                         .into_any_element(),
                 );
             }
@@ -163,7 +165,10 @@ impl Rail {
                         .when(l.starts_with('-'), |d| d.bg(tk.bad.opacity(0.15)))
                         .when(hunk, |d| d.pt(ui.r(0.25)).text_color(tk.info))
                         .whitespace_nowrap()
-                        .child(line(if l.is_empty() { " ".into() } else { l.to_owned().into() }))
+                        .child(line(
+                            if l.is_empty() { " ".into() } else { l.to_owned().into() },
+                            if hunk { ui.lost(&[0.25]) } else { 0. },
+                        ))
                         .into_any_element(),
                 );
             }
@@ -171,10 +176,12 @@ impl Rail {
         let body = div()
             .py(ui.r(0.25))
             .mono(ui, Size::Rem(0.6875))
-            .line_height(relative(1.625))
-            .children(rows);
+            .line_height(ui.line(0.6875 * 1.625))
+            .child(div().drop(ui, ui.lost(&[0.25])).children(rows));
+        let over = spread.over();
         div()
             .border_t_1()
+            .mend(ui, ui.lost(&[0.25]) - over)
             .border_color(tk.border)
             .child(
                 div()
@@ -252,6 +259,7 @@ impl Rail {
                 }
             }))
             .overflow_hidden()
+            .mend(ui, ui.lost(&[0.375]))
             .rounded(ui.radius(1.))
             .border_1()
             .border_color(tk.border)
@@ -275,6 +283,7 @@ impl Rail {
                 div()
                     .flex()
                     .items_center()
+                    .mend(ui, ui.lost(&[0.375, 0.375]))
                     .child(
                         div()
                             .id(eid("change-toggle", f.path.clone()))
@@ -309,6 +318,8 @@ impl Rail {
                                     .flex_none()
                                     .w(ui.r(0.75))
                                     .mono(ui, Size::Xs)
+                                    .lifted_mono(ui, Size::Xs, 1.)
+                                    .shift(ui, ui.lost(&[0.75]))
                                     .semibold()
                                     .text_color(if f.conflict == Some(true) {
                                         tk.bad
@@ -321,15 +332,17 @@ impl Rail {
                                 div()
                                     .flex()
                                     .flex_1()
+                                    .shift(ui, ui.lost(&[0.75]))
                                     .min_w_0()
                                     .overflow_hidden()
                                     .whitespace_nowrap()
-                                    .child(div().flex_none().medium().child(name))
+                                    .child(super::xs(ui, name).flex_none().medium())
                                     .when(!dir.is_empty(), |d| {
                                         d.child(
                                             div()
                                                 .ml(ui.r(0.375))
                                                 .min_w_0()
+                                                .lifted(ui, Size::Xs, 1.)
                                                 .truncate()
                                                 .text_color(tk.muted_foreground)
                                                 .child(dir),
@@ -341,7 +354,8 @@ impl Rail {
                                     .flex_none()
                                     .text(ui, Size::Rem(0.6875))
                                     // Inside the row's `text-xs`, whose line height this inherits.
-                                    .line_height(relative(4. / 3.))
+                                    .line_height(ui.line(0.6875 * 4. / 3.))
+                                    .lifted(ui, Size::Rem(0.6875), 0.6875 * 4. / 3.)
                                     .text_color(tk.muted_foreground)
                                     .child(by),
                             ),
@@ -390,15 +404,8 @@ impl Rail {
             .into_any_element()
     }
 
-    /// The Git tab's list of changed files: grouped by who changed them, each row opening its diff. `spread` is the tab's.
-    pub(super) fn changes_panel(
-        &self,
-        ui: &Ui,
-        pending: bool,
-        spread: &mut Spread,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    /// The Git tab's list of changed files: grouped by who changed them, each row opening its diff.
+    pub(super) fn changes_panel(&self, ui: &Ui, pending: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let tk = ui.tk;
         let data = self.changes.data.as_ref();
         let team: Vec<&FileChange> = data.map_or(vec![], |d| {
@@ -425,12 +432,13 @@ impl Rail {
                             div()
                                 .flex()
                                 .items_baseline()
+                                .mend(ui, ui.lost(&[0.375]))
                                 .gap(ui.r(0.375))
                                 .px(ui.r(0.25))
                                 .text(ui, Size::Xs)
                                 .medium()
                                 .text_color(tk.muted_foreground)
-                                .child(title)
+                                .child(super::xs(ui, title))
                                 .child(
                                     div()
                                         .font_features(crate::fonts::tabular())
@@ -438,34 +446,24 @@ impl Rail {
                                 ),
                         )
                         .children(hint.map(|hint| {
-                            // How many lines the hint wraps to shows once it is drawn: until then it takes the height GPUI gives it.
-                            let lines =
-                                window.use_keyed_state(SharedString::from(format!("{hint}-lines")), cx, |_, _| 0f32);
-                            let line = ui.rem * 0.6875 * 1.625;
-                            let height = spread.next(line * *lines.read(cx));
-                            div()
-                                .when(height > 0., |d| d.h(px(height)))
-                                .on_children_prepainted(move |bounds, _, cx| {
-                                    let Some(text) = bounds.first() else { return };
-                                    let now = (f32::from(text.size.height) / line).round();
-                                    lines.update(cx, |l, cx| {
-                                        if *l != now {
-                                            *l = now;
-                                            cx.notify();
-                                        }
-                                    });
-                                })
-                                .px(ui.r(0.25))
+                            let line = 0.6875 * 1.625;
+                            let words = div()
                                 .text(ui, Size::Rem(0.6875))
-                                .line_height(relative(1.625))
+                                .line_height(ui.line(0.6875 * 1.625))
                                 .text_color(tk.muted_foreground)
-                                .child(raised(hint))
+                                .lifted(ui, Size::Rem(0.6875), line)
+                                .child(hint.clone());
+                            div()
+                                .px(ui.r(0.25))
+                                .mend(ui, ui.lost(&[0.375]))
+                                .child(super::wrapped(ui, hint, line, words, window, cx))
                         }))
                         .child(
                             div()
                                 .flex()
                                 .flex_col()
                                 .gap(ui.r(0.375))
+                                .mend(ui, -ui.lost(&[0.375]))
                                 .children(files.iter().map(|f| self.change_row(ui, f, pending, cx))),
                         )
                 })
@@ -474,19 +472,27 @@ impl Rail {
         let staged = data.is_some_and(|d| d.files.iter().any(|f| f.staged));
         let toolbar =
             div()
+                .mend(ui, ui.lost(&[1.75]))
                 .flex()
                 .items_center()
                 .gap(ui.r(0.5))
                 .px(ui.r(0.25))
                 .text(ui, Size::Xs)
                 .text_color(tk.muted_foreground)
-                .child(div().min_w_0().truncate().child(match data {
-                    Some(d) => ui.tp(
-                        "files.checked",
-                        &[("time", Param::from(super::format::time(ui.locale, d.at)))],
-                    ),
-                    None => ui.t("files.loading"),
-                }))
+                .child(
+                    super::xs(
+                        ui,
+                        match data {
+                            Some(d) => ui.tp(
+                                "files.checked",
+                                &[("time", Param::from(super::format::time(ui.locale, d.at)))],
+                            ),
+                            None => ui.t("files.loading"),
+                        },
+                    )
+                    .min_w_0()
+                    .truncate(),
+                )
                 .when(any, |d| {
                     d.child(
                         div().ml_auto().child(
@@ -545,6 +551,7 @@ impl Rail {
             .flex_col()
             .gap(ui.r(1.))
             .px(ui.r(0.75))
+            .shift(ui, ui.lost(&[0.75]))
             .pb(ui.r(1.))
             .child(toolbar);
         if let Some(error) = &self.changes.error {
@@ -567,7 +574,7 @@ impl Rail {
                         cx,
                     ))
                     .children((team.len() + outside.len() > 0).then(|| {
-                        div().flex().child(
+                        div().flex().mend(ui, ui.lost(&[1.5])).child(
                             Button::new("git-mark-seen", ui)
                                 .variant(Variant::Outline)
                                 .size(BtnSize::Xs)
