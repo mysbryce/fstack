@@ -151,11 +151,11 @@ impl FileView {
                 .ok()
                 .and_then(|raw| Some(Arc::new(Image::from_bytes(image_format(raw.content_type)?, raw.data))));
         }
-        let Some(base) = self.base() else {
+        // Edits not saved stay on screen when the file is gone or cannot be read.
+        let Some(value) = self.draft(cx).map(|d| d.text).or_else(|| self.base()) else {
             self.editor = None;
             return cx.notify();
         };
-        let value = self.draft(cx).map_or(base, |d| d.text);
         let read_only = self.read_only();
         match &self.editor {
             Some(editor) => editor.update(cx, |e, cx| {
@@ -218,19 +218,23 @@ impl FileView {
 
     /// Keeps what was typed as the file's draft, unless it is the file as it is.
     fn edit(&mut self, text: String, cx: &mut Context<Self>) {
-        let (Ok(data), Some(base)) = (&self.data, self.base()) else {
-            return;
-        };
-        let mtime = self.draft(cx).map_or(data.mtime, |d| d.mtime);
-        let draft = (text != base || mtime != data.mtime).then_some(Draft { text, mtime });
+        let Some(mtime) = self.began(cx) else { return };
+        let as_on_disk = self.data.as_ref().is_ok_and(|d| d.mtime == mtime) && self.base().as_ref() == Some(&text);
+        let draft = (!as_on_disk).then_some(Draft { text, mtime });
         let tab = self.tab();
         self.tabs.update(cx, |tabs, cx| tabs.set_draft(&tab, draft, cx));
     }
 
+    /// The file's time when the edits began, or now when there are none.
+    fn began(&self, cx: &App) -> Option<f64> {
+        let on_disk = self.data.as_ref().ok().map(|d| d.mtime);
+        self.draft(cx).map(|d| d.mtime).or(on_disk)
+    }
+
     /// Saves `text`; `over`: whatever the file has now is replaced, as the banner's button asks.
     fn save(&mut self, text: String, over: bool, cx: &mut Context<Self>) {
-        let Ok(data) = &self.data else { return };
-        let mtime = (!over).then(|| self.draft(cx).map_or(data.mtime, |d| d.mtime));
+        let Some(began) = self.began(cx) else { return };
+        let mtime = (!over).then_some(began);
         let on_disk = text.replace('\n', self.eol());
         match backend::save_file(&self.env, &self.ws, &self.file, &on_disk, mtime) {
             Ok(view) => {
@@ -259,6 +263,12 @@ impl FileView {
         self.tabs.update(cx, |tabs, cx| tabs.set_draft(&tab, None, cx));
         self.save_error = None;
         self.reload(window, cx);
+    }
+
+    /// What the last save was refused with, or why the file under the edits cannot be read.
+    fn failure(&self) -> Option<&Failure> {
+        let unread = self.data.as_ref().err().filter(|_| self.editor.is_some());
+        self.save_error.as_ref().or(unread)
     }
 
     fn conflict(&self, cx: &App) -> bool {
@@ -381,7 +391,7 @@ impl FileView {
                     ),
             );
         }
-        let err = self.save_error.as_ref()?;
+        let err = self.failure()?;
         Some(row().text_color(tk.bad).child(err.text(ui.locale)))
     }
 }
@@ -400,8 +410,8 @@ impl Render for FileView {
         };
         let read_only = self.read_only();
         let body = match (&self.data, &self.editor) {
-            (Err(err), _) if err.key == "files.loading" => note(ui.t("files.loading"), true).into_any_element(),
-            (Err(err), _) => note(err.text(ui.locale).into(), false).into_any_element(),
+            (Err(err), None) if err.key == "files.loading" => note(ui.t("files.loading"), true).into_any_element(),
+            (Err(err), None) => note(err.text(ui.locale).into(), false).into_any_element(),
             (Ok(data), _) if data.binary == Some(true) => note(ui.t("files.binary"), true).into_any_element(),
             (Ok(data), _) if data.image == Some(true) => div()
                 .size_full()
@@ -438,7 +448,7 @@ impl Render for FileView {
         };
         // The page's menu opens over the whole scroller. The editor asks for it itself, with the lines it has selected.
         let in_editor =
-            matches!((&self.data, &self.editor), (Ok(d), Some(_)) if d.binary != Some(true) && d.image != Some(true));
+            self.editor.is_some() && !matches!(&self.data, Ok(d) if d.binary == Some(true) || d.image == Some(true));
         let body = div()
             .size_full()
             .when(!in_editor, |d| {
@@ -577,5 +587,40 @@ mod tests {
         for (n, want) in cases {
             assert_eq!(compact(n), want, "{n}");
         }
+    }
+
+    #[gpui_kit::test]
+    fn edits_not_saved_stay_on_screen_when_the_file_is_gone_and_a_save_says_why_it_fails(cx: &mut TestAppContext) {
+        let lab = Lab::new(json!([]));
+        std::fs::write(lab.work.join("a.txt"), "a\n").unwrap();
+        let ws = lab.create(json!({}));
+        testing::init(cx);
+        let tabs = cx.new(|_| Tabs::new(None));
+        let (env, id) = (lab.env.clone(), ws.id.clone());
+        let window = cx.add_window(|window, cx| FileView::new(env, &id, "a.txt", None, tabs, window, cx));
+        let shown = |v: &FileView, cx: &gpui_kit::App| v.editor.as_ref().map(|e| e.read(cx).text(cx));
+        window
+            .update(cx, |v, window, cx| {
+                v.edit("mine\n".into(), cx);
+                std::fs::remove_file(lab.work.join("a.txt")).unwrap();
+                v.reload(window, cx);
+                assert_eq!(shown(v, cx).as_deref(), Some("mine\n"));
+                assert!(v.failure().is_some(), "and the tab says the file is gone");
+                // Typing goes on from there.
+                v.edit("mine too\n".into(), cx);
+                assert_eq!(v.draft(cx).map(|d| d.text).as_deref(), Some("mine too\n"));
+                v.save_draft(cx);
+                assert!(v.save_error.is_some(), "a save that cannot be made says so");
+                assert!(v.draft(cx).is_some(), "and the edits stay");
+            })
+            .unwrap();
+
+        // With nothing to lose the tab shows only that the file is gone.
+        window
+            .update(cx, |v, window, cx| {
+                v.discard(window, cx);
+                assert_eq!(shown(v, cx), None);
+            })
+            .unwrap();
     }
 }
