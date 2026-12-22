@@ -1,7 +1,6 @@
 //! `components/rail/git-dialogs.tsx`, and the browser's `confirm` and `prompt` that the rail asks with: the dialogs of
 //! the rail, which the page draws over the whole window (`RailDialogs`).
 
-use super::changes::raised;
 use super::eid;
 use super::git::drift;
 use super::{Loaded, Rail};
@@ -409,6 +408,10 @@ impl BranchesDialog {
                 .tip(tip)
                 .child(icon(glyph, ui.r(0.875), tk.foreground))
         };
+        // A name in mono with words in sans after it makes a taller line: the words go down to the name's baseline.
+        let words = b.gone == Some(true) || b.ahead.unwrap_or(0) > 0 || b.behind.unwrap_or(0) > 0;
+        let apart = px(ui.baseline(Size::Xs, 1., true) - ui.baseline(Size::Xs, 1., false));
+        let sans = ui.lift(Size::Xs, 1., false) + apart;
         div()
             .id(eid("branch", key.clone()))
             .flex()
@@ -427,16 +430,22 @@ impl BranchesDialog {
                         div()
                             .flex()
                             .min_w_0()
-                            .child(div().min_w_0().truncate().mono(ui, Size::Xs).child(format!(
-                                "{}{}",
-                                if b.current { "● " } else { "" },
-                                b.name
-                            )))
+                            .when(words, |d| d.pb(apart))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .mono(ui, Size::Xs)
+                                    .lifted_mono(ui, Size::Xs, 1.)
+                                    .child(format!("{}{}", if b.current { "● " } else { "" }, b.name)),
+                            )
                             .when(b.gone == Some(true), |d| {
                                 d.child(
                                     div()
                                         .flex_none()
                                         .ml(ui.r(0.375))
+                                        .relative()
+                                        .top(sans)
                                         .text(ui, Size::Xs)
                                         .text_color(tk.muted_foreground)
                                         .child(ui.t("git.gone")),
@@ -447,6 +456,8 @@ impl BranchesDialog {
                                     div()
                                         .flex_none()
                                         .ml(ui.r(0.375))
+                                        .relative()
+                                        .top(sans)
                                         .text(ui, Size::Xs)
                                         .text_color(tk.muted_foreground)
                                         .font_features(crate::fonts::tabular())
@@ -466,7 +477,13 @@ impl BranchesDialog {
                             // The dialog's `text-sm` line height, which this span inherits.
                             .line_height(relative(20. / 14.))
                             .text_color(tk.muted_foreground)
-                            .child(raised(b.subject.clone()).h(subject)),
+                            .child(
+                                div()
+                                    .h(subject)
+                                    .truncate()
+                                    .lifted(ui, Size::Rem(0.6875), 0.6875 * 20. / 14.)
+                                    .child(b.subject.clone()),
+                            ),
                     ),
             )
             .when(!b.current, |d| {
@@ -521,7 +538,7 @@ impl Render for BranchesDialog {
         let branches = self.o.as_ref().map_or(&[][..], |o| &o.branches[..]);
         let local: Vec<&GitBranch> = branches.iter().filter(|b| !b.remote).collect();
         let remote: Vec<&GitBranch> = branches.iter().filter(|b| b.remote).collect();
-        let heading = |key: &str, top: bool| {
+        let heading = |key: &str, title: Pixels, top: bool| {
             div()
                 .px(ui.r(0.5))
                 .pb(ui.r(0.25))
@@ -529,18 +546,26 @@ impl Render for BranchesDialog {
                 .text(&ui, Size::Xs)
                 .medium()
                 .text_color(tk.muted_foreground)
-                .child(ui.t(key))
+                .child(super::xs(&ui, ui.t(key)).h(title))
         };
-        // A subject's line is 15.71px on the page: each row takes whole pixels that keep the total.
+        // A subject's line is 15.71px on the page: each one takes whole pixels that keep the total, with what the rest of
+        // its row lost.
         let mut spread = Spread::default();
-        let mut rows = |branches: Vec<&GitBranch>, cx: &mut Context<Self>| -> Vec<Stateful<Div>> {
+        let has_remote = !remote.is_empty();
+        let local_title = px(spread.next(ui.rem + ui.lost(&[0.25]) + ui.lost_line(1.25)));
+        let rows = |branches: Vec<&GitBranch>, spread: &mut Spread, cx: &mut Context<Self>| -> Vec<Stateful<Div>> {
+            let each = ui.rem * 0.6875 * 20. / 14. + ui.lost(&[0.375, 0.375]);
             branches
                 .into_iter()
-                .map(|b| self.row(&ui, b, px(spread.next(ui.rem * 0.6875 * 20. / 14.)), cx))
+                .map(|b| self.row(&ui, b, px(spread.next(each)), cx))
                 .collect()
         };
-        let has_remote = !remote.is_empty();
-        let (local, remote) = (rows(local, cx), rows(remote, cx));
+        let local = rows(local, &mut spread, cx);
+        let remote_title = match has_remote {
+            true => px(spread.next(ui.rem + ui.lost(&[0.75, 0.25]))),
+            false => px(0.),
+        };
+        let remote = rows(remote, &mut spread, cx);
         let over = spread.over();
         let empty = self.name.read(cx).value().trim().is_empty();
         Dialog::new(&ui, "rail-branches", close)
@@ -582,9 +607,11 @@ impl Render for BranchesDialog {
                             .text(&ui, Size::Xs)
                             .child(error)
                     }))
-                    .child(heading("git.local", false))
+                    .child(heading("git.local", local_title, false))
                     .children(local)
-                    .when(has_remote, |d| d.child(heading("git.remote", true)).children(remote)),
+                    .when(has_remote, |d| {
+                        d.child(heading("git.remote", remote_title, true)).children(remote)
+                    }),
             )
     }
 }
@@ -671,8 +698,10 @@ impl Render for ShowDialog {
                             .when(l.starts_with("@@"), |d| d.text_color(tk.info))
                             .whitespace_nowrap()
                             .child(
-                                raised(if l.is_empty() { " ".to_owned() } else { l.to_owned() })
-                                    .h(px(spread.next(line))),
+                                div()
+                                    .h(px(spread.next(line)))
+                                    .lifted_mono(&ui, Size::Rem(0.6875), 0.6875 * 1.625)
+                                    .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() }),
                             )
                     })
                     .collect::<Vec<_>>();

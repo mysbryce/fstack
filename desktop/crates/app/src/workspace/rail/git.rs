@@ -1,10 +1,10 @@
 //! `components/rail/git-panel.tsx`: the Git tab. Branch and sync on top, then the commit box, the changed files, stashes and
 //! history. Every change to the repository goes through `run_op`.
 
+use super::Mend as _;
 use super::eid;
 use super::{Act, Loaded, Rail, Target, backend};
 use crate::ui::{BtnSize, Button, ScrollY, Size, TextArea, Tip, Tw, Ui, Variant, checkbox, icon, ring_shadow};
-use crate::workspace::markdown::Spread;
 use fstack_core::{GitCommit, GitOp, GitOverview, Locale, Param, RepoState};
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -232,11 +232,13 @@ impl Rail {
             .flex()
             .flex_col()
             .gap(ui.r(0.375))
+            .mend(ui, ui.lost(&[0.75]))
             .child(
                 div()
                     .id(id)
                     .flex()
                     .items_center()
+                    .mend(ui, ui.lost(&[0.375]))
                     .gap(ui.r(0.375))
                     .px(ui.r(1.))
                     .text(ui, Size::Xs)
@@ -258,15 +260,17 @@ impl Rail {
                         ui.r(0.75),
                         tk.muted_foreground,
                     ))
-                    .child(title)
-                    .child(div().font_features(crate::fonts::tabular()).child(count.to_string())),
+                    .child(super::xs(ui, title))
+                    .child(super::xs(ui, count.to_string()).font_features(crate::fonts::tabular())),
             )
-            .children(open.then(|| div().pt(ui.r(0.375)).child(body)))
+            .children(open.then(|| {
+                div()
+                    .pt(ui.r(0.375))
+                    .child(div().drop(ui, ui.lost(&[0.375])).child(body))
+            }))
     }
 
-    /// `meta` is the height of the row's second line: the page's is 14.66px, which GPUI rounds, so rows take whole pixels
-    /// that keep the total.
-    fn commit_row(&self, ui: &Ui, c: &GitCommit, meta: Pixels, cx: &mut Context<Self>) -> AnyElement {
+    fn commit_row(&self, ui: &Ui, c: &GitCommit, cx: &mut Context<Self>) -> AnyElement {
         let tk = ui.tk;
         let (sha, subject) = (c.sha.clone(), c.subject.clone());
         let target = Target::Commit {
@@ -280,6 +284,8 @@ impl Rail {
         let at = Rc::new(Cell::new(Point::default()));
         let (seen, keyed) = (at.clone(), at);
         let key_target = target.clone();
+        // The second line: 11px in the button's `text-xs` line height.
+        let (small, line) = (Size::Rem(0.6875), 0.6875 * 4. / 3.);
         div()
             .on_children_prepainted(move |bounds, _, _| {
                 if let Some(last) = bounds.last() {
@@ -304,6 +310,7 @@ impl Rail {
             .rounded(ui.radius(0.8))
             .px(ui.r(0.5))
             .py(ui.r(0.375))
+            .mend(ui, ui.lost(&[0.375, 0.125]) + ui.lost_line(line))
             .text(ui, Size::Xs)
             .cursor_pointer()
             .when(menu_open, |d| d.bg(tk.accent))
@@ -313,30 +320,37 @@ impl Rail {
                 MouseButton::Right,
                 cx.listener(move |rail, e: &MouseDownEvent, _, cx| rail.open_menu(target.clone(), e.position, cx)),
             )
-            .child(div().truncate().medium().child(c.subject.clone()))
+            .child(
+                div()
+                    .truncate()
+                    .medium()
+                    .drop(ui, ui.lost(&[0.375]))
+                    .lifted(ui, Size::Xs, 1.)
+                    .child(c.subject.clone()),
+            )
             .child(
                 div()
                     .flex()
                     .min_w_0()
                     .gap(ui.r(0.375))
+                    .drop(ui, ui.lost(&[0.125]))
                     .text(ui, Size::Rem(0.6875))
-                    .h(meta)
                     // The button's `text-xs` line height is what the spans inherit.
-                    .line_height(relative(4. / 3.))
+                    .line_height(ui.line(0.6875 * 4. / 3.))
                     .text_color(tk.muted_foreground)
                     .child(
                         div()
                             .flex_none()
                             .mono(ui, Size::Rem(0.6875))
-                            .line_height(relative(4. / 3.))
+                            .line_height(ui.line(0.6875 * 4. / 3.))
+                            .lifted_mono(ui, small, line)
                             .child(c.short.clone()),
                     )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .child(format!("{} · {}", c.author, date(ui.locale, c.at))),
-                    )
+                    .child(div().min_w_0().truncate().lifted(ui, small, line).child(format!(
+                        "{} · {}",
+                        c.author,
+                        date(ui.locale, c.at)
+                    )))
                     .when(!refs.is_empty(), |d| {
                         d.child(
                             div()
@@ -345,7 +359,8 @@ impl Rail {
                                 .max_w_full()
                                 .truncate()
                                 .mono(ui, Size::Rem(0.6875))
-                                .line_height(relative(4. / 3.))
+                                .line_height(ui.line(0.6875 * 4. / 3.))
+                                .lifted_mono(ui, small, line)
                                 .child(refs),
                         )
                     }),
@@ -418,6 +433,8 @@ impl Rail {
             .flex()
             .items_center()
             .gap(ui.r(0.25))
+            .mend(ui, ui.lost(&[0.75]))
+            .shift(ui, ui.lost(&[0.75]))
             .px(ui.r(0.75))
             .child(
                 div().flex_1().min_w_0().child(
@@ -430,18 +447,23 @@ impl Rail {
                         .on_click(cx.listener(|rail, _, window, cx| rail.open_branches(window, cx)))
                         .child(icon("git-branch", ui.r(0.875), tk.foreground))
                         .child(
-                            div().min_w_0().truncate().child(match &o.branch {
-                                Some(b) => b.clone(),
-                                None => ui
-                                    .tp("git.detached", &[("head", Param::from(o.head.clone()))])
-                                    .to_string(),
-                            }),
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .lifted(ui, Size::Rem(0.8), 1.28)
+                                .child(match &o.branch {
+                                    Some(b) => b.clone(),
+                                    None => ui
+                                        .tp("git.detached", &[("head", Param::from(o.head.clone()))])
+                                        .to_string(),
+                                }),
                         )
                         .when(!drift_text.is_empty(), |d| {
                             d.child(
                                 div()
                                     .ml_auto()
                                     .text(ui, Size::Xs)
+                                    .lifted(ui, Size::Xs, 1.)
                                     .text_color(tk.muted_foreground)
                                     .font_features(crate::fonts::tabular())
                                     .child(drift_text.clone()),
@@ -488,6 +510,7 @@ impl Rail {
                 .bg(tk.muted)
                 .px(ui.r(0.75))
                 .py(ui.r(0.5))
+                .mend(ui, ui.lost(&[0.5, 0.5, 0.75]))
                 .text(ui, Size::Xs)
                 .child(error)
         });
@@ -504,6 +527,7 @@ impl Rail {
                 .bg(tone.opacity(0.1))
                 .px(ui.r(0.75))
                 .py(ui.r(0.5))
+                .mend(ui, ui.lost(&[0.5, 0.5, 1.5, 0.75]))
                 .text(ui, Size::Xs)
                 .text_color(tone)
                 .child(icon("git-merge", ui.r(1.), tone))
@@ -533,10 +557,12 @@ impl Rail {
         });
         let can_commit = !pending && (amend || (!empty_message && !files.is_empty()));
         let form = div()
-            .mx(ui.r(0.75))
+            .px(ui.r(0.75))
+            .shift(ui, ui.lost(&[0.75]))
             .flex()
             .flex_col()
             .gap(ui.r(0.5))
+            .mend(ui, ui.lost(&[0.5, 1.75, 0.75]))
             .capture_key_down(cx.listener(|rail, e: &KeyDownEvent, window, cx| {
                 if e.keystroke.key == "enter" && (e.keystroke.modifiers.control || e.keystroke.modifiers.platform) {
                     cx.stop_propagation();
@@ -564,7 +590,7 @@ impl Rail {
                                 }))
                             })
                             .child(checkbox(ui, amend, o.head.is_empty()))
-                            .child(ui.t("git.amend")),
+                            .child(super::xs(ui, ui.t("git.amend"))),
                     )
                     .child(
                         div().ml_auto().child(
@@ -587,8 +613,10 @@ impl Rail {
             .flex_col()
             .gap(ui.r(0.375))
             .px(ui.r(0.75))
+            .mend(ui, -ui.lost(&[0.375]))
+            .shift(ui, ui.lost(&[0.75]))
             .child(
-                div().flex().child(
+                div().flex().mend(ui, ui.lost(&[1.5, 0.375])).child(
                     Button::new("git-stash", ui)
                         .variant(Variant::Outline)
                         .size(BtnSize::Xs)
@@ -624,6 +652,7 @@ impl Rail {
                     .bg(tk.background)
                     .px(ui.r(0.5))
                     .py(ui.r(0.25))
+                    .mend(ui, ui.lost(&[0.25, 0.25, 1.5, 0.375]))
                     .text(ui, Size::Xs)
                     .child(
                         div()
@@ -692,18 +721,15 @@ impl Rail {
                             .child(icon("trash", ui.r(0.875), tk.foreground)),
                     )
             }));
-        // One count down the whole tab: a history row lands where the hints above it leave it.
-        let mut spread = Spread::default();
-        let changes = self.changes_panel(ui, pending, &mut spread, window, cx);
+        let changes = self.changes_panel(ui, pending, window, cx).mend(ui, ui.lost(&[0.75]));
         let history = div()
             .flex()
             .flex_col()
             .gap(ui.r(0.125))
+            .mend(ui, -ui.lost(&[0.125]))
+            .shift(ui, ui.lost(&[0.75]))
             .px(ui.r(0.75))
-            .children(o.log.iter().map(|c| {
-                let meta = px(spread.next(ui.rem * 0.6875 * 4. / 3.));
-                self.commit_row(ui, c, meta, cx)
-            }))
+            .children(o.log.iter().map(|c| self.commit_row(ui, c, cx)))
             .when(o.log.is_empty(), |d| {
                 d.child(
                     div()

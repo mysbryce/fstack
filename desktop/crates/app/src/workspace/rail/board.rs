@@ -1,5 +1,6 @@
 //! `components/rail/task-board.tsx`: the workspace goal and its tasks, which the user can edit and agents move along.
 
+use super::Mend as _;
 use super::Rail;
 use crate::backend;
 use crate::theme::Tokens;
@@ -167,7 +168,7 @@ impl Rail {
         ui: &Ui,
         board: &Tasks,
         sessions: &[Session],
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let tk = ui.tk;
@@ -180,14 +181,17 @@ impl Rail {
             .flex()
             .flex_col()
             .gap(ui.r(0.375))
+            .mend(ui, ui.lost(&[1.25]))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(ui.r(0.5))
+                    .mend(ui, ui.lost(&[if editing.is_none() { 1.75 } else { 1. }, 0.375]))
                     .child(
                         div()
                             .text(ui, Size::Xs)
+                            .lifted(ui, Size::Xs, 1.)
                             .medium()
                             .text_color(tk.muted_foreground)
                             .child(ui.t("board.goal")),
@@ -207,16 +211,20 @@ impl Rail {
                     }),
             )
             .child(match editing {
-                None => div()
-                    .text(ui, Size::Sm)
-                    .line_height(relative(1.625))
-                    .when(board.goal.is_empty(), |d| d.text_color(tk.muted_foreground))
-                    .child(if board.goal.is_empty() {
-                        ui.t("board.goalEmpty")
-                    } else {
-                        crate::thai::breakable(&board.goal).into_owned().into()
-                    })
-                    .into_any_element(),
+                None => {
+                    let line = 0.875 * 1.625;
+                    let words = div()
+                        .text(ui, Size::Sm)
+                        .line_height(ui.line(line))
+                        .lifted(ui, Size::Sm, line)
+                        .when(board.goal.is_empty(), |d| d.text_color(tk.muted_foreground))
+                        .child(if board.goal.is_empty() {
+                            ui.t("board.goalEmpty")
+                        } else {
+                            crate::thai::breakable(&board.goal).into_owned().into()
+                        });
+                    super::wrapped(ui, "board-goal", line, words, window, cx).into_any_element()
+                }
                 Some(input) => div()
                     .capture_action(cx.listener(|rail, _: &Escape, _, cx| rail.cancel_goal(cx)))
                     .child(TextField::new(ui, "board-goal", &input))
@@ -227,9 +235,12 @@ impl Rail {
                 .flex()
                 .flex_col()
                 .gap(ui.r(0.375))
+                .mend(ui, ui.lost(&[0.25, 0.5]))
                 .child(
                     div()
                         .text(ui, Size::Xs)
+                        .mend(ui, ui.lost(&[0.375]))
+                        .lifted(ui, Size::Xs, 1.)
                         .text_color(tk.muted_foreground)
                         .font_features(crate::fonts::tabular())
                         .child(ui.tp(
@@ -258,12 +269,19 @@ impl Rail {
                 .flex()
                 .flex_col()
                 .gap(ui.r(0.25))
-                .children(board.tasks.iter().map(|task| self.task_row(ui, task, sessions, cx)))
+                .mend(ui, ui.lost(&[0.5]) - ui.lost(&[0.25]))
+                .children(
+                    board
+                        .tasks
+                        .iter()
+                        .map(|task| self.task_row(ui, task, sessions, window, cx)),
+                )
         };
         let draft_empty = self.board.add.read(cx).value().trim().is_empty();
         let form = div()
             .flex()
             .gap(ui.r(0.375))
+            .mend(ui, ui.lost(&[0.5]))
             .child(
                 div()
                     .flex_1()
@@ -297,7 +315,8 @@ impl Rail {
             .child(
                 div()
                     .text(ui, Size::Xs)
-                    .line_height(relative(1.625))
+                    .line_height(ui.line(0.75 * 1.625))
+                    .lifted(ui, Size::Xs, 0.75 * 1.625)
                     .text_color(tk.muted_foreground)
                     .child(ui.t("board.hint")),
             );
@@ -306,6 +325,7 @@ impl Rail {
             .flex_col()
             .gap(ui.r(1.25))
             .px(ui.r(1.25))
+            .shift(ui, ui.lost(&[1.25]))
             .pb(ui.r(1.))
             .child(goal)
             .child(tasks);
@@ -321,6 +341,7 @@ impl Rail {
         ui: &Ui,
         task: &fstack_core::Task,
         sessions: &[Session],
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let tk = ui.tk;
@@ -358,6 +379,8 @@ impl Rail {
         let trigger = div()
             .relative()
             .flex_none()
+            .mend(ui, ui.lost(&[1.75]))
+            .drop(ui, ui.lost(&[0.25]))
             .child(
                 div()
                     .id(("task-status", id))
@@ -388,10 +411,20 @@ impl Rail {
                 .text(ui, Size::Xs)
                 .text_color(tk.muted_foreground)
                 .children(owner.map(|o| agent_mark(o.agent, ui.r(0.75), tk.muted_foreground)))
-                .children((!task.owner.is_empty()).then(|| div().child(task.owner.clone())))
-                .children((!task.owner.is_empty() && task.status != TaskStatus::Todo).then(|| div().child("·")))
-                .children((task.status != TaskStatus::Todo).then(|| div().child(ui.t(status_key(task.status)))))
+                .children((!task.owner.is_empty()).then(|| super::xs(ui, task.owner.clone())))
+                .children((!task.owner.is_empty() && task.status != TaskStatus::Todo).then(|| super::xs(ui, "·")))
+                .children((task.status != TaskStatus::Todo).then(|| super::xs(ui, ui.t(status_key(task.status)))))
         });
+        let line = 0.875 * 1.375;
+        let title = div()
+            .text(ui, Size::Sm)
+            .line_height(ui.line(line))
+            .lifted(ui, Size::Sm, line)
+            .when(task.status == TaskStatus::Done, |d| {
+                d.text_color(tk.muted_foreground).line_through()
+            })
+            .child(crate::thai::breakable(&task.title).into_owned());
+        let title = super::wrapped(ui, format!("task-{id}"), line, title, window, cx);
         div()
             .id(("task", id))
             .group(group.clone())
@@ -400,6 +433,7 @@ impl Rail {
             .gap(ui.r(0.375))
             .rounded(ui.radius(1.))
             .py(ui.r(0.25))
+            .mend(ui, ui.lost(&[0.25, 0.25]))
             .pr(ui.r(0.25))
             .hover(move |s| s.bg(tk.background))
             .child(trigger)
@@ -411,20 +445,17 @@ impl Rail {
                     .min_w_0()
                     .flex_1()
                     .pt(ui.r(0.25))
-                    .child(
-                        div()
-                            .text(ui, Size::Sm)
-                            .line_height(relative(1.375))
-                            .when(task.status == TaskStatus::Done, |d| {
-                                d.text_color(tk.muted_foreground).line_through()
-                            })
-                            .child(crate::thai::breakable(&task.title).into_owned()),
-                    )
+                    .drop(ui, ui.lost(&[0.25, 0.25]))
+                    .shift(ui, ui.lost(&[1.75, 0.375]))
+                    .mend(ui, if meta.is_some() { ui.lost(&[0.125]) } else { 0. })
+                    .child(title)
                     .children(meta),
             )
             .child(
                 div()
                     .flex_none()
+                    .mend(ui, ui.lost(&[1.75]))
+                    .drop(ui, ui.lost(&[0.25]))
                     .opacity(0.)
                     .group_hover(group, |s| s.opacity(1.))
                     .child(

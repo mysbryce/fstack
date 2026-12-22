@@ -102,6 +102,17 @@ fn now_ms() -> u64 {
 /// How often the stream is read. The runtime's threads must not wake a GPUI task, so the page looks instead of waiting.
 const POLL: Duration = Duration::from_millis(50);
 
+/// The right rail's width in rem.
+fn rail_rem(ui: &Ui) -> f32 {
+    if ui.width >= 1536. {
+        28.
+    } else if ui.width >= 1280. {
+        24.
+    } else {
+        20.
+    }
+}
+
 impl WorkspacePage {
     pub fn new(shell: WeakEntity<Shell>, env: Env, id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer = cx.new(|cx| Composer::new(env.clone(), id.clone(), window, cx));
@@ -513,13 +524,7 @@ impl Render for WorkspacePage {
         let used = usage.input + usage.output;
         let budget = config.budget;
         let covered = self.slots.tab_content.is_some();
-        let rail = if ui.width >= 1536. {
-            28.
-        } else if ui.width >= 1280. {
-            24.
-        } else {
-            20.
-        };
+        let rail = rail_rem(&ui);
         let perm = match config.permission {
             Permission::Read => "perm.read",
             Permission::Edit => "perm.edit",
