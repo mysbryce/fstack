@@ -119,6 +119,14 @@ fn a_batch_with_an_effort_the_model_does_not_take_is_refused_whole() {
 }
 
 #[test]
+fn a_batch_that_allows_more_than_the_users_level_is_refused_whole() {
+    refused_batch(
+        "<dispatch to=\"w9\" agent=\"agy\" permission=\"full\">\nGoal: Other\nDo it.\n</dispatch>",
+        "only the user can allow more than this workspace's permission: leave permission out",
+    );
+}
+
+#[test]
 fn the_same_batch_without_the_mistake_is_delivered_whole() {
     let reply = format!("Starting it.\n{WRITE_IT}\n<shared>\nplan: x\n</shared>");
     let mut lab = Lab::new(json!([
@@ -197,7 +205,7 @@ fn a_worker_cannot_start_a_session_or_set_what_only_the_orchestrator_sets() {
           "reply": "Trying.\n<dispatch to=\"ghost\">\nping-ghost\n</dispatch>" },
         { "for": "codex", "match": ["there is no session named \"ghost\""],
           "reply": "Again.\n<dispatch to=\"orchestrator\" agent=\"claude\">\nping-lead\n</dispatch>" },
-        { "for": "codex", "match": ["only the orchestrator sets agent, model, effort or shared"],
+        { "for": "codex", "match": ["only the orchestrator sets agent, model, effort, shared or permission"],
           "reply": "<report status=\"done\">\nnote: gave up\n</report>" },
     ]));
     lab.start();
@@ -218,7 +226,7 @@ fn a_worker_cannot_start_a_session_or_set_what_only_the_orchestrator_sets() {
     assert!(
         codex[2]
             .prompt
-            .contains("only the orchestrator sets agent, model, effort or shared")
+            .contains("only the orchestrator sets agent, model, effort, shared or permission")
     );
     // Neither refused message reached anyone.
     assert!(

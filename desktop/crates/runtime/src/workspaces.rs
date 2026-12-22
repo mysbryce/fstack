@@ -36,6 +36,7 @@ pub fn send_user_message(rt: &mut Rt, to: &str, text: &str, agent: Option<AgentK
         text: text.into(),
         model: None,
         effort: None,
+        permission: None,
         pin: None,
         for_agent: None,
         handoff: None,

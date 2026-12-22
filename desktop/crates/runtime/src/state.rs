@@ -285,6 +285,7 @@ pub fn new_session(name: &str, role: Role, cfg: &AgentConfig, shared: bool) -> S
         turn: None,
         briefed: None,
         team_seen: None,
+        permission_seen: None,
         retry: None,
         rests: None,
         handoff: None,
@@ -520,6 +521,7 @@ impl Rt {
 pub struct Turn {
     pub model: Option<String>,
     pub effort: Option<String>,
+    pub permission: Option<fstack_core::Permission>,
     pub pin: Option<fstack_core::Pin>,
     pub for_agent: Option<AgentKind>,
     pub handoff: bool,
@@ -533,6 +535,7 @@ impl Turn {
             text: text.into(),
             model: self.model,
             effort: self.effort,
+            permission: self.permission,
             pin: self.pin,
             for_agent: self.for_agent,
             handoff: self.handoff.then_some(true),

@@ -179,6 +179,7 @@ pub fn hold_for_review(rt: &mut Rt, c: Changes) {
             model: d.model,
             effort: d.effort,
             shared: d.shared,
+            permission: d.permission,
             body: d.body,
         })
         .collect();
@@ -205,6 +206,7 @@ fn as_dispatch(d: &ReviewDispatch) -> Dispatch {
         model: d.model.clone(),
         effort: d.effort.clone(),
         shared: d.shared,
+        permission: d.permission,
         body: d.body.clone(),
     }
 }

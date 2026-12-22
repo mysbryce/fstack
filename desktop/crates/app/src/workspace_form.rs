@@ -879,14 +879,16 @@ impl Render for WorkspaceForm {
                     window,
                     cx,
                 ))
-                .children((self.config.permission == Permission::Edit).then(|| {
-                    field(
-                        ui,
-                        ui.t("form.allow"),
-                        Some(ui.t("form.allowHint")),
-                        TextArea::new(ui, "ws-allow", &self.allow).mono(),
-                    )
-                }))
+                .children(
+                    matches!(self.config.permission, Permission::Edit | Permission::Auto).then(|| {
+                        field(
+                            ui,
+                            ui.t("form.allow"),
+                            Some(ui.t("form.allowHint")),
+                            TextArea::new(ui, "ws-allow", &self.allow).mono(),
+                        )
+                    }),
+                )
                 .children(editing.then(|| self.skills_panel(ui, cx)))
         });
         let form = div()

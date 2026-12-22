@@ -23,7 +23,7 @@ pub struct TurnSpec {
     pub model: String,
     pub effort: String,
     pub permission: Permission,
-    /// Command prefixes allowed at the edit level.
+    /// Command prefixes allowed at the edit and auto levels.
     pub allow: Vec<String>,
     /// The CLI's own session/thread/conversation id from an earlier turn, or None for a new one.
     pub resume_id: Option<String>,
@@ -36,14 +36,6 @@ pub struct Command {
     pub args: Vec<String>,
     /// The prompt goes through stdin when the CLI supports it, so it is not bound by the Windows command-line limit.
     pub stdin: Option<String>,
-}
-
-fn by_permission<T>(permission: Permission, read: T, edit: T, full: T) -> T {
-    match permission {
-        Permission::Read => read,
-        Permission::Edit => edit,
-        Permission::Full => full,
-    }
 }
 
 fn strings<const N: usize>(list: [&str; N]) -> impl Iterator<Item = String> {
@@ -61,12 +53,11 @@ pub fn build_command(spec: &TurnSpec, write_prompt_file: impl FnOnce(&str) -> St
         resume_id,
         prompt,
     } = spec;
-    let allowed: Vec<String> = by_permission(
-        *permission,
-        GRAPH_READS.iter().map(|p| p.to_string()).collect(),
-        allow.iter().cloned().chain(["fgraph".to_string()]).collect(),
-        vec![],
-    );
+    let allowed: Vec<String> = match permission {
+        Permission::Read => GRAPH_READS.iter().map(|p| p.to_string()).collect(),
+        Permission::Edit | Permission::Auto => allow.iter().cloned().chain(["fgraph".to_string()]).collect(),
+        Permission::Full => vec![],
+    };
     let option = |flag: &str, value: &String| (!value.is_empty()).then(|| [flag.to_string(), value.clone()]);
     match agent {
         AgentKind::Claude => {
@@ -84,6 +75,7 @@ pub fn build_command(spec: &TurnSpec, write_prompt_file: impl FnOnce(&str) -> St
             match permission {
                 Permission::Read => {}
                 Permission::Edit => args.extend(strings(["--permission-mode", "acceptEdits"])),
+                Permission::Auto => args.extend(strings(["--permission-mode", "auto"])),
                 Permission::Full => args.push("--dangerously-skip-permissions".into()),
             }
             if !allowed.is_empty() {
@@ -106,8 +98,12 @@ pub fn build_command(spec: &TurnSpec, write_prompt_file: impl FnOnce(&str) -> St
             }
         }
         AgentKind::Codex => {
-            let mut flags: Vec<String> =
-                strings(["--json", "--skip-git-repo-check", "-c", "approval_policy=never"]).collect();
+            let mut flags: Vec<String> = strings(["--json", "--skip-git-repo-check"]).collect();
+            // Nobody is there to approve, except codex's own reviewer at the auto level.
+            flags.extend(match permission {
+                Permission::Auto => strings(["-c", "approval_policy=on-request"]),
+                _ => strings(["-c", "approval_policy=never"]),
+            });
             flags.extend(option("-m", model).into_iter().flatten());
             if !effort.is_empty() {
                 flags.extend(["-c".to_string(), format!("model_reasoning_effort={effort}")]);
@@ -115,6 +111,13 @@ pub fn build_command(spec: &TurnSpec, write_prompt_file: impl FnOnce(&str) -> St
             match permission {
                 Permission::Read => flags.extend(strings(["-c", "sandbox_mode=read-only"])),
                 Permission::Edit => flags.extend(strings(["-c", "sandbox_mode=workspace-write"])),
+                // What --approve-for-me sets: `exec resume` does not take the flag.
+                Permission::Auto => flags.extend(strings([
+                    "-c",
+                    "approvals_reviewer=auto_review",
+                    "-c",
+                    "sandbox_mode=workspace-write",
+                ])),
                 Permission::Full => flags.push("--dangerously-bypass-approvals-and-sandbox".into()),
             }
             let mut args = vec!["exec".to_string()];
@@ -144,7 +147,9 @@ pub fn build_command(spec: &TurnSpec, write_prompt_file: impl FnOnce(&str) -> St
             args.extend(option("--effort", effort).into_iter().flatten());
             match permission {
                 Permission::Read => args.extend(strings(["--mode", "plan"])),
-                Permission::Edit => args.extend(strings(["--mode", "accept-edits"])),
+                // shortcut: agy has no reviewer here, so the orchestrator decides. Its own --mode auto needs Windows 11
+                // 24H2, and elsewhere warns and runs in its default mode: use it once fstack can tell that it works.
+                Permission::Edit | Permission::Auto => args.extend(strings(["--mode", "accept-edits"])),
                 Permission::Full => args.push("--dangerously-skip-permissions".into()),
             }
             if !allowed.is_empty() {
@@ -948,6 +953,27 @@ mod tests {
         // Full needs no list.
         assert!(!args(AgentKind::Claude, Permission::Full).contains(&"--allowedTools".to_string()));
         assert!(!args(AgentKind::Agy, Permission::Full).contains(&"--settings".to_string()));
+    }
+
+    #[test]
+    fn auto_hands_approvals_to_the_clis_own_reviewer_and_agy_keeps_to_edits() {
+        let claude = args(AgentKind::Claude, Permission::Auto);
+        assert_eq!(after(&claude, "--permission-mode", 1), ["auto"]);
+        assert_eq!(after(&claude, "--allowedTools", 1), ["Bash(npm test:*)"]);
+        let codex = args(AgentKind::Codex, Permission::Auto);
+        for value in [
+            "approval_policy=on-request",
+            "approvals_reviewer=auto_review",
+            "sandbox_mode=workspace-write",
+        ] {
+            assert!(codex.contains(&value.to_string()), "{value} is missing: {codex:?}");
+        }
+        assert!(!codex.contains(&"approval_policy=never".to_string()));
+        assert!(args(AgentKind::Codex, Permission::Edit).contains(&"approval_policy=never".to_string()));
+        assert_eq!(
+            args(AgentKind::Agy, Permission::Auto),
+            args(AgentKind::Agy, Permission::Edit)
+        );
     }
 
     #[test]

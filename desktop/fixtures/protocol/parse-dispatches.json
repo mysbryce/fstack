@@ -46,7 +46,7 @@
 {"input":"<dispatch to=\"API \">Build it.</dispatch>","output":{"rest":"","dispatches":[{"to":"api","body":"Build it."}],"members":[],"errors":[]}},
 {"input":"<dispatch to=\"api\" to=\"ui\">Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: attribute \"to\" appears twice"]}},
 {"input":"<dispatch to=\"api\" TO=\"ui\">Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: attribute \"to\" appears twice"]}},
-{"input":"<dispatch to=\"api\" modle=\"x\">Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: unknown attribute \"modle\" (allowed: to, agent, model, effort, shared)"]}},
+{"input":"<dispatch to=\"api\" modle=\"x\">Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: unknown attribute \"modle\" (allowed: to, agent, model, effort, shared, permission)"]}},
 {"input":"<dispatch to=\"api\" x>Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: cannot read the attributes at \"x\": write each one as name=\"value\""]}},
 {"input":"<dispatch to=api>Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: cannot read the attributes at \"to=api\": write each one as name=\"value\""]}},
 {"input":"<dispatch to=\"api>Build it.</dispatch>","output":{"rest":"","dispatches":[],"members":[],"errors":["Block 1: cannot read the attributes at \"to=\"api\": write each one as name=\"value\""]}},

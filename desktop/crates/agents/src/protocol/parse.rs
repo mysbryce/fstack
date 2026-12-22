@@ -2,7 +2,7 @@
 //! format checks that make the caller refuse a reply. This is `parseDispatches` of `server/agents/protocol.ts`.
 
 use super::js::{head, is_space, trim};
-use fstack_core::{AgentKind, MemberVerb, PlanBlock, PlanItem, Report, ReportStatus, SharedVisibility};
+use fstack_core::{AgentKind, MemberVerb, Permission, PlanBlock, PlanItem, Report, ReportStatus, SharedVisibility};
 use markdown::{ParseOptions, mdast::Node};
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,9 @@ pub struct Dispatch {
     pub effort: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shared: Option<SharedVisibility>,
+    /// `Full` or nothing: what the orchestrator allows for that one turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<Permission>,
     pub body: String,
 }
 
@@ -54,7 +57,7 @@ pub struct Parsed {
 
 pub const RESERVED_NAMES: [&str; 3] = ["orchestrator", "user", "app"];
 pub const MEMBER_ACTIONS: [&str; 3] = ["stop", "reset", "remove"];
-const ATTRS: [&str; 5] = ["to", "agent", "model", "effort", "shared"];
+const ATTRS: [&str; 6] = ["to", "agent", "model", "effort", "shared", "permission"];
 
 pub fn agent_name(agent: AgentKind) -> &'static str {
     match agent {
@@ -294,6 +297,10 @@ fn read_dispatch(
     if attrs.get("shared").is_some_and(|v| visibility(v).is_none()) {
         fail("shared must be \"yes\" or \"no\"");
     }
+    let full = attrs.get("permission").map(|v| v.eq_ignore_ascii_case("full"));
+    if full == Some(false) {
+        fail("permission must be \"full\", or left out");
+    }
     if RE.dispatch_in_body.is_match(raw_body) {
         fail("a dispatch block cannot contain another one");
     }
@@ -317,6 +324,7 @@ fn read_dispatch(
             model: attrs.get("model").filter(|v| !v.is_empty()).cloned(),
             effort: attrs.get("effort").map(|v| v.to_lowercase()).filter(|v| !v.is_empty()),
             shared: attrs.get("shared").and_then(|v| visibility(v)),
+            permission: (full == Some(true)).then_some(Permission::Full),
             body,
         });
     }
@@ -568,6 +576,7 @@ mod tests {
             model: None,
             effort: None,
             shared: None,
+            permission: None,
             body: body.into(),
         }
     }
@@ -822,6 +831,12 @@ mod tests {
         assert!(indented.dispatches.is_empty());
         error_has("<dispatch to=\"api\" model=\"\">Build.</dispatch>", "model is empty");
         error_has("<dispatch to=\"api\" effort=\" \">Build.</dispatch>", "effort is empty");
+        error_has(
+            "<dispatch to=\"api\" permission=\"edit\">Build.</dispatch>",
+            "permission must be \"full\", or left out",
+        );
+        let full = parse_dispatches("<dispatch to=\"api\" permission=\"Full\">Build.</dispatch>");
+        assert_eq!(full.dispatches[0].permission, Some(Permission::Full));
     }
 
     #[test]

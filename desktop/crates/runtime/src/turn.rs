@@ -19,11 +19,11 @@ use fstack_agents::cli::{AGY_ARG_LIMIT, Parser, TurnEvent, TurnSpec, build_comma
 use fstack_agents::commands::remember_commands;
 use fstack_agents::protocol::{
     Parsed, board_block, format_messages, handoff_block, no_reply_message, orchestrator_preamble, parse_dispatches,
-    protocol_error_message, report_text, shared_block, team_block, transcript, worker_preamble,
+    permission_block, protocol_error_message, report_text, shared_block, team_block, transcript, worker_preamble,
 };
 use fstack_core::{
-    AgentKind, Catalog, LogEntry, LogKind, MemberAction, Msg, Outcome, ReportStatus, Role, SessionStatus, StreamEvent,
-    TaskStatus, TurnChoice, TurnStat, save_cli_commands,
+    AgentKind, Catalog, LogEntry, LogKind, MemberAction, Msg, Outcome, Permission, ReportStatus, Role, SessionStatus,
+    StreamEvent, TaskStatus, TurnChoice, TurnStat, save_cli_commands,
 };
 use fstack_folder::changes::take_baseline;
 use fstack_folder::graph::load_graph;
@@ -54,7 +54,7 @@ struct Launch {
     launch: u64,
     parser: Parser,
     /// The revisions this turn sent: a failed or stopped turn may not have kept them, so they go out again next time.
-    seen: (u64, u64, Option<String>),
+    seen: (u64, u64, Option<String>, Option<Permission>),
 }
 
 /// `granted`: the budget revision a resume's extra turn was granted under. `auto`: the turn counted toward the
@@ -248,7 +248,7 @@ fn begin(
     if let (true, Some(note)) = (gave_handoff, &note) {
         parts.push(handoff_block(note));
     }
-    let seen = (s.shared_rev, s.board_rev, s.team_seen.clone());
+    let seen = (s.shared_rev, s.board_rev, s.team_seen.clone(), s.permission_seen);
     let sees_shared = batch[0].pin.as_ref().map_or(s.shared, |p| p.shared) || lead;
     if !raw && sees_shared && s.shared_rev != rt.saved.shared.rev {
         // A session that never saw any shared context has nothing to clear.
@@ -257,6 +257,10 @@ fn begin(
         }
         let rev = rt.saved.shared.rev;
         rt.session_mut(name)?.shared_rev = rev;
+    }
+    if !raw && lead && (fresh || rt.session(name)?.permission_seen != Some(config.permission)) {
+        parts.push(permission_block(config.permission));
+        rt.session_mut(name)?.permission_seen = Some(config.permission);
     }
     let (board, board_rev) = (rt.saved.board.clone(), rt.session(name)?.board_rev);
     // A new CLI conversation gets the board whenever it has anything; a running one only after someone else changed it.
@@ -288,7 +292,11 @@ fn begin(
             agent,
             model: model.clone(),
             effort: effort.clone(),
-            permission: config.permission,
+            // Read again here: the user may have lowered the level since the orchestrator allowed this turn more.
+            permission: match batch[0].permission {
+                Some(allowed) if config.permission == Permission::Auto => allowed,
+                _ => config.permission,
+            },
             allow: config.allow.clone(),
             resume_id: rt.session(name)?.cli_session_id.clone(),
             prompt,
@@ -443,7 +451,7 @@ async fn drive(ws: Arc<Ws>, l: Launch) {
     if (error.is_some() || stopped)
         && let Some(s) = rt.session_mut(&name)
     {
-        (s.shared_rev, s.board_rev, s.team_seen) = seen;
+        (s.shared_rev, s.board_rev, s.team_seen, s.permission_seen) = seen;
     }
     finish_turn(&mut rt, &name, batch, &text, error, stopped);
 }

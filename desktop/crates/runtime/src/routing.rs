@@ -7,7 +7,8 @@ use crate::state::{MAX_AUTO_TURNS, Rt, Turn, Ws, entry, new_session, now_ms, swi
 use crate::turn::run_turn;
 use fstack_agents::protocol::{Dispatch, RESERVED_NAMES, agent_name, valid_name};
 use fstack_core::{
-    AgentConfig, AgentKind, Effective, LogKind, Msg, Pin, Role, SessionRecord, SessionStatus, SharedVisibility,
+    AgentConfig, AgentKind, Effective, LogKind, Msg, Permission, Pin, Role, SessionRecord, SessionStatus,
+    SharedVisibility,
 };
 use fstack_folder::changes::track;
 use regex::Regex;
@@ -148,6 +149,10 @@ pub fn deliver(rt: &mut Rt, from: &str, d: &Dispatch, pinned: Option<&Effective>
         turn.effort = d_effort.filter(|_| fixed.is_none_or(|f| f.effort.is_empty()));
     }
     if from == "orchestrator" && worker {
+        turn.permission = d.permission;
+        if d.permission.is_some() && rt.saved.workspace.config.permission == Permission::Auto {
+            rt.note("note.fullTurn", Some(params!("name" => d.to.as_str())), None);
+        }
         track_dispatch(rt, &d.to, &d.body);
     }
     enqueue(rt, &d.to, from, &d.body, turn);
@@ -300,11 +305,11 @@ fn pump(rt: &mut Rt, name: &str) {
     // Shown as running with its message still queued; the batch is taken right after, as the page has always seen it.
     rt.touch_session(name);
     // A slash command runs alone so it can be the whole prompt. Messages before it go together, as long as they ask for
-    // the same model, effort and approved settings: one turn cannot run under two. A command bound to a CLI also runs
+    // the same model, effort, permission and approved settings: one turn cannot run under two. A command bound to a CLI also runs
     // alone, so it is checked against the agent on its own and never sent along as text.
     let s = rt.session_mut(name).expect("found above");
     let alone = |m: &Msg| is_slash(s.agent, m) || m.for_agent.is_some() || m.handoff == Some(true);
-    let key = |m: &Msg| (m.model.clone(), m.effort.clone(), m.pin.clone());
+    let key = |m: &Msg| (m.model.clone(), m.effort.clone(), m.permission, m.pin.clone());
     let mut n = 1;
     if !alone(&s.inbox[0]) {
         while n < s.inbox.len() && !alone(&s.inbox[n]) && key(&s.inbox[n]) == key(&s.inbox[0]) {

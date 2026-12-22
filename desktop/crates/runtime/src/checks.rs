@@ -3,7 +3,7 @@
 
 use crate::state::{Rt, agent_kind};
 use fstack_agents::protocol::{Dispatch, MemberTag, agent_name};
-use fstack_core::{AgentKind, MemberVerb, Role, SessionRecord, SharedVisibility};
+use fstack_core::{AgentKind, MemberVerb, Permission, Role, SessionRecord, SharedVisibility};
 
 /// Input tokens (cached ones counted once, as part of input) plus output, across every session.
 pub fn tokens_used(rt: &Rt) -> u64 {
@@ -134,10 +134,13 @@ pub fn check_dispatches(
                     others.join(", ")
                 ));
             }
-            if d_agent.is_some() || d_model.is_some() || d_effort.is_some() || d_shared {
-                fail("only the orchestrator sets agent, model, effort or shared".into());
+            if d_agent.is_some() || d_model.is_some() || d_effort.is_some() || d_shared || d.permission.is_some() {
+                fail("only the orchestrator sets agent, model, effort, shared or permission".into());
             }
             continue;
+        }
+        if d.permission.is_some() && matches!(config.permission, Permission::Read | Permission::Edit) {
+            fail("only the user can allow more than this workspace's permission: leave permission out".into());
         }
         let fixed = config.roster.iter().find(|r| r.name == d.to);
         // A reset in the same reply moves the worker first.
