@@ -326,7 +326,7 @@ impl Updater {
         self.set(Phase::Restart);
         Ok(Applied {
             version: release.version,
-            exe: exe.to_owned(),
+            exe: dir.join(FILES[0]),
             moved,
             phase: self.phase.clone(),
         })
@@ -601,6 +601,17 @@ mod tests {
         assert_eq!(server.hits("/dl/fstack-windows-x64.zip"), 1);
         swap::cleanup(dir, &FILES);
         assert!(!dir.join("fstack.exe.old").exists());
+    }
+
+    /// A second download is saved as `fstack (1).exe`: started again, that one would offer the same update for ever.
+    #[test]
+    fn a_renamed_program_restarts_as_the_new_one() {
+        let (_root, exe) = app();
+        let renamed = exe.with_file_name("fstack (1).exe");
+        fs::rename(&exe, &renamed).unwrap();
+        let (_server, updater) = serve_release(None, new_zip());
+        let applied = updater.apply_to(&renamed, || false).unwrap();
+        assert_eq!(fs::read_to_string(&applied.exe).unwrap(), "new fstack.exe");
     }
 
     #[test]
