@@ -47,6 +47,10 @@ pub fn pump(cx: &mut TestAppContext, what: &str, mut until: impl FnMut(&mut Test
     }
 }
 
+/// Shutting a runtime down stops the language servers of the whole process: a test that does so holds this to write, and
+/// one that completes code holds it to read.
+pub static SERVERS: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
+
 /// Where `cargo` puts a `[[bin]]` of the workspace: the standin is the runtime's, and `cargo test -p fstack-app` does not
 /// build it on its own.
 fn standin() -> PathBuf {
