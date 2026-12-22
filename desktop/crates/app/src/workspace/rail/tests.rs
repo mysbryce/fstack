@@ -5,12 +5,11 @@ use super::dialogs::BranchEvent;
 use super::{Act, Rail, RailEvent, Tab, Target, mount};
 use crate::backend;
 use crate::testing::{self, Lab, meeting, pump};
-use crate::workspace::WorkspacePage;
+use crate::workspace::{POLL, WorkspacePage};
 use fstack_core::{BoardEdit, GitOp, RepoState, TaskStatus};
 use gpui_kit::{
-    App, AppContext as _, AvailableSpace, Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers,
-    ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, WeakEntity, Window, WindowHandle, div,
-    point, px, size,
+    App, AppContext as _, Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, Render,
+    Styled as _, TestAppContext, VisualTestContext, WeakEntity, Window, WindowHandle, div, point, px,
 };
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -161,18 +160,11 @@ impl Rig {
         self.idle(cx);
     }
 
-    /// Draws the page whole, in the state it is in: a view that cannot paint a state fails here.
-    fn paint(&self, cx: &mut TestAppContext) {
-        let view = self.window.root(cx).unwrap();
-        let cx = VisualTestContext::from_window(*self.window.deref(), cx).into_mut();
-        let space = size(AvailableSpace::Definite(px(1280.)), AvailableSpace::Definite(px(800.)));
-        cx.draw(point(px(0.), px(0.)), space, |_, _| {
-            div().size_full().flex().child(view)
-        });
-    }
-
-    /// Draws the window itself, so that the frame stays for a click to land on.
+    /// Draws the window itself, so that the frame stays for a click to land on: a view that cannot paint its state fails here.
     fn show(&self, cx: &mut TestAppContext) {
+        // The page reads the runtime's events on a timer: it hears of them first, or it draws what was there before.
+        cx.executor().advance_clock(POLL);
+        cx.run_until_parked();
         cx.update_window(self.window.into(), |_, window, cx| {
             window.refresh();
             window.draw(cx).clear(cx);
@@ -228,7 +220,7 @@ fn a_session_is_focused_and_a_worker_removed(cx: &mut TestAppContext) {
             })
             .unwrap()
     });
-    rig.paint(cx);
+    rig.show(cx);
 
     // Focusing a session turns the feed and the next message to it; focusing it again lets go.
     rig.rail(cx, |rail, _, cx| rail.focus_session(Some("alpha".into()), cx));
@@ -241,7 +233,7 @@ fn a_session_is_focused_and_a_worker_removed(cx: &mut TestAppContext) {
             .unwrap()
     };
     assert_eq!(focus(cx), (Some("alpha".into()), "alpha".into()));
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, _, cx| rail.focus_session(None, cx));
     assert_eq!(focus(cx), (None, "orchestrator".into()));
 
@@ -249,7 +241,7 @@ fn a_session_is_focused_and_a_worker_removed(cx: &mut TestAppContext) {
     rig.rail(cx, |rail, _, cx| rail.focus_session(Some("beta".into()), cx));
     rig.rail(cx, |rail, window, cx| rail.ask_remove("beta".into(), window, cx));
     assert!(rig.read(cx, |r| r.dialogs.ask.is_some()));
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, window, cx| rail.answer(None, window, cx));
     assert!(rig.read(cx, |r| r.dialogs.ask.is_none()));
     assert!(rig.lab.state(&rig.id).sessions.iter().any(|x| x.name == "beta"));
@@ -261,19 +253,19 @@ fn a_session_is_focused_and_a_worker_removed(cx: &mut TestAppContext) {
     });
     pump(cx, "the page to follow", |cx| focus(cx).0.is_none());
     assert_eq!(focus(cx), (None, "orchestrator".into()));
-    rig.paint(cx);
+    rig.show(cx);
 }
 
 #[gpui_kit::test]
 fn the_board_is_edited_from_the_rail(cx: &mut TestAppContext) {
     let rig = Rig::new(cx, json!([]), |_| {});
     rig.tab(cx, Tab::Tasks);
-    rig.paint(cx);
+    rig.show(cx);
     let board = || rig.lab.state(&rig.id).board;
 
     // The goal opens in a box, and leaving it with new text keeps the text.
     rig.rail(cx, |rail, window, cx| rail.edit_goal(window, cx));
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, window, cx| {
         let goal = rail.board.goal.clone().expect("the goal box is open");
         goal.update(cx, |input, cx| input.set_value("Ship the wishlist", window, cx));
@@ -299,7 +291,6 @@ fn the_board_is_edited_from_the_rail(cx: &mut TestAppContext) {
     );
     assert_eq!(rig.text(cx, |r, cx| r.board.add.read(cx).value().to_string()), "");
     // The rows are drawn from the page's state, which hears of a task after the runtime has it.
-    // From here on `show`, as `paint` leaves an open menu's deferred draw behind for the next frame to panic on.
     pump(cx, "the page to know both tasks", |cx| {
         rig.window
             .read_with(cx, |_, cx| {
@@ -472,7 +463,7 @@ fn a_file_opens_from_the_tree_and_its_path_goes_into_the_message_or_the_clipboar
         rail.act(Act::Open("src/a.ts".into()), window, cx)
     });
     assert_eq!(*rig.opened.borrow(), ["file src/a.ts", "file src/a.ts"]);
-    rig.paint(cx);
+    rig.show(cx);
 
     // The right-click menu of a file: its path for the message, to copy, to copy whole, and to view.
     let at = point(px(500.), px(300.));
@@ -545,7 +536,7 @@ fn changes_show_who_made_them_with_their_diff_and_a_baseline_that_moves(cx: &mut
     rig.tab(cx, Tab::Git);
     rig.rail(cx, |rail, window, cx| rail.reload(window, cx));
     rig.idle(cx);
-    rig.paint(cx);
+    rig.show(cx);
 
     let files = rig.files(cx);
     let paths: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
@@ -567,7 +558,7 @@ fn changes_show_who_made_them_with_their_diff_and_a_baseline_that_moves(cx: &mut
         .expect("the diff is read");
     assert!(diff.parts.iter().any(|p| p.text.contains("+two")), "{diff:?}");
     assert!(rig.read(cx, |r| r.diffs.open.contains("a.txt")));
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, window, cx| rail.toggle_diff("a.txt".into(), window, cx));
     assert!(rig.read(cx, |r| r.diffs.open.is_empty()));
 
@@ -577,7 +568,7 @@ fn changes_show_who_made_them_with_their_diff_and_a_baseline_that_moves(cx: &mut
         r.changes()
             .is_some_and(|c| !c.files.is_empty() && c.files.iter().all(|f| f.by.is_none()))
     });
-    rig.paint(cx);
+    rig.show(cx);
 }
 
 #[gpui_kit::test]
@@ -588,7 +579,7 @@ fn every_git_operation_goes_through_the_rail(cx: &mut TestAppContext) {
     rig.tab(cx, Tab::Git);
     let overview = rig.read(cx, |r| r.git.overview.data.clone()).expect("git is read");
     assert_eq!(overview.branch.as_deref(), Some("main"));
-    rig.paint(cx);
+    rig.show(cx);
 
     // Staging, one file and all, and taking it back.
     write("a.txt", "one\nedited\n");
@@ -700,7 +691,7 @@ fn every_git_operation_goes_through_the_rail(cx: &mut TestAppContext) {
         rig.read(cx, |r| r.dialogs.ask.is_some()),
         "the rail asks whether to delete it anyway"
     );
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, window, cx| rail.answer(Some(String::new()), window, cx));
     rig.idle(cx);
     assert_eq!(git(&work, &["branch", "--list", "wip"]), "");
@@ -772,7 +763,7 @@ fn every_git_operation_goes_through_the_rail(cx: &mut TestAppContext) {
             .as_ref()
             .is_some_and(|o| o.log.first().is_some_and(|c| c.subject.starts_with("Revert")))
     });
-    rig.paint(cx);
+    rig.show(cx);
 
     // Push, fetch and pull against the remote beside the folder, which another clone moves.
     assert_eq!(rig.op(cx, GitOp::Push), None);
@@ -826,7 +817,7 @@ fn every_git_operation_goes_through_the_rail(cx: &mut TestAppContext) {
         r.changes()
             .is_some_and(|c| c.files.iter().any(|f| f.conflict == Some(true)))
     });
-    rig.paint(cx);
+    rig.show(cx);
     assert_eq!(rig.op(cx, GitOp::AbortMerge), None);
     assert!(!work.join(".git").join("MERGE_HEAD").exists());
     rig.until(cx, "the conflict to go", |r| {
@@ -844,14 +835,14 @@ fn a_folder_without_a_repository_can_be_given_one(cx: &mut TestAppContext) {
         rig.read(cx, |r| r.git.overview.data.as_ref().map(|o| o.state)),
         Some(RepoState::Norepo)
     );
-    rig.paint(cx);
+    rig.show(cx);
     assert_eq!(rig.op(cx, GitOp::Init), None);
     assert!(rig.lab.work.join(".git").exists());
     assert_eq!(
         rig.read(cx, |r| r.git.overview.data.as_ref().map(|o| o.state)),
         Some(RepoState::Ok)
     );
-    rig.paint(cx);
+    rig.show(cx);
 }
 
 #[gpui_kit::test]
@@ -864,7 +855,7 @@ fn the_branch_dialog_and_a_commit_are_worked_from_the_rail(cx: &mut TestAppConte
 
     // The dialog lists the branches, local and remote, and each button is one of the operations above.
     rig.rail(cx, |rail, window, cx| rail.open_branches(window, cx));
-    rig.paint(cx);
+    rig.show(cx);
     let dialog = rig
         .read(cx, |r| r.dialogs.branches.clone())
         .expect("the dialog is open");
@@ -881,7 +872,7 @@ fn the_branch_dialog_and_a_commit_are_worked_from_the_rail(cx: &mut TestAppConte
     // Merging and deleting ask first; renaming asks for the new name, and nothing typed leaves it as it is.
     emit(&rig, cx, BranchEvent::Merge("side".into()));
     assert!(rig.read(cx, |r| r.dialogs.ask.is_some()));
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, window, cx| rail.answer(Some(String::new()), window, cx));
     rig.idle(cx);
     emit(&rig, cx, BranchEvent::Rename("side".into()));
@@ -895,7 +886,7 @@ fn the_branch_dialog_and_a_commit_are_worked_from_the_rail(cx: &mut TestAppConte
     rig.rail(cx, |rail, window, cx| rail.answer(Some(String::new()), window, cx));
     rig.idle(cx);
     assert_eq!(git(&work, &["branch", "--list", "renamed"]), "");
-    rig.paint(cx);
+    rig.show(cx);
     emit(&rig, cx, BranchEvent::Close);
     assert!(rig.read(cx, |r| r.dialogs.branches.is_none()));
 
@@ -916,7 +907,7 @@ fn the_branch_dialog_and_a_commit_are_worked_from_the_rail(cx: &mut TestAppConte
             patch.text
         );
     });
-    rig.paint(cx);
+    rig.show(cx);
 
     // The right-click menu of a commit: its short hash for the message, its full one to copy, a branch from it, a revert.
     let (short, subject) = (sha[..7].to_owned(), "second".to_owned());
@@ -943,7 +934,7 @@ fn the_branch_dialog_and_a_commit_are_worked_from_the_rail(cx: &mut TestAppConte
         rig.read(cx, |r| r.dialogs.ask.is_some()),
         "a branch from here asks for a name"
     );
-    rig.paint(cx);
+    rig.show(cx);
     rig.rail(cx, |rail, window, cx| rail.answer(Some("from-here".into()), window, cx));
     rig.idle(cx);
     assert_eq!(git(&work, &["branch", "--show-current"]), "from-here");
