@@ -4,6 +4,7 @@
 use super::eid;
 use super::{Act, Loaded, Rail, Target, backend};
 use crate::ui::{BtnSize, Button, ScrollY, Size, TextArea, Tip, Tw, Ui, Variant, checkbox, icon, ring_shadow};
+use crate::workspace::markdown::Spread;
 use fstack_core::{GitCommit, GitOp, GitOverview, Locale, Param, RepoState};
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -263,7 +264,9 @@ impl Rail {
             .children(open.then(|| div().pt(ui.r(0.375)).child(body)))
     }
 
-    fn commit_row(&self, ui: &Ui, c: &GitCommit, cx: &mut Context<Self>) -> AnyElement {
+    /// `meta` is the height of the row's second line: the page's is 14.66px, which GPUI rounds, so rows take whole pixels
+    /// that keep the total.
+    fn commit_row(&self, ui: &Ui, c: &GitCommit, meta: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let tk = ui.tk;
         let (sha, subject) = (c.sha.clone(), c.subject.clone());
         let target = Target::Commit {
@@ -317,6 +320,7 @@ impl Rail {
                     .min_w_0()
                     .gap(ui.r(0.375))
                     .text(ui, Size::Rem(0.6875))
+                    .h(meta)
                     // The button's `text-xs` line height is what the spans inherit.
                     .line_height(relative(4. / 3.))
                     .text_color(tk.muted_foreground)
@@ -688,12 +692,16 @@ impl Rail {
                             .child(icon("trash", ui.r(0.875), tk.foreground)),
                     )
             }));
+        let mut spread = Spread::default();
         let history = div()
             .flex()
             .flex_col()
             .gap(ui.r(0.125))
             .px(ui.r(0.75))
-            .children(o.log.iter().map(|c| self.commit_row(ui, c, cx)))
+            .children(o.log.iter().map(|c| {
+                let meta = px(spread.next(ui.rem * 0.6875 * 4. / 3.));
+                self.commit_row(ui, c, meta, cx)
+            }))
             .when(o.log.is_empty(), |d| {
                 d.child(
                     div()
