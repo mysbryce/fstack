@@ -1,6 +1,7 @@
 //! The rail driven the way a person drives it, over a team on stand-in CLIs and a scratch git repository: what each panel
 //! asks of the runtime is read back from the runtime, and from git itself. Every state is drawn once.
 
+use super::changes::LINES;
 use super::dialogs::BranchEvent;
 use super::{Act, Rail, RailEvent, Tab, Target, mount};
 use crate::backend;
@@ -9,7 +10,8 @@ use crate::workspace::{POLL, WorkspacePage};
 use fstack_core::{BoardEdit, GitOp, RepoState, TaskStatus};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, Render,
-    Styled as _, TestAppContext, VisualTestContext, WeakEntity, Window, WindowHandle, div, point, px,
+    ScrollDelta, ScrollEvent, Styled as _, TestAppContext, VisualTestContext, WeakEntity, Window, WindowHandle, div,
+    point, px,
 };
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -978,6 +980,42 @@ fn a_branch_named_while_git_works_waits_for_it(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes("enter");
     rig.idle(vcx);
     assert_eq!(git(&rig.lab.work, &["branch", "--show-current"]), "made");
+}
+
+#[gpui_kit::test]
+fn a_patch_shown_in_part_says_so(cx: &mut TestAppContext) {
+    let rig = Rig::new(cx, json!([]), repo);
+    std::fs::write(rig.lab.work.join("a.txt"), "line\n".repeat(LINES + 500)).unwrap();
+    rig.tab(cx, Tab::Git);
+    rig.rail(cx, |rail, window, cx| rail.reload(window, cx));
+    rig.idle(cx);
+    rig.rail(cx, |rail, window, cx| rail.toggle_diff("a.txt".into(), window, cx));
+    rig.idle(cx);
+    rig.show(cx);
+    let drawn = |cx: &mut TestAppContext, selector| {
+        VisualTestContext::from_window(*rig.window.deref(), cx)
+            .into_mut()
+            .debug_bounds(selector)
+            .is_some()
+    };
+    assert!(drawn(cx, "diff-cut"));
+
+    git(&rig.lab.work, &["commit", "-qam", "long"]);
+    let sha = git(&rig.lab.work, &["rev-parse", "HEAD"]);
+    rig.rail(cx, |rail, window, cx| rail.open_show(sha, "long".into(), window, cx));
+    let show = rig.read(cx, |r| r.dialogs.show.clone()).unwrap();
+    pump(cx, "the patch", |cx| show.read_with(cx, |d, _| !d.patch().pending()));
+    rig.show(cx);
+    // The note is at the end of the patch.
+    VisualTestContext::from_window(*rig.window.deref(), cx)
+        .into_mut()
+        .simulate_event(ScrollEvent {
+            position: point(px(900.), px(500.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-1e6))),
+            ..Default::default()
+        });
+    rig.show(cx);
+    assert!(drawn(cx, "patch-cut"));
 }
 
 #[test]

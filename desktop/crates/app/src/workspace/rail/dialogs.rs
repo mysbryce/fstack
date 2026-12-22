@@ -673,6 +673,7 @@ impl Render for ShowDialog {
                 let line = ui.rem * 0.6875 * 1.625;
                 let mut spread = Spread::default();
                 let mut height = ui.rem;
+                let cut = shown.text.trim_end().split('\n').nth(super::changes::LINES).is_some();
                 let rows = shown
                     .text
                     .split('\n')
@@ -719,9 +720,10 @@ impl Render for ShowDialog {
                             .line_height(relative(1.625))
                             .children(rows),
                     )
-                    .when(shown.truncated, |d| {
+                    .when(shown.truncated || cut, |d| {
                         d.child(
                             div()
+                                .debug_selector(|| "patch-cut".into())
                                 .px(ui.r(0.75))
                                 .pb(ui.r(0.5))
                                 .text(&ui, Size::Xs)
