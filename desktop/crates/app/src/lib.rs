@@ -272,7 +272,7 @@ pub fn run() {
         let mut runtime = Some(env.runtime.clone());
         cx.on_window_closed(move |cx, _| {
             if cx.windows().is_empty() {
-                // After the window's views are dropped, so that nothing else still holds the runtime.
+                // After the window's views are dropped.
                 let runtime = runtime.take();
                 cx.defer(move |cx| windows_gone(runtime, cx));
             }

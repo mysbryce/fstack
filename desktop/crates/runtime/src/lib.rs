@@ -88,7 +88,7 @@ pub struct Runtime {
     /// Why each workspace file that could not be read was left out: its path and the error.
     pub unread: Vec<String>,
     // Held so the threads the async methods run on live as long as the runtime does.
-    tokio: Option<tokio::runtime::Runtime>,
+    tokio: std::sync::Mutex<Option<tokio::runtime::Runtime>>,
 }
 
 type Reply<T> = Result<T, ApiError>;
@@ -144,7 +144,7 @@ impl Runtime {
         Ok(Runtime {
             shared,
             unread,
-            tokio: Some(tokio),
+            tokio: Some(tokio).into(),
         })
     }
 
@@ -563,7 +563,11 @@ impl Runtime {
 
     /// Saves every workspace, stops every CLI with its processes, and ends the language servers. A session that was
     /// running starts again as idle, with a note, when the runtime next starts.
-    pub fn shutdown(mut self) {
+    /// A call another thread still waits on is cut off: a quitting app does not wait for it.
+    pub fn shutdown(&self) {
+        let Some(tokio) = self.tokio.lock().unwrap_or_else(|p| p.into_inner()).take() else {
+            return;
+        };
         let all: Vec<Arc<Ws>> = self
             .shared
             .workspaces
@@ -581,7 +585,6 @@ impl Runtime {
             workspaces::close(&mut rt);
             pids.extend(rt.procs.values().map(|p| p.pid));
         }
-        let tokio = self.tokio.take().expect("the runtime runs until it is shut down");
         tokio.block_on(async {
             for pid in pids {
                 fstack_folder::exec::kill(pid).await;
@@ -595,7 +598,7 @@ impl Runtime {
 impl Drop for Runtime {
     // Dropped without `shutdown`: a tokio runtime waits for its tasks, and a CLI that runs never ends them.
     fn drop(&mut self) {
-        if let Some(tokio) = self.tokio.take() {
+        if let Some(tokio) = self.tokio.get_mut().unwrap_or_else(|p| p.into_inner()).take() {
             tokio.shutdown_background();
         }
     }
