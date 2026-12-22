@@ -459,6 +459,15 @@ impl CodeEditor {
         // The text starts 3.5rem in, after the line numbers, and 12px down; JetBrains Mono is 0.6em wide.
         let x = ui.r(3.5) + ui.r(0.45) * menu.col as f32 + scroll.x;
         let y = ui.steps().next(0.75) + ui.r(1.25) * (menu.line + 1) as f32 + scroll.y;
+        // The page's menu makes its box scroll further; this one would be cut off, so it goes over the word instead.
+        let height = (ui.r(1.25) * menu.items.len() as f32 + ui.r(0.5) + px(2.)).min(ui.r(15.));
+        let over = y - ui.r(1.25) - height;
+        let room = self.state.read(cx).input_bounds().size.height;
+        let y = if room > px(0.) && y + height > room && over >= px(0.) {
+            over
+        } else {
+            y
+        };
         let rows = menu.items.iter().enumerate().map(|(i, s)| {
             let name = match s.kind {
                 Some(2..=4) => "square-function",
@@ -499,6 +508,7 @@ impl CodeEditor {
         Some(
             div()
                 .id("suggestions")
+                .debug_selector(|| "suggestions".into())
                 .absolute()
                 .left(x)
                 .top(y)
@@ -639,9 +649,10 @@ mod tests {
     use fstack_core::{Suggestion, Suggestions};
     use gpui_kit::{
         AnyWindowHandle, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
-        TestAppContext, Window, WindowHandle, div,
+        TestAppContext, VisualTestContext, Window, WindowHandle, div, px,
     };
     use std::cell::Cell;
+    use std::ops::Deref;
     use std::rc::Rc;
 
     struct Host(Entity<CodeEditor>);
@@ -787,6 +798,20 @@ mod tests {
         );
         keys(cx, window, "shift-tab");
         assert_eq!(text(cx), "if (a) {\n    b\n    ", "and Shift+Tab moves them back");
+    }
+
+    #[gpui_kit::test]
+    fn the_menu_goes_over_the_word_on_the_last_line_in_view(cx: &mut TestAppContext) {
+        let (window, _) = open(cx, &format!("{}cart.", "line\n".repeat(200)));
+        keys(cx, window, "ctrl-space");
+        let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
+        vcx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let menu = vcx.debug_bounds("suggestions").expect("the menu is drawn");
+        let end = vcx.update(|window, _| window.viewport_size().height);
+        assert!(menu.top() > px(0.) && menu.bottom() <= end, "{menu:?} in {end:?}");
     }
 
     #[gpui_kit::test]
