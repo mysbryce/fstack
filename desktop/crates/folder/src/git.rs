@@ -371,6 +371,15 @@ fn read_failed(e: std::io::Error) -> GitError {
     GitError::new("err.gitFailed").with("message", e.to_string())
 }
 
+/// Whether the last commit has this file, so that discarding its change brings it back. In a conflict the status does
+/// not say: both sides may have added it.
+async fn in_head(cwd: &Path, f: &fstack_core::FileChange) -> bool {
+    match f.conflict {
+        Some(true) => git(cwd, &["cat-file", "-e", &format!("HEAD:./{}", f.path)]).await.code == 0,
+        _ => f.kind != fstack_core::ChangeKind::Added,
+    }
+}
+
 /// Runs one action in the workspace folder. Names, refs and paths must be ones the repository has now (a path: one
 /// `git status` lists), so nothing a request makes up reaches git as an option or a pathspec. `busy`: a CLI is running.
 pub async fn run_op(cwd: &Path, op: &GitOp, busy: bool) -> Result<(), GitError> {
@@ -437,7 +446,7 @@ pub async fn run_op(cwd: &Path, op: &GitOp, busy: bool) -> Result<(), GitError> 
                         let p = f.path.as_str();
                         if f.kind == fstack_core::ChangeKind::Untracked {
                             run(cwd, &[LIT, "clean", "-f", "-q", "--", p], LOCAL).await?;
-                        } else if f.kind == fstack_core::ChangeKind::Added || o.head.is_empty() {
+                        } else if o.head.is_empty() || !in_head(cwd, f).await {
                             run(cwd, &[LIT, "rm", "-f", "-q", "--", p], LOCAL).await?;
                         } else if let Some(from) = &f.from {
                             run(
@@ -842,5 +851,36 @@ mod tests {
         assert!(
             parse_branch("refs/remotes/origin/HEAD\0origin\0abc\0\0\0\0 \0s").is_none() && parse_branch("").is_none()
         );
+    }
+
+    #[tokio::test]
+    async fn discarding_a_conflict_brings_back_the_branch_s_own_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        g(dir, &["init", "-q", "-b", "main"]);
+        write(dir, "base.txt", "base\n");
+        write(dir, "ours-gone.txt", "base\n");
+        g(dir, &["add", "."]);
+        g(dir, &["commit", "-qm", "base"]);
+        g(dir, &["checkout", "-qb", "theirs"]);
+        write(dir, "both.txt", "theirs\n");
+        write(dir, "ours-gone.txt", "theirs\n");
+        g(dir, &["add", "."]);
+        g(dir, &["commit", "-qm", "theirs"]);
+        g(dir, &["checkout", "-q", "main"]);
+        write(dir, "both.txt", "ours\n");
+        fs::remove_file(dir.join("ours-gone.txt")).unwrap();
+        g(dir, &["add", "-A"]);
+        g(dir, &["commit", "-qm", "ours"]);
+        let merge = ["-c", "user.email=t@t", "-c", "user.name=t", "merge", "-q", "theirs"];
+        assert_eq!(git(dir, &merge).await.code, 1, "a conflict");
+        for path in ["both.txt", "ours-gone.txt"] {
+            op(dir, json!({ "op": "discard", "paths": [path] }), false)
+                .await
+                .unwrap();
+        }
+        let both = fs::read_to_string(dir.join("both.txt")).unwrap();
+        assert_eq!(both.replace('\r', ""), "ours\n");
+        assert!(!dir.join("ours-gone.txt").exists());
     }
 }
