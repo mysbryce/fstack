@@ -342,10 +342,18 @@ impl Toolbox {
     fn edit(&self, a: &Value) -> Run<String> {
         let file = self.at(a.get("path"))?;
         let name = js::display(a.get("path"));
-        let raw = String::from_utf8_lossy(&read_file(&file)?).into_owned();
+        // Read loosely, the bytes that are not text would be written back as U+FFFD.
+        let raw = String::from_utf8(read_file(&file)?)
+            .map_err(|_| format!("{name} is not UTF-8 text: edit it with a command that knows its encoding"))?;
         // Matched on \n endings, so a model that writes \n still edits a CRLF file, which keeps CRLF.
-        let crlf = raw.contains("\r\n");
-        let text = if crlf { raw.replace("\r\n", "\n") } else { raw };
+        let text = raw.replace("\r\n", "\n");
+        // Where `text` lost a \r, to find a place of it in the file again.
+        let lost: Vec<usize> = raw
+            .match_indices("\r\n")
+            .enumerate()
+            .map(|(i, (at, _))| at - i)
+            .collect();
+        let in_raw = |at: usize| at + lost.partition_point(|l| *l < at);
         let edits = a
             .get("edits")
             .and_then(Value::as_array)
@@ -375,13 +383,16 @@ impl Toolbox {
         }
         let (mut out, mut pos) = (String::new(), 0);
         for (from, to, new) in &spans {
-            out.push_str(&text[pos..*from]);
-            out.push_str(new);
-            pos = *to;
+            out.push_str(&raw[pos..in_raw(*from)]);
+            if lost.is_empty() {
+                out.push_str(new);
+            } else {
+                out.push_str(&new.replace('\n', "\r\n"));
+            }
+            pos = in_raw(*to);
         }
-        out.push_str(&text[pos..]);
-        std::fs::write(&file, if crlf { out.replace('\n', "\r\n") } else { out })
-            .map_err(|e| fs_err("open", &file, e))?;
+        out.push_str(&raw[pos..]);
+        std::fs::write(&file, out).map_err(|e| fs_err("open", &file, e))?;
         let n = spans.len();
         Ok(format!(
             "edited {}: {n} change{}",
@@ -1039,6 +1050,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn edit_leaves_a_file_that_is_not_utf8_as_it_is() {
+        let dir = tmp();
+        // "caf\xe9" in Windows-1252: read as text, its last letter is a replacement character.
+        let old = b"caf\xe9\nprice\n";
+        std::fs::write(dir.path().join("old.txt"), old).unwrap();
+        let t = toolbox(dir.path(), Permission::Edit);
+        let args = json!({ "path": "old.txt", "edits": [{ "oldText": "price", "newText": "cost" }] });
+        let err = t.run("edit", &args).await.unwrap_err();
+        assert!(err.contains("not UTF-8"), "{err}");
+        assert_eq!(std::fs::read(dir.path().join("old.txt")).unwrap(), old);
+    }
+
+    #[tokio::test]
+    async fn edit_changes_no_line_ending_outside_the_text_it_replaces() {
+        let dir = tmp();
+        std::fs::write(dir.path().join("mixed.txt"), "one\r\ntwo\nthree\r\nfour\n").unwrap();
+        let t = toolbox(dir.path(), Permission::Edit);
+        let args = json!({ "path": "mixed.txt", "edits": [{ "oldText": "two\nthree\n", "newText": "2\n3\n" }] });
+        text(&t, "edit", args).await;
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("mixed.txt")).unwrap(),
+            "one\r\n2\r\n3\r\nfour\n"
+        );
+    }
+
+    #[tokio::test]
     async fn read_grep_find_and_ls_work_on_a_folder_that_is_not_a_git_repo() {
         let dir = tmp();
         let t = toolbox(dir.path(), Permission::Edit);
@@ -1122,6 +1159,27 @@ mod tests {
     }
 
     #[test]
+    fn a_process_a_command_leaves_running_does_not_hold_the_tool() {
+        let dir = tmp();
+        let t = toolbox(dir.path(), Permission::Full);
+        let leave = if cfg!(windows) {
+            "Start-Process -NoNewWindow ping '-n 30 127.0.0.1'; 'started'"
+        } else {
+            "sleep 30 & echo started"
+        };
+        let start = std::time::Instant::now();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let out = rt.block_on(text(&t, "shell", json!({ "command": leave })));
+        // Its drop would wait for the read that process still holds up.
+        rt.shutdown_background();
+        assert!(out.contains("started"), "{out}");
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    }
+
+    #[test]
     fn powershells_clixml_errors_read_as_their_text_without_progress_records() {
         let raw = "out\r\n#< CLIXML\r\n<Objs Version=\"1.1.0.1\" xmlns=\"x\"><Obj S=\"progress\" RefId=\"0\"><TN RefId=\"0\"><T>A</T></TN></Obj>\
             <S S=\"Error\">bad &amp; &lt;worse&gt;_x000D__x000A_</S><S S=\"Error\">    + CategoryInfo : x_x000D__x000A_</S></Objs>";
@@ -1180,27 +1238,6 @@ mod tests {
             calls.len(),
             wrong.join("\n")
         );
-    }
-
-    #[test]
-    fn a_process_a_command_leaves_running_does_not_hold_the_tool() {
-        let dir = tmp();
-        let t = toolbox(dir.path(), Permission::Full);
-        let leave = if cfg!(windows) {
-            "Start-Process -NoNewWindow ping '-n 30 127.0.0.1'; 'started'"
-        } else {
-            "sleep 30 & echo started"
-        };
-        let start = std::time::Instant::now();
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-        let out = rt.block_on(text(&t, "shell", json!({ "command": leave })));
-        // Its drop would wait for the read that process still holds up.
-        rt.shutdown_background();
-        assert!(out.contains("started"), "{out}");
-        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
     }
 
     #[test]
