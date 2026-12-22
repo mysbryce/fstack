@@ -31,6 +31,8 @@ pub use dialogs::RailDialogs;
 pub enum RailEvent {
     OpenFile(String),
     OpenGraph,
+    /// Something went into the message box, which is on the workspace's own tab.
+    ShowWorkspace,
 }
 
 impl EventEmitter<RailEvent> for Rail {}
@@ -322,6 +324,7 @@ impl Rail {
     fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(page) = self.page.upgrade() {
             page.update(cx, |page, cx| page.insert(text, window, cx));
+            cx.emit(RailEvent::ShowWorkspace);
         }
     }
 

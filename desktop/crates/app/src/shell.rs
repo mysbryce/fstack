@@ -554,6 +554,7 @@ impl Shell {
             let tab = match event {
                 RailEvent::OpenFile(path) => PageTab::file(&id, path),
                 RailEvent::OpenGraph => PageTab::graph(&id),
+                RailEvent::ShowWorkspace => PageTab::workspace(&id),
             };
             tabs.update(cx, |tabs, cx| tabs.go(tab, None, cx));
         })
@@ -941,6 +942,12 @@ mod tests {
         assert!(mount.read_with(cx, |m, _| m.covered()), "a file covers the feed");
         let body = mount.read_with(cx, |m, _| m.body().clone());
         assert!(body.read_with(cx, |b, _| b.file_view().is_some()));
+
+        // The same for a path the rail puts in the message.
+        rail.update(cx, |_, cx| cx.emit(RailEvent::ShowWorkspace));
+        assert_eq!(tabs.read_with(cx, |t, _| t.active().cloned()), Some(own.clone()));
+        rail.update(cx, |_, cx| cx.emit(RailEvent::OpenFile("a.ts".into())));
+        paint(cx);
 
         // "Put path in the message" on the file: back to the workspace's own tab, where the message box is.
         body.update(cx, |_, cx| cx.emit(BodyEvent::Insert("a.ts".into())));
