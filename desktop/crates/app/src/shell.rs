@@ -696,10 +696,15 @@ mod tests {
     use super::{AgentKind, Env, PageTab, Route, Shell, Tab, Ui, backend};
     use crate::prefs::{self, Prefs};
     use crate::tabs::{BodyEvent, Draft, TabsEvent};
+    use crate::testing::Lab;
     use crate::update::Ready;
     use crate::workspace::RailEvent;
     use fstack_core::Locale;
-    use gpui_kit::{AppContext as _, Modifiers, TestAppContext, VisualTestContext, WindowHandle, point, px};
+    use gpui_kit::{
+        AppContext as _, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+        WindowHandle, point, px,
+    };
+    use serde_json::json;
     use std::ops::Deref;
 
     /// A shell over an empty data folder, with a real folder to make workspaces in.
@@ -1142,6 +1147,161 @@ mod tests {
         notice.update(cx, |_, cx| cx.emit(Ready));
         cx.run_until_parked();
         assert!(cx.windows().is_empty(), "with nothing to lose it closes at once");
+    }
+
+    /// Presses, moves, scrolls and types at random all over the app, on a team of stand-ins: nothing a person can reach may
+    /// panic. `FSTACK_MONKEY` is how many seconds it goes on for, past its first run.
+    #[gpui_kit::test]
+    fn a_monkey_finds_nothing_that_panics(cx: &mut TestAppContext) {
+        crate::testing::init(cx);
+        let more = std::env::var("FSTACK_MONKEY").ok().and_then(|s| s.parse().ok());
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(more.unwrap_or(0));
+        let first = more.map_or(1, |_| std::process::id() as u64 * 1000);
+        for seed in first.. {
+            monkey(cx, seed, if more.is_some() { 1500 } else { 600 });
+            if std::time::Instant::now() >= until {
+                break;
+            }
+        }
+    }
+
+    fn monkey(cx: &mut TestAppContext, seed: u64, steps: usize) {
+        println!("seed {seed}");
+        let reply = "## Done\n\n- [a.ts](a.ts) and `b.md`\n- <https://example.com>\n\n```ts\nexport const a = 1;\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+        let task = "<dispatch to=\"alpha\" agent=\"codex\" task=\"Write it\">\nWrite it.\n</dispatch>";
+        let lab = Lab::new(json!([
+            { "for": "claude", "match": ["[from user]\nbuild it"], "reply": format!("{reply}\n{task}") },
+            { "for": "claude", "reply": reply },
+            { "for": "codex", "reply": reply },
+        ]));
+        let git = |args: &[&str]| {
+            let mut git = std::process::Command::new("git");
+            #[cfg(windows)]
+            std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
+            let who = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            assert!(
+                git.args(who)
+                    .args(args)
+                    .current_dir(&lab.work)
+                    .output()
+                    .unwrap()
+                    .status
+                    .success()
+            );
+        };
+        std::fs::create_dir(lab.work.join("src")).unwrap();
+        std::fs::write(lab.work.join("a.ts"), "export const a = 1;\n").unwrap();
+        std::fs::write(lab.work.join("src/b.md"), "# B\n\ntext\n").unwrap();
+        git(&["init", "-q"]);
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "one"]);
+        std::fs::write(lab.work.join("a.ts"), "export const a = 2;\n").unwrap();
+        std::fs::write(lab.work.join("c.svg"), "<svg/>").unwrap();
+        let ids = [lab.create(json!({})).id, lab.create(json!({ "review": true })).id];
+        for id in &ids {
+            lab.env
+                .runtime
+                .send(id, "orchestrator", "build it", None, false)
+                .unwrap();
+        }
+        let (env, route) = (lab.env.clone(), Route::Workspace(ids[0].clone()));
+        let window = cx.add_window(|window, cx| Shell::new(env, route, window, cx));
+        let shell = window.root(cx).unwrap();
+        let mut vcx = VisualTestContext::from_window(*window.deref(), cx);
+        vcx.simulate_resize(gpui_kit::size(px(1280.), px(800.)));
+
+        // splitmix64
+        let mut state = seed;
+        let mut any = |n: usize| {
+            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) % n as u64) as usize
+        };
+        for step in 0..steps {
+            let at = point(px(any(1280) as f32), px(any(800) as f32));
+            let (kind, pick) = (any(24), any(1000));
+            println!("{step}: {kind} {pick} at {at:?}");
+            vcx.simulate_mouse_move(at, None, Modifiers::none());
+            match kind {
+                0..=11 => vcx.simulate_click(at, Modifiers::none()),
+                12 | 13 => {
+                    let button = [MouseButton::Right, MouseButton::Middle][pick % 2];
+                    vcx.simulate_mouse_down(at, button, Modifiers::none());
+                    vcx.simulate_mouse_up(at, button, Modifiers::none());
+                }
+                14 | 15 => vcx.simulate_event(ScrollEvent {
+                    position: at,
+                    delta: ScrollDelta::Pixels(point(px(0.), px(pick as f32 - 500.))),
+                    ..Default::default()
+                }),
+                16 | 17 => vcx.simulate_keystrokes("escape"),
+                18 | 19 => {
+                    let keys = [
+                        "enter",
+                        "tab",
+                        "shift-tab",
+                        "up",
+                        "down",
+                        "ctrl-s",
+                        "ctrl-a",
+                        "ctrl-space",
+                        "ctrl-enter",
+                    ];
+                    vcx.simulate_keystrokes(keys[pick % keys.len()]);
+                }
+                20 | 21 => {
+                    let form = shell.read_with(&vcx, |shell, _| shell.form.is_some());
+                    // In the form a slash is a folder: the disk's own.
+                    vcx.simulate_input(["z", "@", "$", "/"][pick % if form { 3 } else { 4 }]);
+                }
+                22 => {
+                    let id = ids[pick / 10 % 2].clone();
+                    let known = shell.read_with(&vcx, |shell, _| shell.workspaces.iter().any(|w| w.id == id));
+                    shell.update(&mut vcx, |shell, cx| match pick % 6 {
+                        0 => shell.go(Route::Home, cx),
+                        1 => shell.go(Route::Settings(Tab::ALL[pick / 10 % Tab::ALL.len()]), cx),
+                        2 => drop(shell.may_close(cx)),
+                        _ if !known => {}
+                        3 => shell.open(&id, cx),
+                        4 => shell.tabs.update(cx, |t, cx| t.go(PageTab::graph(&id), None, cx)),
+                        _ => shell
+                            .tabs
+                            .update(cx, |t, cx| t.go(PageTab::file(&id, "a.ts"), None, cx)),
+                    });
+                }
+                _ => {
+                    let sizes = [(1280., 800.), (800., 560.), (1600., 900.), (1100., 700.)];
+                    let (w, h) = sizes[pick % 4];
+                    vcx.simulate_resize(gpui_kit::size(px(w), px(h)));
+                }
+            }
+            // The picker shows this computer's own folders, which are no place for a monkey.
+            shell.update(&mut vcx, |shell, cx| {
+                if let Some(form) = &shell.form {
+                    form.update(cx, |form, _| form.picker = None);
+                }
+            });
+            for ws in backend::workspaces(&lab.env) {
+                assert!(
+                    std::path::Path::new(&ws.config.cwd).starts_with(&lab.work),
+                    "{}",
+                    ws.config.cwd
+                );
+            }
+            if step % 8 == 0 {
+                vcx.executor().advance_clock(std::time::Duration::from_millis(60));
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            vcx.run_until_parked();
+            // It closed the window.
+            if vcx.windows().is_empty() {
+                return;
+            }
+        }
+        vcx.update(|window, _| window.remove_window());
+        vcx.run_until_parked();
     }
 
     #[gpui_kit::test]

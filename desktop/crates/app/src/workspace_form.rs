@@ -52,7 +52,7 @@ pub struct WorkspaceForm {
     advanced: bool,
     confirm_delete: bool,
     error: Option<Failure>,
-    picker: Option<Entity<FolderPicker>>,
+    pub picker: Option<Entity<FolderPicker>>,
 }
 
 /// Which row a change from `agent_fields` is for.
