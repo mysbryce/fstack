@@ -56,7 +56,7 @@ fn text(
     value: &str,
 ) -> Entity<InputState> {
     cx.new(|cx| {
-        let mut state = InputState::new(window, cx).placeholder(placeholder);
+        let mut state = InputState::new(window, cx).placeholder(crate::ui::placeholder(&placeholder));
         if !value.is_empty() {
             state.set_value(value.to_owned(), window, cx);
         }
@@ -78,11 +78,13 @@ impl ProviderForm {
         let api_key = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder(t(if existing.as_ref().is_some_and(|p| p.has_key) {
-                    "prov.keyKeep"
-                } else {
-                    "prov.keyNone"
-                }))
+                .placeholder(crate::ui::placeholder(&t(
+                    if existing.as_ref().is_some_and(|p| p.has_key) {
+                        "prov.keyKeep"
+                    } else {
+                        "prov.keyNone"
+                    },
+                )))
         });
         let mut form = ProviderForm {
             env,

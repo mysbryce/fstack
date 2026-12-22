@@ -1,30 +1,36 @@
 //! `components/ui/select.tsx`: the trigger the page draws, and a list under it.
 
-use super::{HoverIf as _, Size, Tip as _, Tw, Ui, agent_mark, icon};
-use fstack_core::AgentKind;
+use super::{HoverIf as _, Size, Tip as _, Tw, Ui, icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
 
+/// An item's height and the list's padding around the items, in rem.
+const ITEM: f32 = 2.25;
+const PAD: f32 = 0.25;
+
 pub struct SelectOption {
+    /// The icon before the label, in the list and on the trigger.
+    pub icon: &'static str,
     pub value: SharedString,
     pub label: SharedString,
-    /// The agent whose mark comes before the label.
-    pub agent: Option<AgentKind>,
     /// `font-mono text-xs` on this item.
     pub mono: bool,
     /// `title` on the item: the model's id, under its label.
     pub tip: Option<SharedString>,
+    /// Drawn in red: a choice that takes a risk.
+    pub danger: bool,
 }
 
 impl SelectOption {
-    pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+    pub fn new(icon: &'static str, value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         SelectOption {
+            icon,
             value: value.into(),
             label: label.into(),
-            agent: None,
             mono: false,
             tip: None,
+            danger: false,
         }
     }
 
@@ -39,8 +45,8 @@ impl SelectOption {
         self
     }
 
-    pub fn agent(mut self, agent: AgentKind) -> Self {
-        self.agent = Some(agent);
+    pub fn danger(mut self, danger: bool) -> Self {
+        self.danger = danger;
         self
     }
 }
@@ -281,27 +287,33 @@ impl RenderOnce for Select {
                 div()
                     .flex()
                     .items_center()
-                    .gap(ui.r(0.375))
-                    .overflow_hidden()
-                    .when_some(current.and_then(|o| o.agent), |d, a| {
-                        d.child(agent_mark(a, ui.r(1.), tk.foreground))
-                    })
-                    .child(current.map(|o| o.label.clone()).unwrap_or_default()),
+                    .gap(ui.r(if pill { 0.375 } else { 0.5 }))
+                    .min_w_0()
+                    .children(current.map(|o| {
+                        let color = match (o.danger, pill) {
+                            (true, _) => tk.bad,
+                            (false, true) => tk.muted_foreground,
+                            (false, false) => tk.foreground,
+                        };
+                        icon(o.icon, ui.r(if pill { 0.875 } else { 1. }), color)
+                    }))
+                    .children(current.map(|o| {
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .when(o.danger, |d| d.text_color(tk.bad))
+                            .child(o.label.clone())
+                    })),
             )
             .child(icon("chevron-down", ui.r(1.), tk.muted_foreground));
 
         let list = is_open.then(|| {
-            let height_of = |o: &SelectOption| (if o.mono { Size::Xs } else { Size::Sm }).leading(ui.rem) + ui.r(0.5);
-            // Radix's item-aligned popup: it is set so that the chosen item's text lies over the trigger's, and the list
-            // grows up and down from there. Items are as tall as their line plus py-1.
-            let chosen_at = chosen_at.unwrap_or(0);
-            let above: Pixels = self.options[..chosen_at].iter().map(height_of).sum();
-            let chosen_middle = above + self.options.get(chosen_at).map(height_of).unwrap_or_default() / 2.;
-            // The text of the trigger starts after its border and padding, an item's after its own: the difference is how
-            // far in from the trigger the popup starts (and that much less wide than it).
-            let inset = px(1.) + ui.r(0.625) - ui.r(0.375);
-            // Measured on the page: its list sits 1px (at 16px) above where centring the item on the trigger puts it.
-            let lift = ui.r(1. / 16.);
+            // Radix's item-aligned popup: it is set so that the chosen item lies over the trigger, icon on icon, and the
+            // list grows up and down from there.
+            let chosen_middle = ui.r(PAD) + ui.r(ITEM) * (chosen_at.unwrap_or(0) as f32 + 0.5);
+            // How far the list reaches past the trigger on each side: an item's icon starts after the list's padding and its
+            // own, the trigger's after its border and the same padding.
+            let reach = ui.r(PAD) - px(1.);
             let pointed_now = *pointed.read(cx);
             let items = self.options.iter().enumerate().map(|(i, o)| {
                 let chosen = o.value == value;
@@ -325,16 +337,20 @@ impl RenderOnce for Select {
                     .relative()
                     .flex()
                     .w_full()
+                    .flex_none()
                     .items_center()
-                    .gap(ui.r(0.5))
+                    .gap(ui.r(0.625))
                     .rounded(ui.radius(0.8))
-                    .py(ui.r(0.25))
-                    .pr(ui.r(2.))
-                    .pl(ui.r(0.375))
+                    .h(ui.r(ITEM))
+                    .pr(ui.r(2.5))
+                    .pl(ui.r(0.625))
                     .when(o.mono, |d| d.mono(ui, Size::Xs))
                     .when(!o.mono, |d| d.text(ui, Size::Sm))
-                    .cursor_default()
-                    .when(lit, |d| d.bg(tk.accent).text_color(tk.accent_foreground))
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .when(lit && !o.danger, |d| d.bg(tk.accent).text_color(tk.accent_foreground))
+                    .when(o.danger, |d| d.text_color(tk.bad))
+                    .when(lit && o.danger, |d| d.bg(tk.bad.opacity(0.1)))
                     .on_hover({
                         let pointed = pointed.clone();
                         move |on, _, cx| {
@@ -350,25 +366,28 @@ impl RenderOnce for Select {
                     })
                     .on_click(choose)
                     .when_some(o.tip.clone(), |d, text| d.tip(text))
-                    .when_some(o.agent, |d, a| d.child(agent_mark(a, ui.r(1.), tk.foreground)))
+                    .child(icon(
+                        o.icon,
+                        ui.r(1.),
+                        match (o.danger, lit) {
+                            (true, _) => tk.bad,
+                            (false, true) => tk.accent_foreground,
+                            (false, false) => tk.muted_foreground,
+                        },
+                    ))
                     .child(o.label.clone())
                     .when(chosen, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .right(ui.r(0.5))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(ui.r(1.))
-                                .child(icon("check", ui.r(1.), tk.foreground)),
-                        )
+                        d.child(div().absolute().right(ui.r(0.625)).child(icon(
+                            "check",
+                            ui.r(1.),
+                            if o.danger { tk.bad } else { tk.foreground },
+                        )))
                     })
             });
             deferred(
                 anchored()
                     .snap_to_window_with_margin(px(10.))
-                    .offset(point(inset, -trigger_height / 2. - chosen_middle - lift))
+                    .offset(point(-reach, -trigger_height / 2. - chosen_middle))
                     .child(
                         div()
                             .id(SharedString::from(format!("{}-list", self.id)))
@@ -377,11 +396,14 @@ impl RenderOnce for Select {
                                 move || format!("{id}-list")
                             })
                             .occlude()
-                            .min_w(ui.r(9.).max(width - inset))
+                            .flex()
+                            .flex_col()
+                            .min_w(ui.r(12.).max(width + reach * 2.))
                             .max_h(window.viewport_size().height - px(20.))
                             .overflow_y_scroll()
                             .track_scroll(&scroll)
-                            .rounded(ui.radius(1.))
+                            .p(ui.r(PAD))
+                            .rounded(ui.radius(1.2))
                             .bg(tk.popover)
                             .text_color(tk.foreground)
                             .shadow(super::popover_shadow(tk.foreground.opacity(0.1)))
@@ -440,7 +462,10 @@ mod tests {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let ui = Ui::new(window, cx);
             let chosen = self.0.clone();
-            let options = ["a", "b", "c"].into_iter().map(|v| SelectOption::new(v, v)).collect();
+            let options = ["a", "b", "c"]
+                .into_iter()
+                .map(|v| SelectOption::new("box", v, v))
+                .collect();
             div()
                 .size(px(600.))
                 .child(
@@ -531,7 +556,7 @@ mod tests {
         let window = cx.add_window(|window, cx| host(Rc::default(), window, cx));
         let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
         vcx.run_until_parked();
-        // The trigger's left edge, which the list leaves uncovered.
+        // The trigger's left edge, which the list leaves uncovered: it keeps 10 px from the window's edge.
         let at = point(px(2.), px(10.));
         let rest = |cx: &mut VisualTestContext| {
             cx.simulate_mouse_move(at, None, Modifiers::none());
@@ -556,7 +581,7 @@ mod tests {
         let vcx = VisualTestContext::from_window(*window.deref(), cx).into_mut();
         vcx.run_until_parked();
         vcx.simulate_click(point(px(20.), px(10.)), Modifiers::none());
-        // The list starts a little to the right, which leaves the trigger's left edge uncovered.
+        // The list keeps 10 px from the window's edge, which leaves the trigger's left edge uncovered.
         let list = vcx.debug_bounds("pick-list").expect("the list is down");
         assert!(list.left() > px(2.), "{list:?}");
         vcx.simulate_click(point(px(2.), px(10.)), Modifiers::none());
@@ -584,7 +609,7 @@ mod tests {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let ui = Ui::new(window, cx);
             let options = (0..self.0)
-                .map(|i| SelectOption::new(format!("v{i}"), format!("option {i}")))
+                .map(|i| SelectOption::new("box", format!("v{i}"), format!("option {i}")))
                 .collect();
             div()
                 .size(px(300.))

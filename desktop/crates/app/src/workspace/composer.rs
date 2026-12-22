@@ -2,7 +2,7 @@
 
 use super::menu::{APP_COMMANDS, Menu, MenuItem, Trigger, menu_items, opens_with_command, panel, trigger_at};
 use crate::backend::{self, Answer, Env, Failure};
-use crate::fields::permission_text;
+use crate::fields::{permission_icon, permission_text};
 use crate::ui::{
     BtnSize, Button, HoverIf, Select, SelectOption, Size, Tip, Tw, Ui, Variant, agent_mark, agent_name, icon, on_answer,
 };
@@ -383,7 +383,9 @@ impl Composer {
     fn permission_pill(&self, ui: &Ui, cx: &Context<Self>) -> impl IntoElement {
         let options = PERMISSIONS.map(|p| {
             let (name, detail) = permission_text(p);
-            SelectOption::new(name, ui.t(name)).tip(ui.t(detail))
+            SelectOption::new(permission_icon(p), name, ui.t(name))
+                .tip(ui.t(detail))
+                .danger(p == Permission::Full)
         });
         let (name, detail) = permission_text(self.permission);
         let this = cx.entity().downgrade();
@@ -832,7 +834,7 @@ const PERMISSIONS: [Permission; 4] = [Permission::Read, Permission::Edit, Permis
 /// Whether the hint fits beside the names: it does not wrap, and gives way to them when they need its room.
 fn room_for_hint(ui: &Ui, names: usize) -> bool {
     // The box is at most 48rem, 51 with its margins; a name takes about 7.
-    super::column_rem(ui).min(51.) >= 34. + 7. * names as f32
+    super::column_rem(ui).min(51.) >= 35.5 + 7. * names as f32
 }
 
 /// The box's placeholder, for who the message goes to.
@@ -852,8 +854,9 @@ impl Render for Composer {
         let want = (self.to.clone(), ui.locale);
         if self.placeholder.as_ref() != Some(&want) {
             let text = placeholder(ui.locale, &self.to);
-            self.input
-                .update(cx, |input, cx| input.set_placeholder(text, window, cx));
+            self.input.update(cx, |input, cx| {
+                input.set_placeholder(crate::ui::placeholder(&text), window, cx)
+            });
             self.placeholder = Some(want);
         }
         let menu = self.menu(&ui, cx);
@@ -1316,10 +1319,7 @@ mod tests {
         rig.window.update(cx, |c, _, cx| c.choose("alpha", cx)).unwrap();
         assert_eq!(*heard.borrow(), ["alpha"]);
         rig.context(cx, "alpha");
-        assert_eq!(
-            placeholder(Locale::En, "alpha"),
-            "Talk to alpha directly. The reply comes back to you."
-        );
+        assert_eq!(placeholder(Locale::En, "alpha"), "Talk to alpha directly");
         assert_eq!(placeholder(Locale::En, "orchestrator"), "What should the team do?");
         rig.say(cx, "hello alpha");
         let s = rig.lab.settle(&rig.id);

@@ -25,7 +25,11 @@ impl ReviewCard {
             "review.notePh",
             None,
         ));
-        let why = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 2).placeholder(placeholder));
+        let why = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(2, 2)
+                .placeholder(crate::ui::placeholder(&placeholder))
+        });
         ReviewCard {
             env,
             workspace,
@@ -138,7 +142,7 @@ impl Render for ReviewCard {
                         .child(div().mono(&ui, Size::Xs).text_color(tk.muted_foreground).child(config))
                         .when(e.is_new, |d| d.child(chip(&ui, ui.t("review.new"), tk.foreground)))
                         .when(d.permission.is_some(), |d| {
-                            d.child(chip(&ui, ui.t("perm.full"), tk.warn))
+                            d.child(chip(&ui, ui.t("perm.full"), tk.bad))
                         })
                         .child(chip(
                             &ui,

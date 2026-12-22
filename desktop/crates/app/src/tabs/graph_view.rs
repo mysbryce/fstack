@@ -88,7 +88,7 @@ pub struct GraphView {
 impl GraphView {
     pub fn new(env: Env, ws: &str, tabs: Entity<Tabs>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let find = Ui::new(window, cx).t("graph.find");
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder(find));
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder(crate::ui::placeholder(&find)));
         let subscription = cx.subscribe_in(&query, window, |this, _, event: &InputEvent, _, cx| match event {
             InputEvent::PressEnter { .. } => {
                 let query = this.query.read(cx).value().to_string();

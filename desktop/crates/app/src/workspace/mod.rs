@@ -21,6 +21,7 @@ mod state;
 mod usage;
 
 use crate::backend::{self, Env};
+use crate::fields::FullAccess;
 use crate::shell::Shell;
 use crate::ui::{BtnSize, Button, Size, Tip, Tw, Ui, Variant, icon};
 use attention::Attention;
@@ -83,6 +84,7 @@ pub struct WorkspacePage {
     shared: Entity<SharedPanel>,
     shared_edit: Option<Entity<SharedEdit>>,
     usage: Option<Entity<UsageDialog>>,
+    full: Option<Entity<FullAccess>>,
     slots: Slots,
     /// What needs the user while the window is away, for the window title, the taskbar and the notifications.
     attention: Attention,
@@ -138,10 +140,14 @@ impl WorkspacePage {
         let feed = cx.new(|cx| Feed::new(cx));
         let shared = cx.new(|_| SharedPanel::new(Default::default()));
         let subs = vec![
-            cx.subscribe(&composer, |this, _, event: &ComposerEvent, cx| match event {
-                ComposerEvent::To(name) => this.set_to(name, cx),
-                ComposerEvent::Permission(p) => this.set_permission(*p, cx),
-            }),
+            cx.subscribe_in(
+                &composer,
+                window,
+                |this, _, event: &ComposerEvent, window, cx| match event {
+                    ComposerEvent::To(name) => this.set_to(name, cx),
+                    ComposerEvent::Permission(p) => this.pick_permission(*p, window, cx),
+                },
+            ),
             cx.subscribe_in(
                 &shared,
                 window,
@@ -173,6 +179,7 @@ impl WorkspacePage {
             shared,
             shared_edit: None,
             usage: None,
+            full: None,
             slots: Slots::default(),
             attention: Attention::default(),
             toasted: false,
@@ -227,7 +234,22 @@ impl WorkspacePage {
         self.changed(cx);
     }
 
-    /// The composer's pill: the workspace's other settings stay as they are.
+    /// The composer's pill: Full access is asked about first.
+    fn pick_permission(&mut self, permission: Permission, window: &mut Window, cx: &mut Context<Self>) {
+        let now = self.state.as_ref().map(|s| s.workspace.config.permission);
+        if permission != Permission::Full || now == Some(Permission::Full) {
+            return self.set_permission(permission, cx);
+        }
+        self.full = Some(FullAccess::ask(window, cx, |this, yes, window, cx| {
+            this.full = None;
+            if yes {
+                this.set_permission(Permission::Full, cx);
+            }
+            this.composer.update(cx, |composer, cx| composer.focus(window, cx));
+        }));
+    }
+
+    /// The workspace's other settings stay as they are.
     fn set_permission(&mut self, permission: Permission, cx: &mut Context<Self>) {
         let Some(state) = &self.state else { return };
         let mut config = state.workspace.config.clone();
@@ -288,6 +310,7 @@ impl WorkspacePage {
     pub fn overlays(&self) -> Vec<AnyView> {
         let mut views: Vec<AnyView> = Vec::new();
         views.extend(self.usage.clone().map(Into::into));
+        views.extend(self.full.clone().map(Into::into));
         views.extend(self.shared_edit.clone().map(Into::into));
         views.extend(self.slots.rail_dialogs.clone());
         views
@@ -325,11 +348,12 @@ impl WorkspacePage {
             .ok();
     }
 
-    /// Puts the page in a state the snapshot tool photographs: `usage`, `shared`, or one of the composer's steps.
+    /// Puts the page in a state the snapshot tool photographs: `usage`, `shared`, `full`, or one of the composer's steps.
     pub fn script(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
         match step {
             "usage" => self.open_usage(cx),
             "live" => self.show_running(window, cx),
+            "full" => self.full = Some(FullAccess::ask(window, cx, |_, _, _, _| {})),
             "shared" => {
                 let text = self.state.as_ref().map(|s| s.shared.text.clone()).unwrap_or_default();
                 self.edit_shared(text, window, cx);
@@ -830,6 +854,7 @@ impl Render for WorkspacePage {
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
     use super::{Feed, UsageEvent, WorkspaceEvent, WorkspacePage, backend};
+    use crate::fields::FullAnswer;
     use crate::testing::{self, Lab, meeting, pump};
     use fstack_core::{LogKind, Permission, SessionStatus};
     use gpui_kit::prelude::*;
@@ -990,6 +1015,29 @@ mod tests {
             p.state()
                 .is_some_and(|s| s.workspace.config.permission == Permission::Auto)
         });
+
+        // Full access, the fourth, is set only once the user takes the risk.
+        for (yes, level) in [(false, Permission::Auto), (true, Permission::Full)] {
+            let visual = VisualTestContext::from_window(*rig.window.deref(), cx).into_mut();
+            for part in ["composer-permission", "composer-permission-item-3"] {
+                draw(visual);
+                let at = visual.debug_bounds(part).unwrap_or_else(|| panic!("{part} is drawn"));
+                visual.simulate_click(at.center(), Default::default());
+            }
+            assert_eq!(
+                saved(&rig).permission,
+                Permission::Auto,
+                "nothing is set before the answer"
+            );
+            let ask = rig.read(cx, |p| p.full.clone()).expect("the question is up");
+            ask.update(cx, |_, cx| cx.emit(FullAnswer(yes)));
+            cx.run_until_parked();
+            assert!(rig.read(cx, |p| p.full.is_none()), "an answer closes it");
+            assert_eq!(saved(&rig).permission, level);
+        }
+        rig.window
+            .update(cx, |page, _, cx| page.set_permission(Permission::Auto, cx))
+            .unwrap();
 
         // A folder that is gone refuses every change of the settings: the box says so.
         std::fs::remove_dir_all(&after.cwd).unwrap();

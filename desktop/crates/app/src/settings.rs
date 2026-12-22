@@ -1,14 +1,14 @@
 //! `client/src/routes/settings.tsx`: the settings page, with its sidebar and four tabs.
 
 use crate::backend::{self, Env, Failure};
-use crate::fields::{Change, Limits, OnChange, ai_choice, limit_fields, permission_choice};
+use crate::fields::{Change, FullAccess, Limits, OnChange, ai_choice, limit_fields, permission_choice};
 use crate::prefs::{self, TextSize, ThemePref};
 use crate::providers::{self, ProviderEvent, ProviderForm};
 use crate::shell::{Route, Shell};
 use crate::ui::{
     BtnSize, Button, HoverIf, ScrollY, Size, Tw, Ui, Variant, hint_relaxed, icon, legend, pill, ring_shadow,
 };
-use fstack_core::{Locale, Provider};
+use fstack_core::{Locale, Permission, Provider};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::rc::Rc;
@@ -54,6 +54,7 @@ pub struct Settings {
     /// The provider the user is asked to confirm deleting.
     pub confirm: Option<Provider>,
     provider_form: Option<Entity<ProviderForm>>,
+    full: Option<Entity<FullAccess>>,
     limits: Limits,
     /// The language the limit boxes' placeholders were made in.
     limits_locale: Locale,
@@ -70,6 +71,7 @@ impl Settings {
             tab,
             confirm: None,
             provider_form: None,
+            full: None,
             limits: Self::limits(limits_locale, window, cx),
             limits_locale,
         }
@@ -83,7 +85,7 @@ impl Settings {
             defaults.budget,
             defaults.max_workers,
             fstack_core::translate(locale, "form.budgetPh", None).into(),
-            |this: &mut Settings, change, _, cx| this.apply(change, cx),
+            |this: &mut Settings, change, window, cx| this.apply(change, window, cx),
         )
     }
 
@@ -131,7 +133,17 @@ impl Settings {
     }
 
     /// A change to what new workspaces start with.
-    fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
+    fn apply(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
+        let now = prefs::get(cx).workspace.apply().permission;
+        if change == Change::Permission(Permission::Full) && now != Permission::Full {
+            self.full = Some(FullAccess::ask(window, cx, |this, yes, _, cx| {
+                this.full = None;
+                if yes {
+                    prefs::update(cx, |p| p.workspace.permission = Some(Permission::Full));
+                }
+            }));
+            return;
+        }
         prefs::update(cx, |p| {
             let w = &mut p.workspace;
             match change {
@@ -302,7 +314,7 @@ impl Settings {
         let patch = prefs::get(cx).workspace.clone();
         let form = patch.apply();
         let this = cx.entity();
-        let on: OnChange = Rc::new(move |change, _, cx| this.update(cx, |s, cx| s.apply(change, cx)));
+        let on: OnChange = Rc::new(move |change, window, cx| this.update(cx, |s, cx| s.apply(change, window, cx)));
         vec![
             div()
                 .flex()
@@ -497,6 +509,7 @@ impl Render for Settings {
                     .child(ScrollY::new(&ui, "settings-main", section).fill()),
             )
             .children(self.provider_form.clone())
+            .children(self.full.clone())
             .children(
                 self.confirm
                     .clone()
@@ -508,10 +521,38 @@ impl Render for Settings {
 #[cfg(test)]
 mod tests {
     // Explicit, not `super::*`: that brings gpui's `test` attribute, which shadows the built-in.
-    use super::{Settings, Tab};
+    use super::{Change, Permission, Settings, Tab};
     use crate::backend::Env;
+    use crate::fields::FullAnswer;
     use crate::prefs::{self, Prefs};
     use gpui_kit::{TestAppContext, WeakEntity};
+
+    #[gpui_kit::test]
+    fn new_workspaces_start_at_full_access_only_once_the_risk_is_taken(cx: &mut TestAppContext) {
+        let data = tempfile::tempdir().unwrap();
+        let env = Env::offline(data.path().to_path_buf(), data.path().join("home")).unwrap();
+        cx.update(|cx| {
+            crate::init(cx);
+            prefs::init(Prefs::default(), None, cx);
+        });
+        let window =
+            cx.add_window(|window, cx| Settings::new(WeakEntity::new_invalid(), env, Tab::Workspace, window, cx));
+        for (yes, level) in [(false, None), (true, Some(Permission::Full))] {
+            window
+                .update(cx, |s, window, cx| {
+                    s.apply(Change::Permission(Permission::Full), window, cx)
+                })
+                .unwrap();
+            assert_eq!(cx.read(|cx| prefs::get(cx).workspace.permission), None);
+            let ask = window
+                .read_with(cx, |s, _| s.full.clone())
+                .unwrap()
+                .expect("the question is up");
+            ask.update(cx, |_, cx| cx.emit(FullAnswer(yes)));
+            cx.run_until_parked();
+            assert_eq!(cx.read(|cx| prefs::get(cx).workspace.permission), level);
+        }
+    }
 
     #[gpui_kit::test]
     fn a_removal_that_fails_says_why_and_keeps_the_list(cx: &mut TestAppContext) {

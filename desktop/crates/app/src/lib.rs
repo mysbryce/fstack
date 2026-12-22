@@ -49,13 +49,14 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 57] = [
+pub const SCREENS: [&str; 58] = [
     "home",
     "workspace",
     "ws-review",
     "ws-feed",
     "ws-usage",
     "ws-shared",
+    "ws-full",
     "ws-slash",
     "ws-dollar",
     "ws-text",
@@ -145,6 +146,7 @@ fn workspace_screen(name: &str) -> Option<(&'static str, &'static str)> {
         "ws-feed" => (FEED, ""),
         "ws-usage" => (FEED, "usage"),
         "ws-shared" => (FEED, "shared"),
+        "ws-full" => (FEED, "full"),
         "ws-slash" => (FEED, "slash"),
         "ws-dollar" => (FEED, "dollar"),
         "ws-text" => (FEED, "text"),
