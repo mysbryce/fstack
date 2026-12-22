@@ -298,7 +298,16 @@ fn the_board_is_edited_from_the_rail(cx: &mut TestAppContext) {
         [("Draw the heart", "alpha"), ("Write the copy", "")]
     );
     assert_eq!(rig.text(cx, |r, cx| r.board.add.read(cx).value().to_string()), "");
-    rig.paint(cx);
+    // The rows are drawn from the page's state, which hears of a task after the runtime has it.
+    // From here on `show`, as `paint` leaves an open menu's deferred draw behind for the next frame to panic on.
+    pump(cx, "the page to know both tasks", |cx| {
+        rig.window
+            .read_with(cx, |_, cx| {
+                rig.page.read(cx).state().is_some_and(|s| s.board.tasks.len() == 2)
+            })
+            .unwrap()
+    });
+    rig.show(cx);
 
     let first = tasks[0].id;
     rig.rail(cx, |rail, _, cx| {
@@ -315,7 +324,7 @@ fn the_board_is_edited_from_the_rail(cx: &mut TestAppContext) {
         rail.board.status_open = Some(first);
         cx.notify();
     });
-    rig.paint(cx);
+    rig.show(cx);
 
     let second = tasks[1].id;
     rig.rail(cx, |rail, _, cx| rail.edit_board(BoardEdit::Remove { id: second }, cx));
@@ -323,7 +332,7 @@ fn the_board_is_edited_from_the_rail(cx: &mut TestAppContext) {
     // A refusal of the runtime is shown, not lost.
     rig.rail(cx, |rail, _, cx| rail.edit_board(BoardEdit::Remove { id: second }, cx));
     assert!(rig.read(cx, |r| r.board.error.is_some()));
-    rig.paint(cx);
+    rig.show(cx);
 }
 
 /// The page's rows are buttons: Tab reaches one, Enter clicks it, and the menu key (Shift+F10 too) opens its menu.
