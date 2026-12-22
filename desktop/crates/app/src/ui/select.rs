@@ -14,8 +14,6 @@ pub struct SelectOption {
     pub icon: &'static str,
     pub value: SharedString,
     pub label: SharedString,
-    /// `font-mono text-xs` on this item.
-    pub mono: bool,
     /// `title` on the item: the model's id, under its label.
     pub tip: Option<SharedString>,
     /// Drawn in red: a choice that takes a risk.
@@ -28,16 +26,9 @@ impl SelectOption {
             icon,
             value: value.into(),
             label: label.into(),
-            mono: false,
             tip: None,
             danger: false,
         }
-    }
-
-    /// `font-mono text-xs` on this item.
-    pub fn mono(mut self) -> Self {
-        self.mono = true;
-        self
     }
 
     pub fn tip(mut self, text: impl Into<SharedString>) -> Self {
@@ -70,8 +61,6 @@ pub struct Select {
     options: Vec<SelectOption>,
     on_change: Change,
     disabled: bool,
-    width: Option<Pixels>,
-    mono: bool,
     pill: bool,
     tip: Option<SharedString>,
 }
@@ -91,8 +80,6 @@ impl Select {
             options,
             on_change: Rc::new(on_change),
             disabled: false,
-            width: None,
-            mono: false,
             pill: false,
             tip: None,
         }
@@ -100,18 +87,6 @@ impl Select {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
-        self
-    }
-
-    /// `w-20` and the like; `w-full` otherwise.
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
-        self
-    }
-
-    /// `font-mono text-xs` (the select's text is `text-sm` from its class; the page's folder drive picker sets this).
-    pub fn mono(mut self) -> Self {
-        self.mono = true;
         self
     }
 
@@ -165,9 +140,9 @@ impl RenderOnce for Select {
         let width = *wide.read(cx);
         let value = self.value.clone();
         let on_change = self.on_change.clone();
-        let size = if self.mono || self.pill { Size::Xs } else { Size::Sm };
+        let size = if self.pill { Size::Xs } else { Size::Sm };
         let pill = self.pill;
-        let fills = self.width.is_none() && !pill;
+        let fills = !pill;
         let trigger_height = ui.r(if self.pill { 1.75 } else { 2. });
         let radius = if self.pill { trigger_height / 2. } else { ui.radius(1.) };
 
@@ -183,7 +158,6 @@ impl RenderOnce for Select {
             .gap(ui.r(0.375))
             .h(trigger_height)
             .when(fills, |d| d.w_full())
-            .when_some(self.width, |d, w| d.w(w))
             .flex_none()
             .rounded(radius)
             .border_1()
@@ -197,8 +171,7 @@ impl RenderOnce for Select {
             .py(ui.r(0.5))
             .pr(ui.r(0.5))
             .pl(ui.r(0.625))
-            .when(self.mono, |d| d.mono(ui, size))
-            .when(!self.mono, |d| d.text(ui, size))
+            .text(ui, size)
             .children(keyboard_focus.then(|| super::focus_ring(ui, radius)))
             .whitespace_nowrap()
             .when(self.disabled, |d| d.opacity(0.5))
@@ -344,8 +317,7 @@ impl RenderOnce for Select {
                     .h(ui.r(ITEM))
                     .pr(ui.r(2.5))
                     .pl(ui.r(0.625))
-                    .when(o.mono, |d| d.mono(ui, Size::Xs))
-                    .when(!o.mono, |d| d.text(ui, Size::Sm))
+                    .text(ui, Size::Sm)
                     .whitespace_nowrap()
                     .cursor_pointer()
                     .when(lit && !o.danger, |d| d.bg(tk.accent).text_color(tk.accent_foreground))

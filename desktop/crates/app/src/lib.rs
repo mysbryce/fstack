@@ -49,7 +49,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Names of the screens `screen` can build, for the snapshot tool: each is a place in the app, or a dialog over one.
-pub const SCREENS: [&str; 58] = [
+pub const SCREENS: [&str; 63] = [
     "home",
     "workspace",
     "ws-review",
@@ -79,6 +79,11 @@ pub const SCREENS: [&str; 58] = [
     "ws-rail-remove",
     "ws-rail-prompt",
     "form-new",
+    "form-new-ai",
+    "form-new-folder",
+    "form-new-naming",
+    "form-new-chosen",
+    "form-new-all",
     "form-new-error",
     "form-edit",
     "form-edit-team",
@@ -199,7 +204,7 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         }
         // The fixtures' second workspace has fallbacks, a team and an allow list.
         "form-edit-team" => Route::Workspace(backend::workspaces(&env).into_iter().nth(1)?.id),
-        "form-new" | "form-new-error" => Route::Home,
+        _ if name.starts_with("form-new") => Route::Home,
         _ if name.starts_with("update-") => Route::Home,
         _ if workspace_screen(name).is_some() => Route::Workspace(workspace_screen(name)?.0.to_owned()),
         "settings-general" => Route::Settings(Tab::General),
@@ -213,7 +218,12 @@ pub fn screen(name: &str, env: Env, window: &mut Window, cx: &mut App) -> Option
         "form-new" => shell.open_workspace_form(None, window, cx),
         "form-new-error" => {
             shell.open_workspace_form(None, window, cx);
+            shell.form_step("all", window, cx);
             shell.fill_form("Demo workspace", "Z:\\no\\such\\folder", window, cx);
+        }
+        _ if name.starts_with("form-new-") => {
+            shell.open_workspace_form(None, window, cx);
+            shell.form_step(&name["form-new-".len()..], window, cx);
         }
         "form-edit" | "form-edit-team" | "form-delete" => {
             let open = backend::workspaces(&env)

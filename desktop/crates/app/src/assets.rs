@@ -70,6 +70,8 @@ icons!(
     "glyph-text",
     "glyph-video",
     "hard-drive",
+    "monitor",
+    "folder-plus",
     "hourglass",
     "house",
     "image",

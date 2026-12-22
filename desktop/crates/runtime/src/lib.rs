@@ -192,6 +192,16 @@ impl Runtime {
             .ok_or_else(|| ApiError::with(400, "err.folder", params!("path" => path)))
     }
 
+    /// Makes a folder in `dir`, for a new project, and gives its path.
+    pub fn make_folder(&self, dir: &str, name: &str) -> Reply<String> {
+        use fstack_folder::files::MakeError;
+        fstack_folder::files::make_folder(dir, name).map_err(|err| match err {
+            MakeError::Name => ApiError::new(400, "err.folderName"),
+            MakeError::Exists => ApiError::with(400, "err.folderExists", params!("name" => name.trim())),
+            MakeError::Io(err) => ApiError::server(err),
+        })
+    }
+
     pub fn providers(&self) -> Reply<Vec<Provider>> {
         fstack_api::list_providers(&self.shared.data).map_err(ApiError::server)
     }
