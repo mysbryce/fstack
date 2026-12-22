@@ -42,7 +42,7 @@ pub struct Shell {
     update: Entity<UpdateNotice>,
     /// While the window is asked to close with edits not saved: what holds the focus of the question that stops it.
     leaving: Option<FocusHandle>,
-    /// Tells the open workspace's rail that a file was saved.
+    /// Tells the open workspace's rail that a file was saved, and which one is on show.
     saves: Option<Subscription>,
 }
 
@@ -561,20 +561,19 @@ impl Shell {
         .detach();
         // A save in this workspace is news to its rail; the old rail's listener goes with the last page.
         let (watched, id) = (rail.downgrade(), ws.to_owned());
-        self.saves = Some(
-            cx.subscribe_in(&self.tabs, window, move |_, _, event: &TabsEvent, window, cx| {
-                if matches!(event, TabsEvent::Saved(saved) if *saved == id) {
-                    watched.update(cx, |rail, cx| rail.file_saved(window, cx)).ok();
-                }
-            }),
-        );
-        let rail = rail.clone();
+        let saves = cx.subscribe_in(&self.tabs, window, move |_, _, event: &TabsEvent, window, cx| {
+            if matches!(event, TabsEvent::Saved(saved) if *saved == id) {
+                watched.update(cx, |rail, cx| rail.file_saved(window, cx)).ok();
+            }
+        });
+        let rail = rail.downgrade();
         let viewing = move |tabs: &Entity<Tabs>, cx: &mut App| {
             let file = tabs.read(cx).active().and_then(|tab| tab.file.clone());
-            rail.update(cx, |rail, cx| rail.set_viewing(file, cx));
+            rail.update(cx, |rail, cx| rail.set_viewing(file, cx)).ok();
         };
         viewing(&self.tabs, cx);
-        cx.observe(&self.tabs, move |_, tabs, cx| viewing(&tabs, cx)).detach();
+        let shown = cx.observe(&self.tabs, move |_, tabs, cx| viewing(&tabs, cx));
+        self.saves = Some(Subscription::join(saves, shown));
     }
 
     fn page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<WorkspacePage>> {
@@ -1113,5 +1112,36 @@ mod tests {
                 assert!(shell.settings.read(cx).providers.is_ok());
             })
             .unwrap();
+    }
+
+    /// Draws the window: the page of the route, its rail and its tabs are made by a frame.
+    fn paint(rig: &Rig, cx: &mut TestAppContext) {
+        cx.update_window(rig.window.into(), |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn a_rail_goes_with_the_page_it_was_made_for(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let cwd = folder.path().to_string_lossy().into_owned();
+        let rig = rig(cx, |env| {
+            Route::Workspace(backend::create(env, &config(&cwd)).unwrap().id)
+        });
+        paint(&rig, cx);
+        let rail = rig
+            .window
+            .read_with(cx, |shell, cx| {
+                let (_, page) = shell.page.as_ref().expect("the page is open");
+                page.read(cx).rail().expect("the page has its rail").downgrade()
+            })
+            .unwrap();
+        rig.window.update(cx, |shell, _, cx| shell.go(Route::Home, cx)).unwrap();
+        paint(&rig, cx);
+        paint(&rig, cx);
+        assert!(rail.upgrade().is_none(), "nothing keeps the rail of a page left");
     }
 }
