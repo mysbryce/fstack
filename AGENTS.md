@@ -1,13 +1,14 @@
 # fstack
 
-A local web app that runs the claude, codex and agy CLIs as one team. Use the terms in [GLOSSARY.md](GLOSSARY.md) in code, docs and UI text. [docs/guide.md](docs/guide.md) is the behaviour spec: read the section for the feature you change, and update it in the same change.
-[docs/desktop-plan.md](docs/desktop-plan.md) is the move to an all-Rust desktop app in `desktop/`: read it before working there.
+A local app that runs the claude, codex and agy CLIs as one team. It comes in two apps with the same behaviour: the all-Rust desktop app in `desktop/` (GPUI), and the Bun web app (`server/`, `client/`) it replaces, which stays until it is removed. Use the terms in [GLOSSARY.md](GLOSSARY.md) in code, docs and UI text. [docs/guide.md](docs/guide.md) is the behaviour spec for both: read the section for the feature you change, and update it in the same change.
+[docs/desktop-plan.md](docs/desktop-plan.md) is the move to the desktop app and what each phase found: read it before working in `desktop/`.
 
 ## Rules
 
-- Everything runs on the user's machine. The server listens on 127.0.0.1 and refuses a non-GET request unless it is JSON from the app's own origin.
-- fstack runs each CLI as installed, through its own non-interactive mode (`claude -p`, `codex exec`, `agy --print`). An agent feature goes in through CLI flags, config overrides or prompt text: fstack patches no harness. The one place fstack calls a model API itself is the `api` agent (`server/agents/api/`), on an OpenAI-compatible provider the user adds in Settings.
-- Besides the CLIs and the `api` agent, the one network call fstack makes itself is the update check to `api.github.com` (`server/update/`), which the user can turn off in Settings.
+- Everything runs on the user's machine. The desktop app opens no port. The Bun server listens on 127.0.0.1 and refuses a non-GET request unless it is JSON from the app's own origin.
+- While both apps exist, a change in behaviour goes to both, and the desktop UI matches the page pixel for pixel, checked headless.
+- fstack runs each CLI as installed, through its own non-interactive mode (`claude -p`, `codex exec`, `agy --print`). An agent feature goes in through CLI flags, config overrides or prompt text: fstack patches no harness. The one place fstack calls a model API itself is the `api` agent (`desktop/crates/api/`, `server/agents/api/`), on an OpenAI-compatible provider the user adds in Settings.
+- Besides the CLIs and the `api` agent, the one network call fstack makes itself is the update check to `api.github.com` (`desktop/crates/updater/`, `server/update/`), which the user can turn off in Settings.
 - Build only on local tools: Claude Artifacts and the Claude API stay out of this project.
 
 ## Layout
