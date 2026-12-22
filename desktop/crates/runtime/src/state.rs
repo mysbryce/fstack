@@ -72,6 +72,8 @@ pub struct Shared {
     pub checking: std::sync::atomic::AtomicBool,
     /// What the hang watch reads processes with: it keeps each one's CPU use between checks.
     pub sampler: Mutex<crate::watch::Sampler>,
+    /// Every CLI, with all it started: what one leaves running stops with the app.
+    pub job: fstack_folder::job::Job,
 }
 
 /// One workspace: its state behind one lock, and the gates that keep two reads of the folder from overlapping.
@@ -97,6 +99,7 @@ impl Shared {
             launches: AtomicU64::new(1),
             checking: std::sync::atomic::AtomicBool::new(false),
             sampler: Mutex::default(),
+            job: Default::default(),
         })
     }
 }

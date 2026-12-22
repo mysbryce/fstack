@@ -318,6 +318,7 @@ fn begin(
             return None;
         }
     };
+    rt.shared.job.add(&child);
     let (at, launch) = (now_ms(), rt.shared.launches.fetch_add(1, Ordering::Relaxed));
     let usage0 = rt.session(name)?.usage.clone();
     rt.procs.insert(

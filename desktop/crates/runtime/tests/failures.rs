@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Lab, block_on, notes, said, show};
+use common::{Lab, alive, block_on, notes, said, show};
 use fstack_core::{AgentKind, HealthState, LogKind, Outcome, SessionStatus, WorkspaceState};
 use fstack_runtime::state::now_ms;
 use serde_json::{Value, json};
@@ -15,14 +15,6 @@ const HOURS: u64 = 3_600_000;
 
 fn pause(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
-}
-
-fn kill(pid: u32) {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap()
-        .block_on(fstack_folder::exec::kill(pid));
 }
 
 /// How many times a stand-in CLI has been launched.
@@ -789,7 +781,7 @@ fn a_workspace_file_that_cannot_be_read_is_named_and_left_as_it_is_while_the_oth
 }
 
 #[test]
-fn a_process_the_cli_leaves_behind_does_not_keep_the_turn_running() {
+fn a_process_the_cli_leaves_behind_does_not_keep_the_turn_running_and_stops_with_the_app() {
     let mut lab = Lab::new(json!([{ "for": "claude", "child": true, "reply": "The server is up." }]));
     lab.start();
     let ws = lab.create(json!({}));
@@ -798,10 +790,12 @@ fn a_process_the_cli_leaves_behind_does_not_keep_the_turn_running() {
         .unwrap();
     let s = lab.settle(&ws.id);
     let left = std::fs::read_to_string(lab.bin.join("child.pid")).unwrap();
-    kill(left.trim().parse().unwrap());
+    let left: u32 = left.trim().parse().unwrap();
+    assert!(alive(left), "a server the user asked for goes on after the turn");
     assert_eq!(said(&s, "orchestrator", LogKind::Reply)[0].text, "The server is up.");
     assert_eq!(s.turns[0].outcome, Outcome::Ok, "{}", show(&s));
     lab.stop();
+    assert!(!alive(left));
 }
 
 #[test]

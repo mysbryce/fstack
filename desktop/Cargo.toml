@@ -39,12 +39,17 @@ url = "=2.5.9"
 embed-resource = "=3.0.12"
 which = "=8.0.7"
 uuid = { version = "=1.29.3", features = ["v4"] }
-# The taskbar button's unseen count (an overlay icon): the `windows` crate GPUI already builds, and the window's handle.
+# The taskbar button's unseen count (an overlay icon) and the jobs that hold what a CLI starts: the `windows` crate GPUI
+# already builds, and the window's handle.
 raw-window-handle = "=0.6.2"
 windows = { version = "=0.62.2", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
+  "Win32_Security",
   "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
