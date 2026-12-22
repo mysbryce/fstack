@@ -826,6 +826,7 @@ impl Render for Composer {
         let mut across = ui.steps();
         across.next(1.5 + 0.75 + 2. + 0.5);
         let (pill_pad, pill_mark, pill_next) = (across.next(0.625), across.next(0.875), across.next(0.375));
+        let pill_end = across.next(0.625);
         let pills = self.sessions.iter().enumerate().map(|(i, (name, agent))| {
             let on = *name == self.to;
             let to = name.clone();
@@ -836,7 +837,8 @@ impl Render for Composer {
                 .items_center()
                 .gap(pill_next)
                 .h(pill_h)
-                .px(pill_pad)
+                .pl(pill_pad)
+                .pr(pill_end)
                 .rounded_full()
                 .border_1()
                 .border_color(if on { tk.foreground } else { tk.border })
