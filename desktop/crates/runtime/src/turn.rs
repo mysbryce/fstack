@@ -117,6 +117,10 @@ fn begin(
     catalog: Option<Catalog>,
 ) -> Option<Launch> {
     let token = rt.starting.remove(name).unwrap_or_default();
+    // The app is closing and has stopped every CLI it knew of: one launched now would outlive it.
+    if rt.closed && !token.stopped {
+        return None;
+    }
     // Paused, or out of budget, while this got ready (another turn used the rest): back to the queue, unchanged. Not a
     // resume's extra turn: other queues pause the workspace again at once, and that must not take it back. The extra turn
     // was for the budget it was given under: a changed budget is checked as it stands now.
@@ -943,4 +947,29 @@ fn finish_turn(rt: &mut Rt, name: &str, batch: Vec<Msg>, text: &str, error: Opti
         None => rt.touch_session(name),
     }
     pump_all(rt);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::Options;
+    use crate::testing::rt;
+
+    #[test]
+    fn a_turn_still_getting_ready_when_the_app_closes_launches_nothing() {
+        let mut rt = rt();
+        let options = Options {
+            isolated: true,
+            ..Default::default()
+        };
+        rt.shared = Shared::new(rt.shared.data.clone(), options, rt.shared.handle.clone());
+        enqueue(&mut rt, "orchestrator", "user", "hello", Turn::default());
+        let batch = std::mem::take(&mut rt.session_mut("orchestrator").unwrap().inbox);
+        rt.starting.insert("orchestrator".into(), Default::default());
+        crate::workspaces::close(&mut rt);
+        assert!(begin(&mut rt, "orchestrator", batch, false, None, Some(Catalog::default())).is_none());
+        // Not even tried: a CLI that was not found would have failed the turn.
+        assert_eq!(rt.session("orchestrator").unwrap().error, None);
+        assert!(rt.saved.log.iter().all(|e| e.key.is_none()));
+    }
 }
