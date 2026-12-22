@@ -1,6 +1,7 @@
 //! `components/rail/git-dialogs.tsx`, and the browser's `confirm` and `prompt` that the rail asks with: the dialogs of
 //! the rail, which the page draws over the whole window (`RailDialogs`).
 
+use super::changes::raised;
 use super::eid;
 use super::git::drift;
 use super::{Loaded, Rail};
@@ -388,7 +389,7 @@ impl BranchesDialog {
         }
     }
 
-    fn row(&self, ui: &Ui, b: &GitBranch, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn row(&self, ui: &Ui, b: &GitBranch, subject: Pixels, cx: &mut Context<Self>) -> Stateful<Div> {
         let tk = ui.tk;
         let pending = self.pending;
         let key = SharedString::from(b.name.clone());
@@ -449,7 +450,12 @@ impl BranchesDialog {
                                         .text(ui, Size::Xs)
                                         .text_color(tk.muted_foreground)
                                         .font_features(crate::fonts::tabular())
-                                        .child(drift(b.ahead.unwrap_or(0), b.behind.unwrap_or(0))),
+                                        // The page writes the space between the two arrows even when the first is not there.
+                                        .child(format!(
+                                            "{}{}",
+                                            if b.behind.unwrap_or(0) > 0 { "" } else { " " },
+                                            drift(b.ahead.unwrap_or(0), b.behind.unwrap_or(0))
+                                        )),
                                 )
                             }),
                     )
@@ -460,7 +466,7 @@ impl BranchesDialog {
                             // The dialog's `text-sm` line height, which this span inherits.
                             .line_height(relative(20. / 14.))
                             .text_color(tk.muted_foreground)
-                            .child(b.subject.clone()),
+                            .child(raised(b.subject.clone()).h(subject)),
                     ),
             )
             .when(!b.current, |d| {
@@ -525,8 +531,20 @@ impl Render for BranchesDialog {
                 .text_color(tk.muted_foreground)
                 .child(ui.t(key))
         };
+        // A subject's line is 15.71px on the page: each row takes whole pixels that keep the total.
+        let mut spread = Spread::default();
+        let mut rows = |branches: Vec<&GitBranch>, cx: &mut Context<Self>| -> Vec<Stateful<Div>> {
+            branches
+                .into_iter()
+                .map(|b| self.row(&ui, b, px(spread.next(ui.rem * 0.6875 * 20. / 14.)), cx))
+                .collect()
+        };
+        let has_remote = !remote.is_empty();
+        let (local, remote) = (rows(local, cx), rows(remote, cx));
+        let over = spread.over();
         let empty = self.name.read(cx).value().trim().is_empty();
         Dialog::new(&ui, "rail-branches", close)
+            .over(over)
             .max_w(36.)
             .max_h(0.85)
             .child(dialog_header(&ui, ui.t("git.branches"), ui.t("git.branchesDesc"), None))
@@ -565,11 +583,8 @@ impl Render for BranchesDialog {
                             .child(error)
                     }))
                     .child(heading("git.local", false))
-                    .children(local.into_iter().map(|b| self.row(&ui, b, cx)))
-                    .when(!remote.is_empty(), |d| {
-                        d.child(heading("git.remote", true))
-                            .children(remote.into_iter().map(|b| self.row(&ui, b, cx)))
-                    }),
+                    .children(local)
+                    .when(has_remote, |d| d.child(heading("git.remote", true)).children(remote)),
             )
     }
 }
@@ -577,6 +592,9 @@ impl Render for BranchesDialog {
 pub enum ShowEvent {
     Close,
 }
+
+/// The height in rem past which the patch scrolls.
+const PATCH_MAX: f32 = 40.;
 
 /// `ShowDialog`: a commit's or a stash's patch, with each file's header set apart.
 pub struct ShowDialog {
@@ -618,10 +636,14 @@ impl Render for ShowDialog {
         let tk = ui.tk;
         let this = cx.entity();
         let close = move |_: &mut Window, cx: &mut App| this.update(cx, |_, cx| cx.emit(ShowEvent::Close));
+        // How far the lines' whole pixels are past the page's fractions.
+        let mut over = 0.;
         let body = match (&self.patch.data, &self.patch.error) {
             (Some(shown), _) => {
                 // `leading-relaxed` at 11px is 17.875px a line, which GPUI rounds: each line's box takes whole pixels that keep the total.
+                let line = ui.rem * 0.6875 * 1.625;
                 let mut spread = Spread::default();
+                let mut height = ui.rem;
                 let rows = shown
                     .text
                     .split('\n')
@@ -629,6 +651,7 @@ impl Render for ShowDialog {
                     .enumerate()
                     .map(|(i, l)| {
                         let header = l.starts_with("diff --git");
+                        height += line + if header { ui.rem + 1. } else { 0. };
                         div()
                             .id(("patch-line", i))
                             .px(ui.r(0.75))
@@ -648,11 +671,15 @@ impl Render for ShowDialog {
                             .when(l.starts_with("@@"), |d| d.text_color(tk.info))
                             .whitespace_nowrap()
                             .child(
-                                div()
-                                    .h(px(spread.next(ui.rem * 0.6875 * 1.625)))
-                                    .child(if l.is_empty() { " ".to_owned() } else { l.to_owned() }),
+                                raised(if l.is_empty() { " ".to_owned() } else { l.to_owned() })
+                                    .h(px(spread.next(line))),
                             )
-                    });
+                    })
+                    .collect::<Vec<_>>();
+                // Past its limit the patch scrolls, and the dialog's height no longer follows its lines.
+                if height < PATCH_MAX * ui.rem {
+                    over = spread.over();
+                }
                 div()
                     .child(
                         div()
@@ -686,6 +713,7 @@ impl Render for ShowDialog {
                 .into_any_element(),
         };
         Dialog::new(&ui, "rail-show", close)
+            .over(over)
             .max_w(56.)
             .max_h(0.85)
             .child(
@@ -712,7 +740,7 @@ impl Render for ShowDialog {
             .child(
                 div()
                     .flex()
-                    .max_h(ui.r(40.))
+                    .max_h(ui.r(PATCH_MAX))
                     .overflow_hidden()
                     .rounded(ui.radius(1.))
                     .border_1()
