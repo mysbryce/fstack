@@ -178,6 +178,10 @@ fn health_chip(ui: &Ui, health: &Health) -> Stateful<Div> {
     };
     div()
         .id("health-chip")
+        .debug_selector({
+            let state = health.state;
+            move || format!("{state:?}-chip")
+        })
         .tip(ui.t(health_title(health.state)))
         .flex()
         .items_center()

@@ -1014,6 +1014,8 @@ fn row(ix: usize, ui: &Rows, data: &Data, window: &mut Window, cx: &mut App) -> 
                         window,
                         cx,
                     )
+                    // Apart, so that the notes and loops of two cards are not taken for one another's.
+                    .id(SharedString::from(format!("card-{}", w.session.name)))
                 }))
                 .into_any_element(),
         ),
@@ -2062,6 +2064,48 @@ mod tests {
         }
         let now = rig.list(cx, |list| list.logical_scroll_top());
         assert_eq!(now.item_ix, was.item_ix, "{now:?} for {was:?}");
+    }
+
+    #[gpui_kit::test]
+    fn each_of_two_quiet_workers_explains_its_state_under_the_pointer(cx: &mut TestAppContext) {
+        use fstack_core::HealthState::{Busy, Stalled};
+        use std::time::Duration;
+        let mut state = dense_state(0, false);
+        for (name, health) in [("tester", Busy), ("designer", Stalled)] {
+            let worker = state.sessions.iter_mut().find(|s| s.name == name).unwrap();
+            worker.status = SessionStatus::Running;
+            worker.started_at = Some(NOW - 5_000);
+            state.health.insert(
+                name.into(),
+                Health {
+                    state: health,
+                    last_output_at: NOW - 60_000,
+                    cpu: None,
+                    procs: Vec::new(),
+                    output: String::new(),
+                    hint: None,
+                    checked_at: NOW,
+                },
+            );
+        }
+        let rig = Rig::new(cx, &state);
+        cx.update(|cx| crate::prefs::update(cx, |p| p.locale = fstack_core::Locale::En));
+        rig.frame(cx);
+        for (chip, title) in [
+            ("Busy-chip", "health.busyTitle"),
+            ("Stalled-chip", "health.stalledTitle"),
+        ] {
+            let mouse = rig.mouse(cx);
+            let at = mouse.debug_bounds(chip).unwrap().center();
+            mouse.simulate_mouse_move(at, None, Modifiers::none());
+            mouse.executor().advance_clock(Duration::from_millis(600));
+            mouse.run_until_parked();
+            let tip = format!("tip:{}", fstack_core::translate(fstack_core::Locale::En, title, None));
+            assert!(mouse.debug_bounds(tip.leak()).is_some(), "{title}");
+            mouse.simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::none());
+            mouse.executor().advance_clock(Duration::from_millis(600));
+            mouse.run_until_parked();
+        }
     }
 
     #[gpui_kit::test]
