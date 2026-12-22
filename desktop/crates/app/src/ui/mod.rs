@@ -447,4 +447,22 @@ mod tests {
         // A line of 17.5px is 18.
         assert_eq!(at(14.).lost_line(1.25), -0.5);
     }
+
+    #[test]
+    fn steps_end_where_the_page_does() {
+        // 3.5px, 7px and 10.5px down the page: a half goes down from the top, and up from a bottom edge.
+        let mut down = at(14.).steps();
+        assert_eq!([(); 3].map(|_| down.next(0.25)), [px(4.), px(3.), px(4.)]);
+        let mut up = at(14.).steps_up();
+        assert_eq!([(); 3].map(|_| up.next(0.25)), [px(3.), px(4.), px(3.)]);
+        let mut whole = at(16.).steps();
+        assert_eq!([(); 3].map(|_| whole.next(0.25)), [px(4.); 3]);
+    }
+
+    #[test]
+    fn a_padded_line_is_as_tall_as_the_page_s() {
+        // 3.5 + 17.5 + 3.5 is 24.5, where the line itself is 18.
+        assert_eq!(at(14.).pad_y(0.25, Size::Sm), (px(4.), px(3.)));
+        assert_eq!(at(16.).pad_y(0.25, Size::Sm), (px(4.), px(4.)));
+    }
 }
