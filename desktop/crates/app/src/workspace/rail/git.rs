@@ -588,7 +588,7 @@ impl Rail {
             .gap(ui.r(0.375))
             .px(ui.r(0.75))
             .child(
-                div().child(
+                div().flex().child(
                     Button::new("git-stash", ui)
                         .variant(Variant::Outline)
                         .size(BtnSize::Xs)
